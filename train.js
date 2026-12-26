@@ -260,6 +260,7 @@ class Railway {
     this.boards = {}; this.cars = [];
     this.frame = this.K.mesh(kit.slab([[-0.78, -0.78, 0.16], [0.78, -0.78, 0.16], [0.78, 0.78, 0.16], [-0.78, 0.78, 0.16]], 0, 0.03, 0).rotateX(-Math.PI / 2), this.K.M.glow, 0, 0.02, 0);
     this.frame.castShadow = this.frame.receiveShadow = false;
+    this.chosen = this.frame.clone();      // under the piece that the buttons turn
     this.puffs = Array.from({ length: 12 }, () => { const o = this.K.mesh(new T.IcosahedronGeometry(1, 2), this.K.M.smoke); o.castShadow = o.receiveShadow = false; o.visible = false; s.add(o); return { o, age: 9 }; });
     this.thumbs = this.takeThumbs(); Steam.make();
   }
@@ -583,19 +584,13 @@ class Railway {
     if (f) this.lay(f.type, f.rot, f.c, f.r);
   }
 
-  /* Two round buttons beside the last piece, as in the puzzle: left turns it counterclockwise, right clockwise.
-     A bridge has only one way to lie, and with light a piece turns by itself. */
-  choose(p) { this.sel = p && p.type !== 'b' && !TRAIN_LEVELS[this.boards.now.plan.level].light ? p : null; this.showKnobs(); }
-  showKnobs() {
+  /* Two round buttons at the bottom, off the track, turn the last piece: left counterclockwise, right clockwise.
+     A light under the piece shows which one. A bridge has only one way to lie, and with light a piece turns by itself. */
+  choose(p) {
+    this.sel = p && p.type !== 'b' && !TRAIN_LEVELS[this.boards.now.plan.level].light ? p : null;
     for (const k of this.el.knobs) k.hidden = !this.sel;
-    if (!this.sel) return;
-    const { c, r } = this.sel, m = this.spot(c, r), { x, y } = this.toScreen(m), edge = this.toScreen(m.clone().setX(m.x + RC / 2)), far = Math.abs(edge.x - x) + 38;
-    let l = x - far, q = x + far, h = y;
-    if (l < 32 || q > this.w - 32) {      // no room beside it: both go under or over the piece
-      h = y + far < this.h - 32 ? y + far : y - far;
-      l = Math.max(32, Math.min(this.w - 100, x - 34)); q = l + 68;
-    }
-    [l, q].forEach((at, i) => { this.el.knobs[i].style.transform = `translate(${at - 26}px, ${h - 26}px)`; });
+    if (this.sel) { this.chosen.position.copy(this.spot(p.c, p.r)).setY(0.02); this.scene.add(this.chosen); } else this.chosen.removeFromParent();
+    this.dirty = true;
   }
   turnPiece(p, way) {
     const full = 2 * Math.PI, from = p.o.rotation.y;
@@ -803,7 +798,7 @@ class Railway {
     if (this.held || (this.phase === 'build' && this.boards.now.marks.children.length)) { this.K.M.glow.opacity = 0.6 + 0.2 * Math.sin(now / 320); this.dirty = true; }
     if (!this.dirty) return;
     this.dirty = false;
-    this.look(this.cam); if (this.sel) this.showKnobs();
+    this.look(this.cam);
     this.sun.position.set(this.cam.x - 7, 15, this.cam.z + 9); this.sun.target.position.set(this.cam.x, 0, 0);
     this.renderer.render(this.scene, this.camera);
   }
