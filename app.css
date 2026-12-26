@@ -62,6 +62,7 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:nth-child(3) { background: #c5efb4; }
 .modes .tile:nth-child(4) { background: #cfe3ff; }
 .modes .tile:nth-child(5) { background: #ffd9a8; }
+.modes .tile:nth-child(6) { background: #d9d2f7; }
 .home .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1040px; margin-inline: auto; }
 .home .modes .tile { width: min(320px, calc(50% - 10px)); }
 .home .modes .tile { padding: 14px; font-size: 28px; }
@@ -366,3 +367,29 @@ dialog div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
 #confetti i { position: absolute; top: -30px; width: 14px; height: 20px; border-radius: 4px; animation: fall 3s ease-in forwards; }
 @keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(var(--r)); } }
 @media (prefers-reduced-motion: reduce) { #confetti { display: none; } * { transition: none !important; } }
+
+/* ---------- driving game ---------- */
+#drive {
+  position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden; grid-template: "top" auto "desk" minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+#ddesk, #ddesk > :not(#dtune) { touch-action: none; }
+#drive header { display: flex; align-items: center; gap: 10px; }
+#drive h1 { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
+#ddesk { position: relative; background: #b5e0f7; border-radius: 24px; overflow: hidden; display: grid; place-items: center; }
+#dcanvas { position: absolute; inset: 0; width: 100%; height: 100%; } #dcanvas.fade { animation: fadein .6s; }
+@keyframes fadein { from { opacity: 0; } }
+.pedal { position: absolute; bottom: 22px; width: 156px; height: 156px; padding: 0; border-radius: 50%; background: none; transition: transform .12s, opacity .2s, filter .2s; filter: drop-shadow(0 9px 0 #0d2a4666); }
+.pedal svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+#dstop { left: 24px; } #dgo { right: 24px; }
+.pedal[aria-pressed=true] { transform: translateY(7px) scale(.86); filter: saturate(.55); opacity: .62; }
+.pedal.ready { animation: ready 1.1s infinite; }
+#drive:not([data-phase=drive]) .pedal { visibility: hidden; }
+#dboom { position: absolute; z-index: 2; width: min(430px, 64%); translate: -50% -88%; pointer-events: none; animation: boom .5s cubic-bezier(.2, 1.7, .4, 1); }
+#dboom svg { display: block; width: 100%; filter: drop-shadow(0 8px 10px #0d2a4680); }
+@keyframes boom { from { transform: scale(0) rotate(-25deg); } }
+#dagain { position: absolute; z-index: 3; bottom: 26px; left: 50%; margin-left: -130px; width: 260px; height: 132px; border-radius: 34px; background: var(--green); color: #fff; font-size: 27px; box-shadow: 0 7px 0 #1c6b2c, 0 12px 22px #0d2a4666; place-items: center; align-content: center; gap: 4px; animation: rise .5s, ready 1.3s .8s infinite; }
+#dagain:not([hidden]) { display: grid; } #dagain svg { width: 62px; height: 62px; }
+#dtune { position: absolute; left: 12px; top: 12px; z-index: 4; width: 250px; padding: 10px 14px; border-radius: 18px; background: #ffffffe0; font-size: 15px; }
+#dtune label { display: block; } #dtune b { float: right; } #dtune input { width: 100%; height: 26px; margin: 0; touch-action: pan-x; } #dtune p { display: flex; justify-content: space-between; margin: 4px 0 0; } #dtune p button { padding: 6px 16px; border-radius: 12px; background: var(--sun); }
+@media (orientation: portrait), (max-width: 760px) { .pedal { width: 138px; height: 138px; } }

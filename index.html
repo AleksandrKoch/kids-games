@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. A newer one on the site: fetch the page
        past the browser's memory and open it again. Only in the menus, never during a game. */
-    const VERSION = 'e34a90e';
+    const VERSION = 'bf1c2cf';
     async function update() {
       if (VERSION === 'dev' || document.hidden || !/^#?$|^#(coloring|puzzle|build)$/.test(location.hash)) return;
       try {
@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
-  <link rel="stylesheet" href="app.css?v=e34a90e">
+  <link rel="stylesheet" href="app.css?v=bf1c2cf">
 </head>
 <body>
   <main id="menu"></main>
@@ -163,6 +163,26 @@
     </aside>
     <div id="chand" hidden></div>
   </main>
+  <main id="drive" hidden>
+    <header>
+      <a class="btn" id="dback" href="#" aria-label="Back to the games"></a>
+      <h1>Drive</h1>
+      <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
+    </header>
+    <div id="ddesk">
+      <canvas id="dcanvas"></canvas>
+      <div id="dwait" class="wait"><i></i></div>
+      <div id="dboom" hidden></div>
+      <button id="dstop" class="pedal" aria-label="Stop"></button>
+      <button id="dgo" class="pedal" aria-label="Go"></button>
+      <button id="dagain" hidden></button>
+      <div id="dmore" class="more" hidden>
+        <button data-more="1"></button>
+        <button data-more=""></button>
+      </div>
+      <div id="dtune" hidden></div>
+    </div>
+  </main>
   <dialog id="clevels">
     <h2>How will you build?</h2>
     <div id="clevellist"></div>
@@ -197,24 +217,25 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=e34a90e"></script>
-  <script src="art-vehicles.js?v=e34a90e"></script>
-  <script src="art-animals.js?v=e34a90e"></script>
-  <script src="art-people.js?v=e34a90e"></script>
-  <script src="art-food.js?v=e34a90e"></script>
-  <script src="art-plants.js?v=e34a90e"></script>
-  <script src="art-buildings.js?v=e34a90e"></script>
-  <script src="art-places.js?v=e34a90e"></script>
-  <script src="sound.js?v=e34a90e"></script>
-  <script src="paint.js?v=e34a90e"></script>
-  <script src="puzzle.js?v=e34a90e"></script>
-  <script src="car.js?v=e34a90e"></script>
-  <script src="truck.js?v=e34a90e"></script>
-  <script src="house.js?v=e34a90e"></script>
-  <script src="steam.js?v=e34a90e"></script>
-  <script src="train.js?v=e34a90e"></script>
-  <script src="city.js?v=e34a90e"></script>
-  <script src="build.js?v=e34a90e"></script>
-  <script src="app.js?v=e34a90e"></script>
+  <script src="pictures.js?v=bf1c2cf"></script>
+  <script src="art-vehicles.js?v=bf1c2cf"></script>
+  <script src="art-animals.js?v=bf1c2cf"></script>
+  <script src="art-people.js?v=bf1c2cf"></script>
+  <script src="art-food.js?v=bf1c2cf"></script>
+  <script src="art-plants.js?v=bf1c2cf"></script>
+  <script src="art-buildings.js?v=bf1c2cf"></script>
+  <script src="art-places.js?v=bf1c2cf"></script>
+  <script src="sound.js?v=bf1c2cf"></script>
+  <script src="paint.js?v=bf1c2cf"></script>
+  <script src="puzzle.js?v=bf1c2cf"></script>
+  <script src="car.js?v=bf1c2cf"></script>
+  <script src="truck.js?v=bf1c2cf"></script>
+  <script src="house.js?v=bf1c2cf"></script>
+  <script src="steam.js?v=bf1c2cf"></script>
+  <script src="train.js?v=bf1c2cf"></script>
+  <script src="city.js?v=bf1c2cf"></script>
+  <script src="build.js?v=bf1c2cf"></script>
+  <script src="drive.js?v=bf1c2cf"></script>
+  <script src="app.js?v=bf1c2cf"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
+   #drive: the driving game, saved as drive; #drive-tune: the same with sliders for the camera.
    #city: the city game, saved as city; #city-full: a full district by chance, to try the speed, not saved.
    #railway: the train game, saved as railway (train is a picture).
    #build: which model to build; #build-car, #build-truck and #build-house: the building game, saved under these names. */
@@ -157,6 +158,9 @@ addEventListener('click', e => {
 /* ---------- menus ---------- */
 
 const homeArt = {
+  drive: `<svg viewBox="0 0 300 200" aria-hidden="true"><path d="M112 12h76l92 178H20z" fill="#5d6470" stroke="#22223b" stroke-width="5" stroke-linejoin="round"/><path d="M150 24v16M150 56v20" stroke="#ffd23f" stroke-width="7" stroke-linecap="round"/><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M102 128l10-30q3-8 12-8h52q9 0 12 8l10 30q8 3 8 12v32H94v-32q0-9 8-12z" fill="#ef3e36"/><path d="M116 124l8-22h52l8 22z" fill="#c9ecff"/><path d="M100 172h22v14h-22zM178 172h22v14h-22z" fill="#3a3f4d"/><path d="M102 142h20v12h-20zM178 142h20v12h-20z" fill="#ffd23f"/><path d="M134 146h32v14h-32z" fill="#fff"/>
+    <path d="M250 74v100" /><path d="M236 22h28l20 20v28l-20 20h-28l-20-20V42z" fill="#d6202a"/><path d="M50 84v90"/><path d="M34 14h32v72H34z" fill="#3a3f4d"/></g><circle cx="50" cy="28" r="8.500" fill="#ff4a3a"/><circle cx="50" cy="50" r="8.500" fill="#7a6420"/><circle cx="50" cy="72" r="8.500" fill="#1f6b34"/><path d="M233 56h34" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>`,
   city: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M10 188h280" stroke="#6abf4b" stroke-width="14"/><path d="M42 180V34M66 180V34M42 60l24 24-24 24 24 24-24 24 24 24" fill="none" stroke="#e59a00"/><path d="M14 46h232M14 46L54 12l150 34" fill="none" stroke="#e59a00" stroke-width="7"/><path d="M10 46h28v22H10z" fill="#aeb8c4"/><path d="M44 34h28v24H44z" fill="#ffd23f"/>
     <path d="M196 46v26M196 72l-20 16M196 72l20 16" fill="none"/><path d="M172 88h48v40h-48z" fill="#4fb3a5"/><path d="M186 98h20v20h-20z" fill="#c9ecff"/>
@@ -191,7 +195,8 @@ function showHome() {
     <a class="tile" href="#puzzle">${homeArt.puzzle}Puzzle</a>
     <a class="tile" href="#build">${homeArt.build}Build</a>
     <a class="tile" href="#railway">${homeArt.train}Train</a>
-    <a class="tile" href="#city">${homeArt.city}City</a></div></div>`;
+    <a class="tile" href="#city">${homeArt.city}City</a>
+    <a class="tile" href="#drive">${homeArt.drive}Drive</a></div></div>`;
 }
 
 const TRUCK_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
@@ -651,6 +656,46 @@ $('party').addEventListener('close', () => { $('confetti').innerHTML = ''; });
 $('more').onclick = () => { $('party').close(); onMore(); };
 $('pick').onclick = () => { $('party').close(); onPick(); };
 
+/* ---------- driving ---------- */
+
+let roads = null;
+const driving = new Drive({ root: $('drive'), desk: $('ddesk'), canvas: $('dcanvas'), wait: $('dwait'), go: $('dgo'), stop: $('dstop'), boom: $('dboom'), again: $('dagain'), more: $('dmore') }, {
+  save: state => Store.put({ id: 'drive', state }),
+  say: word => say(word, true),
+  home: () => { location.hash = ''; },
+});
+async function openDrive(name) {
+  roads = name; $('dtune').hidden = name !== 'drive-tune';
+  for (const w of ['Play more', 'Stop', 'Crash', 'Start again']) Sound.voice(voiceFile(w)).catch(() => {});
+  const [rec, car] = await Promise.all([Store.get('drive'), Store.get('build-car')]);
+  if (roads !== name) return;
+  try { await driving.open(rec?.state, car?.state); } catch (e) {
+    console.error(e);
+    $('dwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
+  }
+}
+$('dback').innerHTML = ICON.back;
+$('dgo').innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#2fa84a" stroke="#fff" stroke-width="6"/><path d="M50 16l24 27H60v13H40V43H26z" fill="#fff"/><text x="50" y="80" text-anchor="middle" font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="25" fill="#fff">GO</text></svg>';
+$('dstop').innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M31 4h38l27 27v38L69 96H31L4 69V31z" fill="#d6202a" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><text x="50" y="61" text-anchor="middle" font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="31" fill="#fff">STOP</text></svg>';
+$('dboom').innerHTML = (() => {
+  const star = (r, q, n) => 'M' + Array.from({ length: 2 * n }, (_, i) => { const a = i * Math.PI / n + 0.1, k = i % 2 ? q : r * (i % 4 ? 0.9 : 1); return `${(150 + k * Math.cos(a) * 1.25).toFixed(1)} ${(110 + k * Math.sin(a) * 0.9).toFixed(1)}`; }).join('L') + 'z';
+  return `<svg viewBox="0 0 300 220" aria-hidden="true"><g stroke="#22223b" stroke-linejoin="round"><path d="${star(112, 74, 12)}" fill="#ff8c1a" stroke-width="5"/><path d="${star(88, 60, 12)}" fill="#ffd23f" stroke-width="4"/></g><text x="150" y="127" text-anchor="middle" font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="50" fill="#e3242b" stroke="#fff" stroke-width="9" paint-order="stroke" stroke-linejoin="round" transform="rotate(-7 150 110)">CRASH!</text></svg>`;
+})();
+$('dagain').innerHTML = ICON.turn + '<span>Start again</span>';
+$('dagain').onclick = () => driving.again();
+[...$('dmore').children].forEach((b, i) => { b.innerHTML = $('tmore').children[i].innerHTML; b.onclick = () => driving.answer(!i); });
+/* #drive-tune: sliders for the camera. What is set there is kept on this device and holds for the game too. */
+{
+  const KEY = 'drive.view', DIALS = [['up', 'Camera height', 3, 30, 0.5], ['back', 'Behind the car', 3, 30, 0.5], ['ahead', 'Looks ahead', 0, 40, 1], ['lens', 'Lens angle', 20, 75, 1], ['far', 'How far you see', 35, 130, 1], ['speed', 'Speed', 4, 18, 0.5]];
+  try { driving.setView(JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* as it is */ }
+  const box = $('dtune'), show = () => { for (const [k] of DIALS) { box.querySelector(`[data-k=${k}]`).value = driving.view[k]; box.querySelector(`[data-v=${k}]`).textContent = driving.view[k]; } };
+  box.innerHTML = DIALS.map(([k, name, min, max, by]) => `<label>${name}<b data-v="${k}"></b><input type="range" data-k="${k}" min="${min}" max="${max}" step="${by}"></label>`).join('') + '<p><button>Reset</button><span></span></p>';
+  box.oninput = e => { driving.setView({ [e.target.dataset.k]: +e.target.value }); localStorage.setItem(KEY, JSON.stringify(driving.view)); show(); };
+  box.querySelector('button').onclick = () => { driving.setView(DRIVE_VIEW); localStorage.removeItem(KEY); show(); };
+  setInterval(() => { if (roads === 'drive-tune') box.querySelector('span').textContent = (driving.fps || '') + ' fps'; }, 1000);
+  show();
+}
+
 /* ---------- router ---------- */
 
 const route = () => location.hash.slice(1);
@@ -661,7 +706,7 @@ function go() {
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
   const make = /^build-(car|truck|house)$/.exec(r)?.[1];
-  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; $('menu').hidden = !!p || !!make || r === 'railway' || town;
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune)?$/.test(r); $('drive').hidden = !road; $('menu').hidden = !!p || !!make || r === 'railway' || town || road;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
@@ -671,6 +716,8 @@ function go() {
   if (trains && r !== 'railway') { trains = false; railway.close(); }
   if (make) { if (!building) openBuild(make); return; }
   if (cities && cities !== r) { cities = null; city.close(); }
+  if (roads && roads !== r) { roads = null; driving.close(); }
+  if (road) { if (!roads) openDrive(r); return; }
   if (r === 'railway') { if (!trains) openTrain(); return; }
   if (town) { if (!cities) openCity(r); return; }
   $('menu').classList.toggle('jig', jig);
