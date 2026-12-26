@@ -158,7 +158,7 @@ class Builder {
     const T = this.T, r = this.renderer, size = 256, out = {}, cam = new T.PerspectiveCamera(20, 1, 0.1, 50);
     r.setPixelRatio(1); r.setSize(size, size, false); r.setScissorTest(false); r.setViewport(0, 0, size, size);
     for (const part of parts) {
-      const s = this.car.slots.find(x => x.part === part), [az, el] = part.thumb.map(a => a * RAD);
+      const s = this.car.slots.filter(x => x.part === part)[part.pic || 0], [az, el] = part.thumb.map(a => a * RAD);
       const ball = new T.Box3().setFromObject(s.root).getBoundingSphere(new T.Sphere());
       this.top.add(s.root);
       cam.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(ball.radius * 5.6).add(ball.center);
@@ -261,7 +261,7 @@ class Builder {
     this.el.shelf.innerHTML = this.model.parts.filter(p => this.left(p).length).slice(0, ON_SHELF).map(p => {
       const n = this.left(p).length;
       return `<div class="part${ready && this.missing(p).length ? ' notyet' : ''}" data-part="${p.id}" role="img" aria-label="${p.name}">` +
-        `<img src="${this.thumbs[p.id]}" alt="" draggable="false">${n > 1 ? `<span>${'<i></i>'.repeat(n)}</span>` : ''}</div>`;
+        `<img src="${this.thumbs[p.id]}" alt="" draggable="false">${n > 1 && !p.whole ? `<span>${'<i></i>'.repeat(n)}</span>` : ''}</div>`;
     }).join('');
   }
 
@@ -418,6 +418,8 @@ class Builder {
     this.endHold();
     this.fails = 0;
     slot.on = true;
+    const rest = slot.part.whole ? this.left(slot.part).sort((a, b) => a.pos.distanceTo(slot.pos) - b.pos.distanceTo(slot.pos)) : [];
+    for (const s of rest) s.on = true;
     this.fillShelf();
     const last = this.car.slots.every(s => s.on);
     if (last) this.busy = true;
@@ -427,10 +429,25 @@ class Builder {
       Sound.snap();
       if (!auto) this.on.said(slot.part.name);
       this.sparks(this.world(slot));
-      this.tween(0.24, t => slot.root.scale.setScalar(1 + 0.09 * Math.sin(Math.PI * t)), () => { slot.root.scale.setScalar(1); if (last) this.finish(); });
+      this.tween(0.24, t => slot.root.scale.setScalar(1 + 0.09 * Math.sin(Math.PI * t)), () => { slot.root.scale.setScalar(1); if (rest.length) this.follow(rest, last); else if (last) this.finish(); });
     });
     this.tween(0.05 + 0.2 * Math.min(1, from.distanceTo(wait)), t => slot.root.position.lerpVectors(from, wait, ease(t)), () => { this.chassis.add(slot.root); slide(); });
     this.save();
+  }
+
+  /* The other pieces of the lawn, the fence or the driveway come one after another, the nearest first. */
+  follow(list, last) {
+    const gap = 0.14, sec = 0.3;
+    if (!this.held) this.look(this.model.views.rest);
+    list.forEach((s, i) => {
+      const from = s.pos.clone().addScaledVector(s.n, this.slide), all = i * gap + sec;
+      this.tween(all, t => {
+        const k = (t * all - i * gap) / sec;
+        if (k <= 0) return;
+        if (!s.root.parent) { this.chassis.add(s.root); Sound.pick(); }
+        s.root.position.lerpVectors(from, s.pos, ease(Math.min(1, k)));
+      }, () => { if (i === list.length - 1) { Sound.snap(); if (last) this.finish(); } });
+    });
   }
 
   /* Back to the shelf, softly. */

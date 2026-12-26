@@ -1,6 +1,7 @@
 /* The house of the building game: a plot with a one-storey house, its furniture, a garage and a yard.
    The same scale as the car (which stands on the driveway): +x right, +y up, +z towards the street.
-   Slot ids are saved: do not rename them. at: what the camera looks at. lid: goes up with the roof button. */
+   Slot ids are saved: do not rename them. at: what the camera looks at. lid: goes up with the roof button.
+   whole: the child puts one piece, the others follow by themselves. pic: the place whose piece is on the shelf. */
 
 const HOUSE_PARTS = (() => {
   const UP = [0, 1, 0], slot = (az, el, r, at, n = UP) => ({ view: [az, el, r, at], n });
@@ -30,11 +31,11 @@ const HOUSE_PARTS = (() => {
     { id: 'garage', name: 'Garage', needs: [], thumb: [60, 28], slots: [slot(72, 32, 13, [2.8, 0.9, -0.5])] },
     { id: 'groof', name: 'Garage roof', needs: ['garage'], lid: true, thumb: [60, 25], slots: [slot(70, 28, 13, [2.8, 1.6, -0.5])] },
     { id: 'gdoor', name: 'Garage door', needs: ['garage'], thumb: [75, 10], slots: [front(3.25, 1.1, 1.4, 10)] },
-    { id: 'driveway', name: 'Driveway', needs: ['garage'], thumb: [65, 40], slots: [0, 1, 2].map(() => slot(80, 40, 12, [3, 0, 4])) },
+    { id: 'driveway', name: 'Driveway', needs: ['garage'], whole: true, thumb: [65, 40], slots: [0, 1, 2].map(() => slot(80, 40, 12, [3, 0, 4])) },
     { id: 'path', name: 'Path', needs: [], thumb: [65, 40], slots: [slot(80, 42, 12, [-1.8, 0, 4])] },
-    { id: 'grass', name: 'Grass', needs: [], thumb: [60, 35], slots: [
+    { id: 'grass', name: 'Grass', needs: [], whole: true, thumb: [60, 35], slots: [
       ...[0, 1, 2, 3, 4].map(() => slot(84, 42, 14, [-4, 0, 3.6])), slot(70, 40, 14, [6, 0, 3]), slot(20, 40, 15, [6.5, 0, -1.5]), slot(165, 40, 15, [-7.6, 0, -1.5]), slot(-95, 40, 15, [-3, 0, -4.5]), slot(-95, 40, 15, [0, 0, -4.5])] },
-    { id: 'fence', name: 'Picket fence', needs: ['grass'], thumb: [70, 15], slots: [
+    { id: 'fence', name: 'Picket fence', needs: ['grass'], whole: true, pic: 1, thumb: [60, 12], slots: [
       ...[-5, 0, 6.5].map(x => slot(84, 24, 16, [x, 0.4, 5.5])), slot(20, 28, 17, [9, 0.4, 0]), slot(160, 28, 17, [-9, 0.4, 0]), slot(-95, 28, 19, [0, 0.4, -6.5])] },
     { id: 'tree', name: 'Tree', needs: ['grass'], thumb: [60, 12], slots: [slot(72, 24, 14, [5.5, 1.4, 3])] },
     { id: 'flowers', name: 'Flowers', needs: ['grass'], thumb: [60, 30], slots: [slot(84, 28, 11, [-3.4, 0.4, 2.2]), slot(84, 28, 11, [-1.6, 0.4, 2.2])] },
