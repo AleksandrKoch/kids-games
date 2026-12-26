@@ -4,8 +4,8 @@
    is always a way. Cells: c = 0..8 to the right, r = 0..5 towards the viewer. Sides: 0 right, 1 near, 2 left, 3 far. */
 
 const TRAIN_LEVELS = [
-  { name: 'With light', gaps: [2, 3], length: [4, 8], light: true },        // the gaps glow, a piece turns by itself
-  { name: 'No light', gaps: [4, 6], length: [5, 10] },
+  { gaps: [2, 3], length: [4, 8] },        // not offered any more: only the board behind the train is made this way
+  { name: 'Some tracks', gaps: [4, 6], length: [5, 10] },
   { name: 'Whole track', gaps: [99, 99], length: [6, 12], extra: 1 },     // and there are pieces too many
   { name: 'Free play', free: true },
 ];
@@ -40,6 +40,9 @@ function pieceFor(a, b) {
 }
 const pieceSides = p => p.type === 'c' ? [p.rot, (p.rot + 1) % 4] : p.type === 'b' ? [0, 2] : [p.rot % 2, p.rot % 2 + 2];
 const samePiece = (p, q) => !!p && p.type === q.type && (p.type === 'b' || (p.type === 's' ? p.rot % 2 === q.rot % 2 : p.rot === q.rot));
+
+/* The help button waves when nothing has happened for a while. */
+const wave = b => { b.classList.remove('wave'); b.offsetWidth; b.classList.add('wave'); };
 
 /* A plan of a board. rIn, rOut: the rows where the track comes in and goes out. */
 function planBoard({ seed, level, rIn, n, rOut = null }) {
@@ -103,6 +106,17 @@ function planBoard({ seed, level, rIn, n, rOut = null }) {
   plan.blocked = new Set(plan.things.map(t => cellKey(t.c, t.r)));
   for (const c of [plan.station.c, plan.station.c + 1]) plan.blocked.add(cellKey(c, plan.station.r));
   return plan;
+}
+
+/* Help: things of the finished picture, half transparent, so they do not look as if they were already there. K keeps the materials. */
+function seeThrough(K, o) {
+  K.ghosts ||= new Map();
+  o.traverse(m => {
+    if (!m.isMesh) return;
+    if (!K.ghosts.has(m.material)) { const g = m.material.clone(); g.transparent = true; g.opacity = 0.52; K.ghosts.set(m.material, g); }
+    m.material = K.ghosts.get(m.material); m.castShadow = false;
+  });
+  return o;
 }
 
 /* ---------- the models ---------- */
@@ -338,8 +352,6 @@ class Railway {
       }
     }
     root.add(K.merge(still));
-    b.marks = new T.Group(); root.add(b.marks);
-    if (TRAIN_LEVELS[plan.level].light) for (const w of plan.gaps) { const o = this.frame.clone(); o.position.copy(this.spot(w.c, w.r)).setY(0.02); o.userData.key = cellKey(w.c, w.r); b.marks.add(o); }
     root.position.x = x;
     this.scene.add(root);
     return b;
@@ -432,7 +444,8 @@ class Railway {
   }
   load(state) {
     this.letGo(); this.stopAsking(); this.tweens.clear(); this.trip = null; this.v = 0; this.ring = false;
-    const st = this.state = state?.seed ? { ...state } : this.fresh(0);
+    const st = this.state = state?.seed ? { ...state } : this.fresh(1);
+    if (!st.level) Object.assign(st, { level: 1, pieces: [] });      // saved in the level with light, which is gone
     st.riders ||= [0, 9, 2];
     for (const b of Object.values(this.boards)) this.dropBoard(b);
     const plan = planBoard({ seed: st.seed, level: st.level, rIn: st.row, n: st.n });
@@ -458,7 +471,8 @@ class Railway {
     this.idle = 0;
   }
   setPhase(p) {
-    this.phase = p; this.el.root.dataset.phase = p; this.choose(null);
+    this.endHelp(); this.phase = p; this.el.root.dataset.phase = p; this.choose(null);
+    this.el.root.dataset.free = this.boards.now.plan.free ? 1 : '';
     this.el.go.classList.toggle('ring', p === 'ride' && this.ring && this.boards.now.plan.free);      // a round track: the button stops the train
     this.fillShelf(); this.dirty = true;
   }
@@ -488,14 +502,12 @@ class Railway {
     const b = this.boards.now, key = cellKey(c, r), p = { type, rot, c, r, o: this.track({ type, rot }) };
     this.lift(key);
     p.o.position.copy(this.spot(c, r)); b.root.add(p.o); b.pieces.set(key, p);
-    for (const m of b.marks.children) if (m.userData.key === key) m.visible = false;
     return p;
   }
   lift(key) {
     const b = this.boards.now, p = b.pieces.get(key);
     if (!p) return null;
     p.o.removeFromParent(); b.pieces.delete(key);
-    for (const m of b.marks.children) if (m.userData.key === key) m.visible = true;
     return p;
   }
 
@@ -508,7 +520,7 @@ class Railway {
   shelfDown(e) {
     this.idle = 0;
     if (this.phase !== 'build' || e.button) return;
-    this.endHint();
+    this.endHelp();
     const tile = e.target.closest('.part');
     if (this.finger !== null || !tile) return;
     e.preventDefault();
@@ -524,7 +536,8 @@ class Railway {
     Sound.pick(); this.fillShelf(); this.hover();
   }
   deskDown(e) {
-    this.idle = 0; this.endHint();
+    if (e.target.closest('button')) return;
+    this.idle = 0; this.endHelp();
     if (this.finger !== null || e.button || !this.phase) return;
     const knob = this.el.knobs.indexOf(e.target.closest('.knob'));
     if (knob >= 0) { if (this.sel) this.turnPiece(this.sel, knob ? 1 : -1); return; }
@@ -545,13 +558,8 @@ class Railway {
   }
   /* Where the piece in the hand would lie. */
   target() {
-    const h = this.held, b = this.boards.now;
+    const h = this.held;
     if (h.x < -10 || h.x > this.w + 10 || h.y < -10) return null;
-    if (TRAIN_LEVELS[b.plan.level].light) {      // drawn to the nearest gap of its kind
-      let best = null, far = 1.35 * RC;
-      for (const lift of h.lift ? [h.lift, 0] : [0]) { const v = this.toGround(h.x, h.y - lift); if (v) for (const w of b.plan.gaps) if (w.type === h.type && !b.pieces.has(cellKey(w.c, w.r))) { const d = v.distanceTo(this.spot(w.c, w.r)); if (d < far) { far = d; best = w; } } }
-      return best && { c: best.c, r: best.r, rot: best.rot };
-    }
     const v = this.toGround(h.x, h.y - h.lift), k = v && this.cellAt(v);
     return k && !this.refused(h.type, k.c, k.r) ? { ...k, rot: h.rot } : null;
   }
@@ -587,7 +595,7 @@ class Railway {
   }
   endHold() { this.held.o.removeFromParent(); this.held = null; this.frame.removeFromParent(); this.el.drag.hidden = true; this.dirty = true; }
   letGo() {
-    this.finger = null; this.press = null; this.endHint();
+    this.finger = null; this.press = null; this.endHelp();
     if (!this.held) return;
     const f = this.held.from;
     this.endHold();
@@ -595,9 +603,9 @@ class Railway {
   }
 
   /* Two round buttons at the bottom, off the track, turn the last piece: left counterclockwise, right clockwise.
-     A light under the piece shows which one. A bridge has only one way to lie, and with light a piece turns by itself. */
+     A light under the piece shows which one. A bridge has only one way to lie. */
   choose(p) {
-    this.sel = p && p.type !== 'b' && !TRAIN_LEVELS[this.boards.now.plan.level].light ? p : null;
+    this.sel = p && p.type !== 'b' ? p : null;
     for (const k of this.el.knobs) k.hidden = !this.sel;
     if (this.sel) { this.chosen.position.copy(this.spot(p.c, p.r)).setY(0.02); this.scene.add(this.chosen); } else this.chosen.removeFromParent();
     this.dirty = true;
@@ -617,7 +625,7 @@ class Railway {
     if (this.cars.some(c => a.intersectSphere(new T.Sphere(c.o.position.clone().setY(0.65), 0.62), hit))) { this.whistle(); return; }
     const b = this.boards.now, q = p.key && b.pieces.get(p.key);
     if (q && this.phase === 'build') {
-      if (q.type === 'b' || TRAIN_LEVELS[b.plan.level].light) { this.tween(0.25, t => { q.o.position.y = 0.12 * Math.sin(Math.PI * t); }); Sound.click(); return; }
+      if (q.type === 'b') { this.tween(0.25, t => { q.o.position.y = 0.12 * Math.sin(Math.PI * t); }); Sound.click(); return; }
       this.choose(q); this.turnPiece(q, 1); return;
     }
     this.choose(null);
@@ -716,33 +724,94 @@ class Railway {
     if (more) this.travel(); else this.on.home();
   }
 
-  /* ---------- the light bulb ---------- */
+  /* ---------- help ---------- */
 
-  /* A hand shows one step: which piece goes where, or which one to turn. */
-  hint() {
-    if (this.phase !== 'build' || this.held || this.finger !== null || this.hinting) return;
-    const b = this.boards.now, hand = this.el.hand, a = this.el.desk.getBoundingClientRect(), z = this.el.root.getBoundingClientRect(), off = { x: a.left - z.left, y: a.top - z.top };
-    this.idle = 0;
-    const cell = (c, r) => { const p = this.toScreen(this.spot(c, r)); return { x: p.x + off.x, y: p.y + off.y }; };
-    let from, to, mark = null;
-    const w = b.plan.gaps.find(g => !samePiece(b.pieces.get(cellKey(g.c, g.r)), g));
-    if (b.plan.free || !w || this.trace(b).done) { const g = this.el.go.getBoundingClientRect(); from = { x: g.left - z.left - 90, y: g.top - z.top + g.height / 2 }; to = { x: g.left - z.left + g.width / 2, y: g.top - z.top + g.height / 2 }; }
-    else {
-      to = cell(w.c, w.r); mark = w;
-      const here = b.pieces.get(cellKey(w.c, w.r));
-      if (here?.type === w.type) from = { x: to.x + 50, y: to.y + 60 };
-      else if (this.left(w.type) > 0) { const t = this.el.shelf.querySelector(`[data-piece=${w.type}]`).getBoundingClientRect(); from = { x: t.left - z.left + t.width / 2, y: t.top - z.top + t.height / 2 }; }
-      else { const wrong = [...b.pieces.values()].find(p => p.type === w.type && !b.plan.gaps.some(g => g.c === p.c && g.r === p.r && samePiece(p, g))); from = wrong ? cell(wrong.c, wrong.r) : to; }
-    }
-    if (mark) { this.frame.position.copy(this.spot(mark.c, mark.r)).setY(0.02); this.scene.add(this.frame); }
-    hand.hidden = false;
-    this.hinting = this.tween(2.8, t => {
-      const k = ease(Math.max(0, Math.min(1, (t - 0.18) / 0.5))), press = t > 0.72 && t < 0.86 ? 0.86 : 1;
-      hand.style.transform = `translate(${from.x + (to.x - from.x) * k}px, ${from.y + (to.y - from.y) * k}px) scale(${press})`;
-      hand.style.opacity = Math.min(1, t * 10, (1 - t) * 8);
-    }, () => this.endHint());
+  /* The help button shows the finished track, half transparent, until the next touch. With it comes a second button:
+     one step is done by itself, slowly, and taken back, so that the child does it. Nothing of this is saved. */
+  help() {
+    if (this.phase !== 'build' || this.held || this.finger !== null || this.boards.now.plan.free) return;
+    const on = this.helping === 'show', b = this.boards.now;
+    this.endHelp(); this.idle = 0;
+    if (on) return;
+    this.choose(null);
+    if (this.trace(b).done) { this.pointGo(); return; }
+    this.setHelp('show');
+    this.ghost = new this.T.Group(); b.root.add(this.ghost);
+    for (const p of b.pieces.values()) if (!samePiece(b.plan.gaps.find(g => g.c === p.c && g.r === p.r), p)) p.o.visible = false;
+    for (const g of b.plan.gaps) if (!samePiece(b.pieces.get(cellKey(g.c, g.r)), g)) { const o = seeThrough(this.K, this.track(g)); o.position.copy(this.spot(g.c, g.r)); this.ghost.add(o); }
   }
-  endHint() { if (!this.hinting) return; this.tweens.delete(this.hinting); this.hinting = null; this.el.hand.hidden = true; if (!this.held) this.frame.removeFromParent(); this.dirty = true; }
+  setHelp(s) { this.helping = s; this.el.root.dataset.help = s; this.el.help.setAttribute('aria-pressed', s === 'show'); this.dirty = true; }
+  endHelp() {
+    if (!this.helping) return;
+    this.setHelp(''); this.stopStep(); this.tweens.delete(this.hinting); this.hinting = null;
+    this.ghost?.removeFromParent(); this.ghost = null;
+    for (const p of this.boards.now.pieces.values()) p.o.visible = true;
+    this.el.hand.hidden = true;
+  }
+  /* Takes everything back that a step has shown. */
+  stopStep() {
+    const d = this.demo;
+    if (!d) return;
+    this.demo = null; this.tweens.delete(this.hinting); this.hinting = null;
+    d.o?.removeFromParent();
+    for (const p of this.boards.now.pieces.values()) { p.o.visible = true; if (p.type !== 'b') p.o.rotation.y = -p.rot * Math.PI / 2; }
+    this.el.hand.hidden = this.el.drag.hidden = true; this.frame.removeFromParent();
+    for (const k of this.el.knobs) k.hidden = !this.sel;
+    this.dirty = true;
+  }
+  hand(x, y, press) { this.el.hand.hidden = false; this.el.hand.style.opacity = 1; this.el.hand.style.transform = `translate(${x}px, ${y}px) scale(${press ? 0.86 : 1})`; }
+  inRoot(el) { const a = el.getBoundingClientRect(), z = this.el.root.getBoundingClientRect(); return { x: a.left - z.left + a.width / 2, y: a.top - z.top + a.height / 2 }; }
+  /* The track is ready: the hand shows the button that lets the train go. */
+  pointGo() {
+    const g = this.inRoot(this.el.go);
+    this.setHelp('go');
+    this.hinting = this.tween(2.6, t => this.hand(g.x - 90 * (1 - ease(Math.min(1, t * 2))), g.y, t > 0.6 && t < 0.78), () => this.endHelp());
+  }
+  step() {
+    if (this.phase !== 'build' || this.held || this.demo || !this.helping) return;
+    this.endHelp(); this.idle = 0;
+    const b = this.boards.now, w = b.plan.gaps.find(g => !samePiece(b.pieces.get(cellKey(g.c, g.r)), g));
+    if (!w || this.trace(b).done) { this.pointGo(); return; }
+    this.setHelp('step');
+    const d = this.demo = {}, here = b.pieces.get(cellKey(w.c, w.r)), a = this.el.desk.getBoundingClientRect(), z = this.el.root.getBoundingClientRect(), off = { x: a.left - z.left, y: a.top - z.top };
+    const cell = p => { const m = this.toScreen(this.spot(p.c, p.r)); return { x: m.x + off.x, y: m.y + off.y }; }, to = cell(w), place = this.spot(w.c, w.r), moves = [];
+    let o = here?.o, rot = here?.rot || 0;
+    this.frame.position.copy(place).setY(0.02); this.scene.add(this.frame);
+    if (here?.type !== w.type) {      // the piece comes from the shelf, or from a place where it does not belong
+      const wrong = this.left(w.type) > 0 ? null : [...b.pieces.values()].find(p => p.type === w.type && !samePiece(b.plan.gaps.find(g => g.c === p.c && g.r === p.r), p));
+      const from = wrong ? cell(wrong) : this.inRoot(this.el.shelf.querySelector(`[data-piece=${w.type}]`));
+      rot = wrong?.rot || 0;
+      if (here) here.o.visible = false;
+      if (wrong) wrong.o.visible = false;
+      o = d.o = this.track({ type: w.type, rot }); o.visible = false; b.root.add(o); this.el.drag.src = this.thumbs[w.type];
+      const go = k => {
+        const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k, dx = x - off.x, dy = y - off.y, v = dx > 0 && dx < this.w && dy > 0 && dy < this.h && this.toGround(dx, dy, 0.35);
+        this.hand(x, y, k > 0 && k < 1);
+        o.visible = !!v; this.el.drag.hidden = !!v; this.el.drag.style.transform = `translate(${x - 60}px, ${y - 60}px)`;
+        if (v) o.position.copy(v).lerp(place, k ** 16).setY(0.35 * Math.min(1, (1 - k) * 6));
+      };
+      moves.push([0.45, () => go(0), () => Sound.pick()], [1.5, t => go(ease(t))]);
+      d.back = [0.8, t => go(1 - ease(t)), () => Sound.pick()];
+    }
+    let n = 0;      // how often to turn it, and with which button
+    while (!samePiece({ type: w.type, rot: rot + n & 3 }, w)) n++;
+    const way = n === 3 ? -1 : 1, times = n === 3 ? 1 : n, first = rot;
+    moves.push([0.35, () => {}, () => { Sound.snap(); o.position.y = 0; }]);
+    for (let i = 0; i < times; i++) {
+      let p;
+      moves.push([0.8, t => { this.hand(p.x, p.y, t > 0.35 && t < 0.65); const k = ease(Math.max(0, Math.min(1, (t - 0.45) / 0.4))); if (k && !d.heard) { d.heard = true; Sound.pick(); } o.rotation.y = -(first + way * (i + k)) * Math.PI / 2; },
+        () => { d.heard = false; for (const k of this.el.knobs) k.hidden = false; p = this.inRoot(this.el.knobs[way > 0 ? 1 : 0]); }]);
+    }
+    moves.push([1.3, () => {}, () => { this.el.hand.hidden = true; for (const k of this.el.knobs) k.hidden = true; }]);
+    if (times) moves.push([0.5, t => { o.rotation.y = -(first + way * times * (1 - ease(t))) * Math.PI / 2; }]);
+    if (d.back) moves.push(d.back);
+    const next = () => {
+      const m = moves.shift();
+      if (!m) { this.stopStep(); this.setHelp('done'); return; }
+      m[2]?.(); this.hinting = this.tween(m[0], m[1], next);
+    };
+    next();
+  }
 
   /* ---------- every frame ---------- */
 
@@ -801,8 +870,8 @@ class Railway {
     const k = 1 - Math.exp(-dt * (moving ? 2.2 : 3));
     for (const q in this.goal) { const d = this.goal[q] - this.cam[q]; if (Math.abs(d) > 2e-3) { this.cam[q] += d * k; this.dirty = true; } }
 
-    if (this.phase === 'build' && !this.held && !this.hinting && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > (this.boards.now.plan.free ? 1e9 : this.state.level ? 45 : 18)) this.hint(); }
-    if (this.held || (this.phase === 'build' && this.boards.now.marks.children.length)) { this.K.M.glow.opacity = 0.6 + 0.2 * Math.sin(now / 320); this.dirty = true; }
+    if (this.phase === 'build' && !this.held && !this.helping && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > 45) { this.idle = 0; wave(this.el.help); } }
+    if (this.held || this.demo) { this.K.M.glow.opacity = 0.6 + 0.2 * Math.sin(now / 320); this.dirty = true; }
     if (!this.dirty) return;
     this.dirty = false;
     this.look(this.cam);

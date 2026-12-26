@@ -14,6 +14,14 @@ const ICON = {
   back: line('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
   undo: line('<path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 010 12h-3" transform="translate(0 -1.5)"/>'),
   clear: line('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
+  /* The sign "help" of American Sign Language, our own drawing from the math book. */
+  help: `<svg viewBox="-4 0 282 276" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <text x="137" y="66" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="92" font-weight="bold" fill="currentColor" stroke="none">help</text><g transform="translate(0 -42)">
+    <path fill="#fff" d="M270 235 H196 L150 262 L60 281 C46 279 42 287 52 292 C90 306 140 312 196 309 C222 304 232 284 264 280"/>
+    <path fill="#fff" d="M4 225 C44 227 62 212 78 196 C90 184 100 176 108 170 C119 154 122 140 121 124 C122 111 136 111 139 124 C143 140 142 154 139 167 H178 C191 170 191 187 182 191 C199 193 201 211 189 216 C200 221 198 237 187 241 C196 248 190 262 176 264 C166 272 150 270 138 270 C96 270 54 272 10 285"/>
+    <path d="M182 191 C168 191 154 196 143 203 M189 216 C172 216 156 222 143 231 M187 241 C172 243 158 246 146 252"/>
+    <path stroke-dasharray="13 14" stroke-width="6" d="M137 180 V238 L148 264"/>
+    <path fill="#fff" d="M208 254 C190 256 182 270 164 273 C142 275 122 280 119 290 C119 299 132 299 144 296 C164 292 184 292 206 289"/></g></svg>`,
   hintbtn: line('<path d="M9 18h6M10 21.5h4M8.500 15C6.500 13.500 5 11.500 5 9a7 7 0 0114 0c0 2.500-1.500 4.500-3.500 6z"/>'),
   prev: line('<path d="M15 5l-7 7 7 7"/>'), next: line('<path d="M9 5l7 7-7 7"/>'),
   turn: line('<path d="M19.500 12a7.500 7.500 0 11-2.200-5.300L20 9.500"/><path d="M20 4v5.500h-5.500"/>'),
@@ -539,7 +547,7 @@ function party(text, image, more, moreFn, pick, pickFn) {
 /* ---------- the train ---------- */
 
 let trains = false;
-const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), knobs: [$('tleft'), $('tright')], drag: $('tdrag') }, {
+const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), knobs: [$('tleft'), $('tright')], drag: $('tdrag'), help: $('thelp') }, {
   save: state => Store.put({ id: 'railway', state }),
   say: word => say(word, true),
   joy: () => confetti(document.body),
@@ -555,8 +563,9 @@ async function openTrain() {
     $('twait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
 }
+$('tstep').innerHTML = art(`<path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#9a6238" stroke-width="15" stroke-dasharray="4 4"/><path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#5d6673" stroke-width="9"/><path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#ffe9a8" stroke-width="5"/><g transform="translate(20 17) scale(.62)">${BUILD_ICON.hand.replace(/<\/?svg[^>]*>/g, '')}</g>`);
 $('tleft').innerHTML = $('pleft').innerHTML; $('tright').innerHTML = $('pright').innerHTML;
-$('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.turn; $('thint').innerHTML = ICON.hintbtn; $('thand').innerHTML = BUILD_ICON.hand;
+$('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.turn; $('thelp').innerHTML = ICON.help; $('thand').innerHTML = BUILD_ICON.hand;
 $('tgo').innerHTML = BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_ICON.horn.replace('<svg', '<svg class="toot"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"');
 {
   const [more, stop] = $('tmore').children;
@@ -564,18 +573,17 @@ $('tgo').innerHTML = BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_
   stop.innerHTML = art('<path d="M16 5h16l11 11v16L32 43H16L5 32V16z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M15 15h18v18H15z" fill="#e03131"/>') + '<span>Stop playing</span>';
   more.onclick = () => railway.answer(true); stop.onclick = () => railway.answer(false);
   const rail = d => `<path d="${d}" fill="none" stroke="#9a6238" stroke-width="22" stroke-dasharray="6 7"/><path d="${d}" fill="none" stroke="#7d8794" stroke-width="13"/><path d="${d}" fill="none" stroke="#8fd46a" stroke-width="7"/>`;
-  const gap = (x, y, light) => light ? `<rect x="${x}" y="${y}" width="32" height="32" rx="7" fill="#ffd23f" stroke="#ff9d00" stroke-width="3"/>` : '';
   const pic = inner => `<svg viewBox="0 0 200 110" aria-hidden="true"><rect x="3" y="3" width="194" height="104" rx="14" fill="#8fd46a"/>${inner}</svg>`;
   const flag = '<path d="M180 52V18l-22 9 22 9" fill="#ef3e36" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/>', loco = '<path d="M10 58h16v-9h9v20H10z" fill="#ef3e36" stroke="#22223b" stroke-width="3"/>';
-  const PICS = [pic(rail('M10 70h52M130 70h62') + gap(63, 54, true) + gap(97, 54, true) + loco + flag), pic(rail('M10 70h40M150 70h42') + loco + flag), pic(rail('M10 70h26M168 70h24') + '<path d="M78 92l16-30 16 30z" fill="#9aa0a8" stroke="#22223b" stroke-width="3"/><circle cx="122" cy="34" r="13" fill="#3f9f4a" stroke="#22223b" stroke-width="3"/>' + loco + flag), pic(rail('M64 28h72a27 27 0 010 54H64a27 27 0 010-54z'))];
-  $('tlevellist').innerHTML = TRAIN_LEVELS.map((l, i) => `<button data-level="${i}">${PICS[i]}<span>${l.name}</span></button>`).join('');
+  const PICS = [pic(rail('M10 70h40M150 70h42') + loco + flag), pic(rail('M10 70h26M168 70h24') + '<path d="M78 92l16-30 16 30z" fill="#9aa0a8" stroke="#22223b" stroke-width="3"/><circle cx="122" cy="34" r="13" fill="#3f9f4a" stroke="#22223b" stroke-width="3"/>' + loco + flag), pic(rail('M64 28h72a27 27 0 010 54H64a27 27 0 010-54z'))];
+  $('tlevellist').innerHTML = TRAIN_LEVELS.slice(1).map((l, i) => `<button data-level="${i + 1}">${PICS[i]}<span>${l.name}</span></button>`).join('');
 }
 $('tgo').onclick = () => railway.go();
-$('thint').onclick = () => railway.hint();
+$('thelp').onclick = () => railway.help(); $('tstep').onclick = () => railway.step();
 $('tlevel').onclick = () => {
   if (railway.phase !== 'build') return;
   railway.letGo();
-  document.querySelectorAll('#tlevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === railway.state.level));
+  document.querySelectorAll('#tlevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i + 1 === railway.state.level));
   $('tlevels').showModal();
 };
 $('tlevelback').onclick = () => $('tlevels').close();
@@ -584,7 +592,7 @@ $('tlevellist').onclick = e => { const b = e.target.closest('button'); if (b) { 
 /* ---------- the city ---------- */
 
 let cities = null;
-const city = new City({ root: $('city'), desk: $('cdesk'), colors: $('ccolors'), canvas: $('ccanvas'), card: $('ccard'), hand: $('chand'), wait: $('cwait'), go: $('cgo'), more: $('cmore'), prev: $('cprev'), next: $('cnext'), fps: $('cfps') }, {
+const city = new City({ root: $('city'), desk: $('cdesk'), colors: $('ccolors'), canvas: $('ccanvas'), card: $('ccard'), hand: $('chand'), wait: $('cwait'), go: $('cgo'), more: $('cmore'), prev: $('cprev'), next: $('cnext'), fps: $('cfps'), help: $('chelp') }, {
   save: state => Store.put({ id: 'city', state }),
   say: word => say(word, true),
   joy: () => confetti(document.body),
@@ -600,24 +608,25 @@ async function openCity(name) {
     $('cwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
 }
-$('cback').innerHTML = ICON.back; $('clevel').innerHTML = ICON.turn; $('chint').innerHTML = ICON.hintbtn; $('chand').innerHTML = BUILD_ICON.hand; $('cprev').innerHTML = ICON.prev; $('cnext').innerHTML = ICON.next; $('cgo').innerHTML = ICON.done;
+$('cback').innerHTML = ICON.back; $('clevel').innerHTML = ICON.turn; $('chelp').innerHTML = ICON.help; $('chand').innerHTML = BUILD_ICON.hand; $('cprev').innerHTML = ICON.prev; $('cnext').innerHTML = ICON.next; $('cgo').innerHTML = ICON.done;
 $('clook').innerHTML = line('<path d="M3 20.500h18M5 20V9l5-4 5 4v11M15 12h5v8M8.500 11h3M8.500 15h3"/>');
 $('cbuild').innerHTML = art('<path d="M12 43V9M20 43V9M12 16l8 7-8 7 8 7M4 13h40M4 13l12-8 20 8M36 13v9" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 23h14v13H29z" fill="#fff"/>');
+$('cstep').innerHTML = art(`<path d="M9 44V6M4 11h38M9 6l28 5M31 11v7" fill="none" stroke="#22223b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 18h18v15H22z" fill="#ef6a4c" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><g transform="translate(20 17) scale(.62)">${BUILD_ICON.hand.replace(/<\/?svg[^>]*>/g, '')}</g>`);
 [...$('cmore').children].forEach((b, i) => { b.innerHTML = $('tmore').children[i].innerHTML; b.onclick = () => city.answer(!i); });
 {
-  const cell = (x, y, c, win = true) => `<path d="M${x} ${y}h24v22h-24z" fill="${c}" stroke="#22223b" stroke-width="3"/>${win ? `<path d="M${x + 7} ${y + 6}h10v10h-10z" fill="#c9ecff"/>` : ''}`, glow = (x, y) => `<path d="M${x} ${y}h24v22h-24z" fill="#ffd23f" stroke="#ff9d00" stroke-width="3" stroke-dasharray="5 4"/>`;
+  const cell = (x, y, c, win = true) => `<path d="M${x} ${y}h24v22h-24z" fill="${c}" stroke="#22223b" stroke-width="3"/>${win ? `<path d="M${x + 7} ${y + 6}h10v10h-10z" fill="#c9ecff"/>` : ''}`;
   const pic = inner => `<svg viewBox="0 0 200 110" aria-hidden="true"><rect x="3" y="3" width="194" height="104" rx="14" fill="#8fd46a"/>${inner}</svg>`, R = '#ef6a4c', Y = '#ffd98a', G = '#4fb3a5';
-  const PICS = [pic(cell(64, 74, R) + cell(88, 74, R) + cell(64, 52, Y) + glow(88, 52) + cell(130, 22, Y)), pic(cell(52, 74, R) + cell(76, 74, R) + cell(100, 74, R) + cell(52, 52, Y) + cell(130, 22, Y)), pic([0, 1, 2, 3].map(y => [0, 1, 2].map(x => cell(64 + x * 24, 80 - y * 22, [R, Y, G][(x + y) % 3])).join('')).join('')),
+  const PICS = [pic(cell(52, 74, R) + cell(76, 74, R) + cell(100, 74, R) + cell(52, 52, Y) + cell(130, 22, Y)), pic([0, 1, 2, 3].map(y => [0, 1, 2].map(x => cell(64 + x * 24, 80 - y * 22, [R, Y, G][(x + y) % 3])).join('')).join('')),
     pic(['#ef3e36', '#ff8c1a', '#ffd23f', '#35a853', '#2f7de0', '#8e6fd1'].map((c, i) => cell(28 + i * 24, [74, 74, 52, 74, 52, 74][i], c)).join('') + cell(76, 74, G) + cell(124, 74, Y))];
-  $('clevellist').innerHTML = CITY_LEVELS.map((l, i) => `<button data-level="${i}">${PICS[i]}<span>${l.name}</span></button>`).join('');
+  $('clevellist').innerHTML = CITY_LEVELS.slice(1).map((l, i) => `<button data-level="${i + 1}">${PICS[i]}<span>${l.name}</span></button>`).join('');
 }
 $('clook').onclick = () => city.look(); $('cbuild').onclick = () => city.next(); $('cprev').onclick = () => city.visit(-1); $('cnext').onclick = () => city.visit(1); $('cgo').onclick = () => city.go();
-$('chint').onclick = () => city.hint(); $('ccard').onclick = () => $('ccard').classList.toggle('large');
+$('chelp').onclick = () => city.help(); $('cstep').onclick = () => city.step(); $('ccard').onclick = () => $('ccard').classList.toggle('large');
 $('ccolors').onclick = e => { const b = e.target.closest('button'); if (b) city.paint(b.dataset.color); };
 $('clevel').onclick = () => {
   if (city.phase !== 'build') return;
   city.letGo();
-  document.querySelectorAll('#clevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === city.state.level));
+  document.querySelectorAll('#clevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i + 1 === city.state.level));
   $('clevels').showModal();
 };
 $('clevelback').onclick = () => $('clevels').close();

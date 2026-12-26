@@ -2,8 +2,8 @@
    Cars drive on the streets and wait at the traffic lights. One block is one unit; x right, y up, z towards the viewer. */
 
 const CITY_LEVELS = [
-  { name: 'With light', count: [4, 6], light: true },      // the place of the block glows
-  { name: 'No light', count: [8, 12] },
+  { count: [4, 6] },      // not offered any more: only small houses of #city-full
+  { name: 'House', count: [8, 12] },
   { name: 'Tall house', count: [13, 18], front: true },     // the picture shows only the front
   { name: 'Free play', free: true },
 ];
@@ -234,7 +234,6 @@ class City {
     this.K = cityModels(T, kit); this.ray = new T.Raycaster(); this.cam = null; this.town = this.site = this.crane = null; this.sharp = 2; this.slow = 0;
     const glow = this.K.M.glow; glow.depthTest = false; glow.color.set('#ffa800');
     this.frame = this.K.mesh(new T.BoxGeometry(1.03, 1.03, 1.03), glow); this.frame.castShadow = this.frame.receiveShadow = false; this.frame.renderOrder = 5;
-    this.marks = new T.Group(); s.add(this.marks);
   }
 
   /* A picture of the house for the card. */
@@ -336,7 +335,7 @@ class City {
     const all = [{ x: 1.6, z: 3.92, d: 0 }, { x: -1.5, z: 3.08, d: 2 }, { x: 3.92, z: 0.2, d: 3 }, { x: -3.08, z: 0.4, d: 3 }];
     for (const t of this.fleet || []) this.dispose(t.o);
     this.fleet = []; this.wait = here ? 0 : 5; this.supply = [['w', 'b'], ['d', 'r'], ['f', 'w']];
-    this.bays = all.slice(0, s.free || !st.level ? 3 : 4).map(b => ({ ...b, x: p.x + b.x, z: p.z + b.z }));
+    this.bays = all.slice(0, s.free ? 3 : 4).map(b => ({ ...b, x: p.x + b.x, z: p.z + b.z }));
     this.town.traffic.shut(this.streets(this.town.n));
     if (here) { this.callTrucks(); for (const t of this.fleet) { t.s = 0; t.state = 'here'; this.putTruck(t); } }
   }
@@ -436,7 +435,8 @@ class City {
   save() { if (!this.demo) this.on.save({ ...this.state }); }
   load(state) {
     this.letGo(); this.stopAsking?.(); this.tweens.clear();
-    this.state = state?.towns ? { ...state } : this.fresh(0);
+    this.state = state?.towns ? { ...state } : this.fresh(1);
+    this.state.level ||= 1;      // saved in the level with light, which is gone
     this.showTown(this.state.towns.length - 1); this.startSite(true); this.setPhase('build');
     this.cam = { ...this.goal };
     if (!state?.towns) this.save();
@@ -444,10 +444,10 @@ class City {
   start(level) { this.state = this.fresh(level, this.state); this.save(); this.load(this.state); }
 
   setPhase(p) {
-    this.phase = p; this.idle = 0; this.el.root.dataset.phase = p; this.el.card.classList.remove('large');
+    this.endHelp(); this.phase = p; this.idle = 0; this.el.root.dataset.phase = p; this.el.card.classList.remove('large');
     const many = this.state.towns.length > 1 && p === 'town';
     this.el.prev.hidden = !many || !this.town.n; this.el.next.hidden = !many || this.town.n >= this.state.towns.length - 1;
-    this.showColors(); this.light(); this.aim();
+    this.showColors(); this.aim();
   }
 
   /* ---------- the hands ---------- */
@@ -458,8 +458,9 @@ class City {
   middle(cell) { return this.toScreen(this.spot(cell).add(new this.T.Vector3(0, 0.5, 0))); }
 
   deskDown(e) {
-    this.idle = 0; this.endHint();
-    if (this.finger !== null || e.button || !this.phase || e.target.closest('button')) return;
+    if (e.target.closest('button')) return;
+    this.idle = 0; this.endHelp();
+    if (this.finger !== null || e.button || !this.phase) return;
     this.finger = e.pointerId; this.press = { ...this.point(e), lift: e.pointerType === 'touch' ? 40 : 0 }; this.press.x0 = this.press.x; this.press.y0 = this.press.y;
     if (this.phase !== 'build') return;
     this.press.block = this.blockAt(this.press.x, this.press.y);
@@ -497,7 +498,6 @@ class City {
     const { truck, i, key } = w.block, b = key ? this.site.blocks.get(key) : truck.load[i];
     if (!b || (truck && truck.state !== 'here')) return;
     this.job = { press: w, truck, i, key, o: b.o, k: b.k || b.cell[3], c: b.c || b.cell[4], cell: b.cell, stage: 'fetch', size: key ? 1 : SMALL };
-    this.light();
   }
   base(j) { return j.o.getWorldPosition(new this.T.Vector3()); }
   stepCrane(dt) {
@@ -509,11 +509,11 @@ class City {
       if (j.stage === 'fetch') {
         const p = this.base(j).add(V(0, tall * j.size, 0)), far = flat(p, this.hook);
         to = p.clone().add(V(0, Math.min(1.6, far * 0.5), 0)); soft = 0.085;
-        if (!held && !j.press.moved) { this.job = null; this.light(); return; }      // only a touch: nothing is taken
+        if (j.demo) soft = 0.2;
+        if (!held && !j.press.moved) { this.job = null; return; }      // only a touch: nothing is taken
         if (this.hook.distanceTo(p) < 0.1) {
-          this.scene.attach(j.o); j.o.rotation.set(0, 0, 0); j.stage = 'carry'; Sound.pick();
+          this.scene.attach(j.o); j.o.rotation.set(0, 0, 0); j.stage = j.demo ? 'show' : 'carry'; j.up = Math.max(this.spot(j.demo || j.cell || [0, 0, 0]).y + 1.1, this.hook.y - tall + 0.8); Sound.pick();
           if (j.key) { this.site.blocks.delete(j.key); this.keep(); } else j.truck.load[j.i] = null;
-          this.light();
         }
       } else if (j.stage === 'carry') {
         const h = j.press, place = this.target(j);
@@ -527,10 +527,16 @@ class City {
           to.y += tall;
         } else {
           this.frame.removeFromParent(); to = this.hook;
-          if (place?.good) { j.stage = 'place'; this.site.blocks.set(place.cell.slice(0, 3).join(), { cell: place.cell, o: j.o }); this.keep(); this.showColors(); this.light(); }
+          if (place?.good) { j.stage = 'place'; this.site.blocks.set(place.cell.slice(0, 3).join(), { cell: place.cell, o: j.o }); this.keep(); this.showColors(); }
           else if (place) { j.stage = 'shake'; j.t = 0; j.from = this.hook.clone(); Sound.bump(); }
           else j.stage = 'back';
         }
+      } else if (j.stage === 'show') {      // help: up, over the place, down, a wait, and back to the truck
+        const p = this.spot(j.demo).add(V(0, tall, 0)), high = j.up + tall;
+        soft = 0.22;
+        if (!j.over) { to = p.clone().setY(high); if (this.hook.y < high - 0.5) { to.x = this.hook.x; to.z = this.hook.z; } if (flat(p, this.hook) < 0.06) j.over = true; }
+        else { to = p; if (this.hook.y - p.y < 0.5) this.frame.removeFromParent(); }
+        if (j.over && this.hook.distanceTo(p) < 0.03) { if (!j.t) Sound.snap(); j.t = (j.t || 0) + dt; if (j.t > 1.3) j.stage = 'back'; }
       } else if (j.stage === 'place') {
         const p = this.spot(j.place.cell).add(V(0, tall, 0));
         to = p.clone().add(V(0, Math.min(0.9, flat(p, this.hook) * 0.9), 0));
@@ -539,15 +545,20 @@ class City {
         j.t += dt; to = j.from.clone().add(V(0.22 * Math.sin(j.t * 17), 0.15, 0)); soft = 0.05;
         if (j.t > 0.55) j.stage = 'back';
       } else {
+        if (j.demo && this.helping) soft = 0.2;
         const p = j.truck ? j.truck.o.localToWorld(V(-0.08 - j.i * 1.08, 0.44 + tall * SMALL, 0)) : this.rest;
         to = p.clone().add(V(0, Math.min(1.6, flat(p, this.hook) * 0.5), 0));
-        if (!j.truck) { j.size -= dt * 3; if (j.size < 0.05) { this.dispose(j.o); this.job = null; this.light(); this.fetch(); return; } }      // a block of the free mode that is not wanted
-        else if (this.hook.distanceTo(p) < 0.06) { this.onTruck(j, j.truck, j.i); Sound.click(); this.job = null; this.light(); this.fetch(); return; }
+        if (!j.truck) { j.size -= dt * 3; if (j.size < 0.05) { this.dispose(j.o); this.job = null; this.fetch(); return; } }      // a block of the free mode that is not wanted
+        else if (this.hook.distanceTo(p) < 0.06) { this.onTruck(j, j.truck, j.i); Sound.click(); this.job = null; if (j.demo && this.helping) { this.endHelp(); this.setHelp('done'); } this.fetch(); return; }
       }
       if (j.stage !== 'fetch') { const want = j.stage === 'back' ? (j.truck ? SMALL : j.size) : 1; j.size += (want - j.size) * (1 - Math.exp(-dt * 9)); }
     }
     this.glide(to, soft, dt);
     if (j && j.stage !== 'fetch' && j.o.parent) { j.o.scale.setScalar(j.size); j.o.position.copy(this.hook); j.o.position.y -= this.high(j.k) * j.size; }
+    if (j?.demo && this.helping) {      // the hand goes with the block
+      const m = this.toScreen(this.base(j).add(V(0, 0.45 * j.size, 0.3))), a = this.el.desk.getBoundingClientRect(), z = this.el.root.getBoundingClientRect(), hand = this.el.hand;
+      hand.hidden = j.stage === 'back' || !!j.t; hand.style.opacity = 1; hand.style.transform = `translate(${m.x + a.left - z.left}px, ${m.y + a.top - z.top}px)`;
+    }
   }
   /* A soft start and a soft end, whatever happens to the goal on the way. */
   glide(to, soft, dt) {
@@ -570,16 +581,15 @@ class City {
     this.job = null;
     if (j.truck && this.site.free) { this.loadBlock(j.truck, j.i, j.k, this.color(j.k)); const o = j.truck.load[j.i].o; this.tween(0.3, t => o.scale.setScalar(Math.max(0.01, SMALL * t))); }
     if (!this.site.free && this.site.blocks.size === this.site.goal.cells.length) { this.checkTrucks(); this.finish(); return; }
-    this.checkTrucks(); this.light(); this.fetch();
+    this.checkTrucks(); this.fetch();
   }
   keep() { this.state.put = [...this.site.blocks.values()].map(b => b.cell); this.save(); }
   /* The open place nearest to the hand; one where the block belongs wins over its neighbour. */
   target(j) {
-    const h = j.press, unit = this.unit(), free = this.site.free, light = CITY_LEVELS[this.state.level].light;
+    const h = j.press, unit = this.unit(), free = this.site.free;
     let best = null, far = 1.25;
     for (const c of this.places()) {
       const good = free || (c[3] === j.k && c[4] === j.c), m = this.middle(c);
-      if (!good && light) continue;
       for (const lift of h.lift ? [h.lift, 0] : [0]) { const d = Math.hypot(m.x - h.x, m.y - h.y + lift) / unit + (good ? 0 : 0.4); if (d < far) { far = d; best = { cell: [c[0], c[1], c[2], j.k, j.c], good }; } }
     }
     return best && { ...best, far };
@@ -596,7 +606,7 @@ class City {
   }
   letGo() {
     const j = this.job;
-    this.finger = null; this.press = this.want = null; this.endHint();
+    this.finger = null; this.press = this.want = null; this.endHelp();
     if (!j) return;
     this.job = null; this.frame.removeFromParent();
     if (j.stage === 'fetch') return;
@@ -604,14 +614,6 @@ class City {
     if (j.truck) this.onTruck(j, j.truck, j.i);
     else { this.dispose(j.o); this.set(j.cell); this.keep(); }
   }
-  /* On the first level the places for the block in the hand glow; without one, the places that can be filled now. */
-  light() {
-    this.marks.clear();
-    if (this.phase !== 'build' || !CITY_LEVELS[this.state.level].light) return;
-    const h = this.job && this.job.stage !== 'place' ? this.job : null;
-    for (const c of this.places()) if (!h || (c[3] === h.k && c[4] === h.c)) { const o = this.frame.clone(); o.position.copy(this.spot(c)).y += 0.5; o.scale.setScalar(0.94); this.marks.add(o); }
-  }
-
   /* A touch: a car honks, everything else says its name. */
   tap(p) {
     const T = this.T, a = this.aimRay(p.x, p.y), hit = new T.Vector3();
@@ -689,24 +691,44 @@ class City {
     if (more) { this.phase = 'town'; this.next(); } else this.on.home();
   }
 
-  /* ---------- the light bulb ---------- */
+  /* ---------- help ---------- */
 
-  hint() {
-    if (this.phase !== 'build' || this.job || this.finger !== null || this.hinting) return;
-    this.idle = 0;
-    const a = this.el.desk.getBoundingClientRect(), z = this.el.root.getBoundingClientRect(), hand = this.el.hand, off = { x: a.left - z.left, y: a.top - z.top };
-    // a block that stands ready on a truck, and a place for it
-    let c = null, b = null;
-    for (const p of this.places()) { b = this.fleet.filter(t => t.state === 'here').flatMap(t => t.load).find(q => q && (this.site.free || (q.k === p[3] && q.c === p[4]))); if (b) { c = p; break; } }
-    if (!c) return;
-    const m = this.middle(c), s = this.toScreen(b.o.getWorldPosition(new this.T.Vector3()).add(new this.T.Vector3(0, 0.4, 0))), from = { x: s.x + off.x, y: s.y + off.y }, to = { x: m.x + a.left - z.left, y: m.y + a.top - z.top };
-    this.frame.position.copy(this.spot(c)).y += 0.5; this.scene.add(this.frame); hand.hidden = false;
-    this.hinting = this.tween(2.8, t => {
-      const k = ease(Math.max(0, Math.min(1, (t - 0.18) / 0.5)));
-      hand.style.transform = `translate(${from.x + (to.x - from.x) * k}px, ${from.y + (to.y - from.y) * k}px)`; hand.style.opacity = Math.min(1, t * 10, (1 - t) * 8);
-    }, () => this.endHint());
+  /* The help button shows the finished house on the site, half transparent, until the next touch. With it comes a second
+     button: the crane does one step by itself and takes the block back to its truck, so that the child does it. */
+  help() {
+    if (this.phase !== 'build' || this.finger !== null || this.site.free || (this.job && !this.job.demo)) return;
+    const on = this.helping === 'show';
+    this.endHelp(); this.idle = 0;
+    if (on) return;
+    this.setHelp('show');
+    const g = new this.T.Group();
+    for (const c of this.site.goal.cells) if (!this.site.blocks.has(c.slice(0, 3).join())) { const o = this.K.block(c[3], c[4]); o.position.copy(this.spot(c)); g.add(o); }
+    this.ghost = seeThrough(this.K, this.K.merge(g)); this.scene.add(this.ghost);
   }
-  endHint() { if (!this.hinting) return; this.tweens.delete(this.hinting); this.hinting = null; this.el.hand.hidden = true; if (!this.job) this.frame.removeFromParent(); }
+  setHelp(s) { this.helping = s; this.el.root.dataset.help = s; this.el.help.setAttribute('aria-pressed', s === 'show'); }
+  endHelp() {
+    if (!this.helping) return;
+    this.setHelp(''); this.stepping = false;
+    if (this.ghost) { this.dispose(this.ghost); this.ghost = null; }
+    this.el.hand.hidden = true;
+    const j = this.job;
+    if (j?.demo) { this.frame.removeFromParent(); if (j.stage === 'fetch') this.job = null; else j.stage = 'back'; }
+  }
+  step() {
+    if (this.phase !== 'build' || this.finger !== null || this.job || !this.helping) return;
+    this.endHelp(); this.idle = 0; this.setHelp('step'); this.stepping = true;
+  }
+  /* The step begins as soon as a block that fits stands ready on a truck. */
+  beginStep() {
+    for (const c of this.places()) for (const truck of this.fleet) if (truck.state === 'here') {
+      const i = truck.load.findIndex(b => b && b.k === c[3] && b.c === c[4]);
+      if (i < 0) continue;
+      const b = truck.load[i];
+      this.stepping = false; this.frame.position.copy(this.spot(c)).y += 0.5; this.scene.add(this.frame);
+      this.job = { press: { moved: true }, truck, i, o: b.o, k: b.k, c: b.c, stage: 'fetch', size: SMALL, demo: c };
+      return;
+    }
+  }
 
   /* ---------- every frame ---------- */
 
@@ -764,7 +786,8 @@ class City {
     const k = 1 - Math.exp(-dt * 2.6);
     this.moving = false;
     for (const q in this.goal) { const d = this.goal[q] - this.cam[q]; if (Math.abs(d) > 2e-3) { this.cam[q] += d * k; if (Math.abs(d) > 0.08) this.moving = true; } }
-    if (this.phase === 'build' && !this.job && !this.hinting && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > (this.site.free ? 1e9 : this.state.level ? 45 : 18)) this.hint(); }
+    if (this.stepping && !this.job) this.beginStep();
+    if (this.phase === 'build' && !this.job && !this.helping && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > 45) { this.idle = 0; wave(this.el.help); } }
     this.K.M.glow.opacity = 0.55 + 0.2 * Math.sin(now / 320);
     this.look3(this.cam);
     const c = this.cam, near = c.d < 45, half = near ? 17 : 34, cam = this.sun.shadow.camera;
