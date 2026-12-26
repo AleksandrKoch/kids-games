@@ -128,7 +128,7 @@ function modelKit(T) {
   return { slab, box, refine, smooth, mesh, group, std, merge };
 }
 
-const WHEEL_R = 0.4;
+const WHEEL_R = 0.4, AXLE = 1.21, ARCH_R = 0.47;
 
 /* The round shape of the whole car: narrower at the top and at both ends, bulging hood and roof. */
 function sculpt([x, y, z]) {
@@ -167,7 +167,11 @@ function makeCar(T, kit) {
     return mesh(g, m, x, y, z);
   };
   const block = (w, h, d, m, x, y, z, r) => mesh(box(w, h, d, r), m, x, y, z);
-  const arch = (cx, from, to) => Array.from({ length: 15 }, (_, i) => { const a = from + (to - from) * i / 14; return [cx + 0.5 * Math.cos(a), 0.4 + 0.49 * Math.sin(a)]; });
+  /* The edge of a wheel arch. sculpt() pulls the ends of the car in, so the points are moved out
+     first: on the finished car the arch is a true circle around the axle. */
+  const unpull = x => { const k = 0.2 * 0.97 ** 2 / 0.9, a = Math.abs(x); return a <= 1.1 ? x : Math.sign(x) * (a - 1.1 * k) / (1 - k); };
+  const arch = (cx, from, to) => Array.from({ length: 21 }, (_, i) => { const a = from + (to - from) * i / 20; return [unpull(cx + ARCH_R * Math.cos(a)), WHEEL_R + ARCH_R * Math.sin(a)]; });
+  const IN = AXLE - ARCH_R, FAR = unpull(AXLE + ARCH_R);
 
   /* ---------- the bare body ---------- */
 
@@ -176,9 +180,10 @@ function makeCar(T, kit) {
     body.add(sided(s, [
       [-1.9, 0.3, 0.05], [-1.98, 0.42, 0.06], [-1.98, 0.86, 0.1], [-1.9, 0.98, 0.08], [-0.49, 0.98, 0.02], [-0.49, 0.41, 0.05], [0.67, 0.41, 0.05],
       [0.67, 1, 0.02], [1.25, 0.985, 0.3], [1.74, 0.88, 0.12], [1.98, 0.72, 0.14], [1.98, 0.42, 0.08], [1.9, 0.3, 0.05],
-      [1.75, 0.3], ...arch(1.25, 0, Math.PI), [0.75, 0.3], [-0.75, 0.3], ...arch(-1.25, 0, Math.PI), [-1.75, 0.3]], 0.79, 0.98, mat.paint, 0.025));
+      [FAR, 0.3], ...arch(AXLE, 0, Math.PI), [IN, 0.3], [-IN, 0.3], ...arch(-AXLE, 0, Math.PI), [-FAR, 0.3]], 0.79, 0.98, mat.paint, 0.025));
     // dark lips around the wheels, and the stubs the wheels go on
-    for (const cx of [1.25, -1.25]) {
+    for (const cx of [AXLE, -AXLE]) {
+      body.add(block(0.02, 0.42, 0.16, mat.dark, Math.sign(cx) * 1.668, 0.52, s * 0.672, 0));      // closes the arch towards the bumper
       body.add(tube(arch(cx, -0.1, Math.PI + 0.1).map(([x, y]) => { const p = sculpt([x, y, 0.965]); return [p[0], p[1], p[2] * s]; }), 0.028, mat.dark, false));
       body.add(rod('z', 0.2, 0.05, mat.steel, cx, WHEEL_R, s * 0.62), rod('z', 0.09, 0.14, mat.chrome, cx, WHEEL_R, s * 0.68));
       for (let k = 0; k < 5; k++) body.add(rod('z', 0.018, 0.08, mat.chrome, cx + 0.14 * Math.cos(k * 1.257), WHEEL_R + 0.14 * Math.sin(k * 1.257), s * 0.66));
@@ -193,8 +198,8 @@ function makeCar(T, kit) {
     for (const e of [1, -1]) body.add(rod('x', 0.05, 0.1, mat.yellow, e * 1.96, 0.4, s * 0.45));
   }
   body.add(
-    bent([[1.72, 0.3], [1.9, 0.3, 0.05], [1.98, 0.42, 0.06], [1.98, 0.72, 0.14], [1.74, 0.865, 0.1], [1.68, 0.87], [1.68, 0.7], [1.72, 0.65]], -0.795, 0.795, mat.paint, 0.015),
-    bent([[-1.72, 0.3], [-1.9, 0.3, 0.05], [-1.98, 0.42, 0.06], [-1.98, 0.725, 0.01], [-1.9, 0.725, 0.01], [-1.9, 0.38], [-1.72, 0.38]], -0.795, 0.795, mat.paint, 0.015),
+    bent([[1.8, 0.3], [1.9, 0.3, 0.05], [1.98, 0.42, 0.06], [1.98, 0.72, 0.14], [1.74, 0.865, 0.1], [1.68, 0.87], [1.68, 0.76], [1.8, 0.7]], -0.795, 0.795, mat.paint, 0.015),
+    bent([[-1.8, 0.3], [-1.9, 0.3, 0.05], [-1.98, 0.42, 0.06], [-1.98, 0.725, 0.01], [-1.9, 0.725, 0.01], [-1.9, 0.38], [-1.8, 0.38]], -0.795, 0.795, mat.paint, 0.015),
     bent([[-1.02, 0.92], [-1.02, 0.98], [-1.43, 0.98, 0.01], [-1.43, 0.92]], -0.795, 0.795, mat.paint, 0.015),
     // the radiator, behind the grille; the place of the license plate; the trunk floor
     bent([[1.9, 0.56, 0.02], [1.988, 0.56, 0.02], [1.986, 0.73, 0.02], [1.9, 0.73, 0.02]], -0.34, 0.34, mat.dark, 0.01),
@@ -368,7 +373,7 @@ function makeCar(T, kit) {
       // tread
       for (let k = 0; k < 30; k++) { const o = block(0.03, 0.045, 0.21, mat.rubber, 0.412 * Math.cos(k * Math.PI / 15), 0.412 * Math.sin(k * Math.PI / 15), 0, 0); o.rotation.z = k * Math.PI / 15; g.add(o); }
       g.scale.set(0.935, 0.935, 1);      // a finger of air between the tire and the fender
-      g.position.set(i % 2 ? -1.25 : 1.25, WHEEL_R, s * 0.8);
+      g.position.set(i % 2 ? -AXLE : AXLE, WHEEL_R, s * 0.8);
       return group(g);
     },
   };
@@ -378,7 +383,7 @@ function makeCar(T, kit) {
   const HINGE = { door: s => [0.65, 0.7, 0.88 * s], hood: () => [0.785, 0.96, 0], trunk: () => [-1.445, 0.95, 0] };
   const slots = [];
   for (const part of CAR_PARTS) part.slots.forEach((o, i) => {
-    const axle = part.id === 'wheel' && new T.Vector3(i % 2 ? -1.25 : 1.25, WHEEL_R, i < 2 ? 0.8 : -0.8);
+    const axle = part.id === 'wheel' && new T.Vector3(i % 2 ? -AXLE : AXLE, WHEEL_R, i < 2 ? 0.8 : -0.8);
     const made = merge(build[part.id](i)), c = new T.Box3().setFromObject(made, true).getCenter(new T.Vector3());
     if (axle) c.copy(axle);
     const hinge = HINGE[part.swings || part.id], h = hinge ? new T.Vector3(...hinge(i ? -1 : 1)) : c, root = new T.Group(), pivot = new T.Group();
