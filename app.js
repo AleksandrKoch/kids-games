@@ -1,6 +1,7 @@
 /* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
+   #railway: the train game, saved as railway (train is a picture).
    #build: which model to build; #build-car, #build-truck and #build-house: the building game, saved under these names. */
 
 const $ = id => document.getElementById(id);
@@ -147,6 +148,12 @@ addEventListener('click', e => {
 /* ---------- menus ---------- */
 
 const homeArt = {
+  train: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M10 176h280" stroke="#9a6238" stroke-width="12" stroke-dasharray="16 14" stroke-linecap="butt"/><path d="M8 166h284" stroke="#7d8794" stroke-width="6"/>
+    <circle cx="236" cy="34" r="13" fill="#fff"/><circle cx="206" cy="20" r="17" fill="#fff"/><path d="M20 98h84v42H20z" fill="#2f7de0"/><path d="M34 98q8-24 22 0q10-26 24 0" fill="#ffd23f"/>
+    <path d="M104 134h16" /><path d="M122 62h56v78h-56z" fill="#ef3e36"/><path d="M114 60h72" stroke-width="10"/><path d="M136 76h28v24h-28z" fill="#c9ecff"/><path d="M178 88h72q14 0 14 26t-14 26h-72z" fill="#ef3e36"/><path d="M200 88v52" stroke="#ffd23f" stroke-width="8"/>
+    <path d="M226 88l-4-30h28l-4 30z" fill="#3a3f4d"/><path d="M264 140l20 20h-26z" fill="#ffd23f"/>
+    <circle cx="42" cy="150" r="14" fill="#3a3f4d"/><circle cx="84" cy="150" r="14" fill="#3a3f4d"/><circle cx="150" cy="144" r="20" fill="#3a3f4d"/><circle cx="150" cy="144" r="8" fill="#ffd23f"/><circle cx="204" cy="150" r="14" fill="#3a3f4d"/><circle cx="242" cy="150" r="14" fill="#3a3f4d"/></g></svg>`,
   coloring: `<svg viewBox="0 0 300 200" aria-hidden="true"><g transform="rotate(-4 140 100)"><clipPath id="page"><rect x="40" y="22" width="200" height="150" rx="10"/></clipPath>
     <g clip-path="url(#page)"><g transform="translate(40 22) scale(.125)"><g fill="#fff" stroke="#22223b" stroke-width="26" stroke-linejoin="round">${shapes(PICTURES[0], true)}</g></g></g></g>
     <g transform="translate(222 40) rotate(28)"><rect width="34" height="120" rx="6" fill="#2457d6"/><path d="M0 30h34M0 95h34" stroke="#173a94" stroke-width="7"/><path d="M4 0L12-26h10L30 0z" fill="#2457d6"/></g></svg>`,
@@ -169,7 +176,8 @@ function showHome() {
   $('menu').innerHTML = `<div class="home">${volButton()}<h1>What shall we play?</h1><div class="modes">
     <a class="tile" href="#coloring">${homeArt.coloring}Coloring</a>
     <a class="tile" href="#puzzle">${homeArt.puzzle}Puzzle</a>
-    <a class="tile" href="#build">${homeArt.build}Build</a></div></div>`;
+    <a class="tile" href="#build">${homeArt.build}Build</a>
+    <a class="tile" href="#railway">${homeArt.train}Train</a></div></div>`;
 }
 
 const TRUCK_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
@@ -522,6 +530,50 @@ function party(text, image, more, moreFn, pick, pickFn) {
   confetti($('party'));          // inside the dialog, or it would lie behind it
   $('party').showModal();
 }
+/* ---------- the train ---------- */
+
+let trains = false;
+const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), drag: $('tdrag') }, {
+  save: state => Store.put({ id: 'railway', state }),
+  say: word => say(word, true),
+  joy: () => confetti(document.body),
+  home: () => { location.hash = ''; },
+});
+async function openTrain() {
+  trains = true;
+  for (const w of ['Play more', 'Stop', ...Object.values(PIECE_NAME)]) Sound.voice(voiceFile(w)).catch(() => {});
+  const rec = await Store.get('railway');
+  if (!trains) return;
+  try { await railway.open(rec?.state); } catch (e) {
+    console.error(e);
+    $('twait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
+  }
+}
+$('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.turn; $('thint').innerHTML = ICON.hintbtn; $('thand').innerHTML = BUILD_ICON.hand;
+$('tgo').innerHTML = BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_ICON.horn.replace('<svg', '<svg class="toot"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"');
+{
+  const [more, stop] = $('tmore').children;
+  more.innerHTML = BUILD_ICON.go + '<span>Play more</span>';
+  stop.innerHTML = art('<path d="M16 5h16l11 11v16L32 43H16L5 32V16z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M15 15h18v18H15z" fill="#e03131"/>') + '<span>Stop playing</span>';
+  more.onclick = () => railway.answer(true); stop.onclick = () => railway.answer(false);
+  const rail = d => `<path d="${d}" fill="none" stroke="#9a6238" stroke-width="22" stroke-dasharray="6 7"/><path d="${d}" fill="none" stroke="#7d8794" stroke-width="13"/><path d="${d}" fill="none" stroke="#8fd46a" stroke-width="7"/>`;
+  const gap = (x, y, light) => light ? `<rect x="${x}" y="${y}" width="32" height="32" rx="7" fill="#ffd23f" stroke="#ff9d00" stroke-width="3"/>` : '';
+  const pic = inner => `<svg viewBox="0 0 200 110" aria-hidden="true"><rect x="3" y="3" width="194" height="104" rx="14" fill="#8fd46a"/>${inner}</svg>`;
+  const flag = '<path d="M180 52V18l-22 9 22 9" fill="#ef3e36" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/>', loco = '<path d="M10 58h16v-9h9v20H10z" fill="#ef3e36" stroke="#22223b" stroke-width="3"/>';
+  const PICS = [pic(rail('M10 70h52M130 70h62') + gap(63, 54, true) + gap(97, 54, true) + loco + flag), pic(rail('M10 70h40M150 70h42') + loco + flag), pic(rail('M10 70h26M168 70h24') + '<path d="M78 92l16-30 16 30z" fill="#9aa0a8" stroke="#22223b" stroke-width="3"/><circle cx="122" cy="34" r="13" fill="#3f9f4a" stroke="#22223b" stroke-width="3"/>' + loco + flag), pic(rail('M64 28h72a27 27 0 010 54H64a27 27 0 010-54z'))];
+  $('tlevellist').innerHTML = TRAIN_LEVELS.map((l, i) => `<button data-level="${i}">${PICS[i]}<span>${l.name}</span></button>`).join('');
+}
+$('tgo').onclick = () => railway.go();
+$('thint').onclick = () => railway.hint();
+$('tlevel').onclick = () => {
+  if (railway.phase !== 'build') return;
+  railway.letGo();
+  document.querySelectorAll('#tlevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === railway.state.level));
+  $('tlevels').showModal();
+};
+$('tlevelback').onclick = () => $('tlevels').close();
+$('tlevellist').onclick = e => { const b = e.target.closest('button'); if (b) { $('tlevels').close(); railway.start(+b.dataset.level); } };
+
 function confetti(where) {
   where.append($('confetti'));
   $('confetti').innerHTML = Array.from({ length: 60 }, () => {
@@ -551,14 +603,16 @@ function go() {
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
   const make = /^build-(car|truck|house)$/.exec(r)?.[1];
-  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('menu').hidden = !!p || make;
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; $('menu').hidden = !!p || !!make || r === 'railway';
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
   if (p && jig) { openPuzzle(p); return; }
   if (p) { openPicture(p); return; }
   if (pic) { pic = null; paint.close(); }
+  if (trains && r !== 'railway') { trains = false; railway.close(); }
   if (make) { if (!building) openBuild(make); return; }
+  if (r === 'railway') { if (!trains) openTrain(); return; }
   $('menu').classList.toggle('jig', jig);
   $('menu').scrollTop = 0; $('menu').onclick = null;
   if (c) (jig ? showPuzzles : showPictures)(c);

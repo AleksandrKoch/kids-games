@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. A newer one on the site: fetch the page
        past the browser's memory and open it again. Only in the menus, never during a game. */
-    const VERSION = '5f3ff31';
+    const VERSION = 'ddde178';
     async function update() {
       if (VERSION === 'dev' || document.hidden || !/^#?$|^#(coloring|puzzle|build)$/.test(location.hash)) return;
       try {
@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
-  <link rel="stylesheet" href="app.css?v=5f3ff31">
+  <link rel="stylesheet" href="app.css?v=ddde178">
 </head>
 <body>
   <main id="menu"></main>
@@ -109,6 +109,34 @@
     <button class="big" id="levelback"></button>
   </dialog>
 
+  <main id="train" hidden>
+    <header>
+      <a class="btn" id="tback" href="#" aria-label="Back to the games"></a>
+      <h1 id="tname">Train</h1>
+      <button class="btn" id="tlevel" aria-label="Choose how hard, a new board"></button>
+      <button class="btn" id="thint" aria-label="Show me one step"></button>
+      <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
+    </header>
+    <div id="tdesk">
+      <canvas id="tcanvas"></canvas>
+      <div id="twait" class="wait"><i></i></div>
+      <div id="tmore" hidden>
+        <button data-more="1"></button>
+        <button data-more=""></button>
+      </div>
+    </div>
+    <aside id="tside">
+      <div id="tshelf"></div>
+      <button id="tgo" aria-label="Go"></button>
+    </aside>
+    <img id="tdrag" alt="" hidden>
+    <div id="thand" hidden></div>
+  </main>
+  <dialog id="tlevels">
+    <h2>How will you play?</h2>
+    <div id="tlevellist"></div>
+    <button class="big" id="tlevelback">Keep playing</button>
+  </dialog>
   <dialog id="blevels">
     <h2>How will you build?</h2>
     <div id="blevellist"></div>
@@ -133,21 +161,22 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=5f3ff31"></script>
-  <script src="art-vehicles.js?v=5f3ff31"></script>
-  <script src="art-animals.js?v=5f3ff31"></script>
-  <script src="art-people.js?v=5f3ff31"></script>
-  <script src="art-food.js?v=5f3ff31"></script>
-  <script src="art-plants.js?v=5f3ff31"></script>
-  <script src="art-buildings.js?v=5f3ff31"></script>
-  <script src="art-places.js?v=5f3ff31"></script>
-  <script src="sound.js?v=5f3ff31"></script>
-  <script src="paint.js?v=5f3ff31"></script>
-  <script src="puzzle.js?v=5f3ff31"></script>
-  <script src="car.js?v=5f3ff31"></script>
-  <script src="truck.js?v=5f3ff31"></script>
-  <script src="house.js?v=5f3ff31"></script>
-  <script src="build.js?v=5f3ff31"></script>
-  <script src="app.js?v=5f3ff31"></script>
+  <script src="pictures.js?v=ddde178"></script>
+  <script src="art-vehicles.js?v=ddde178"></script>
+  <script src="art-animals.js?v=ddde178"></script>
+  <script src="art-people.js?v=ddde178"></script>
+  <script src="art-food.js?v=ddde178"></script>
+  <script src="art-plants.js?v=ddde178"></script>
+  <script src="art-buildings.js?v=ddde178"></script>
+  <script src="art-places.js?v=ddde178"></script>
+  <script src="sound.js?v=ddde178"></script>
+  <script src="paint.js?v=ddde178"></script>
+  <script src="puzzle.js?v=ddde178"></script>
+  <script src="car.js?v=ddde178"></script>
+  <script src="truck.js?v=ddde178"></script>
+  <script src="house.js?v=ddde178"></script>
+  <script src="train.js?v=ddde178"></script>
+  <script src="build.js?v=ddde178"></script>
+  <script src="app.js?v=ddde178"></script>
 </body>
 </html>

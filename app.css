@@ -60,6 +60,10 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:first-child { background: var(--sun); }
 .modes .tile:nth-child(2) { background: #ffc9de; }
 .modes .tile:nth-child(3) { background: #c5efb4; }
+.modes .tile:nth-child(4) { background: #cfe3ff; }
+.home .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 860px; margin-inline: auto; }
+.home .modes .tile { padding: 14px; font-size: 28px; }
+.home .modes .tile svg { max-height: min(24vh, 190px); }
 .modes small { font-size: 18px; }
 
 /* ---------- coloring screen ---------- */
@@ -244,6 +248,59 @@ a.tile:active { transform: translateY(5px); }
 #volpop { position: fixed; z-index: 1000; width: 64px; height: 220px; padding: 12px; border-radius: 24px; background: #fff; box-shadow: 0 6px 18px #0d2a4680; touch-action: none; cursor: pointer; }
 #voltrack { height: 100%; border-radius: 14px; background: #cfe6f5; overflow: hidden; display: flex; align-items: flex-end; }
 #voltrack i { display: block; width: 100%; height: calc(var(--v) * 100%); background: var(--sky); }
+
+/* ---------- train game ---------- */
+#train {
+  position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden;
+  grid-template: "top top" auto "desk side" minmax(0, 1fr) / minmax(0, 1fr) 200px;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+#train * { touch-action: none; }
+#train header { grid-area: top; display: flex; align-items: center; gap: 10px; }
+#tname { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
+#tdesk { grid-area: desk; position: relative; background: #a9dcf7; border-radius: 24px; overflow: hidden; display: grid; place-items: center; }
+#tcanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wait { position: relative; max-width: 460px; padding: 20px; text-align: center; font-size: 19px; }
+.wait i { display: block; width: 72px; height: 72px; border-radius: 50%; border: 12px solid #fff; border-top-color: var(--sun); animation: spin 1s linear infinite; }
+#tside { grid-area: side; display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 24px; padding: 8px; }
+#tshelf { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#tshelf .part img { position: absolute; inset: 0; }
+#tshelf .part * { pointer-events: none; }
+#tshelf .part span { flex-wrap: wrap; justify-content: flex-end; max-width: 80%; }
+#tshelf .part span i { width: 12px; height: 12px; }
+#tshelf .none { background: #e3edf4; } #tshelf .none img { opacity: .25; }
+#train:not([data-phase=build]) #tshelf { opacity: .35; }
+#tgo { flex: none; height: 116px; border-radius: 24px; background: var(--green); box-shadow: 0 6px 0 #1c6b2c; display: grid; place-items: center; margin-bottom: 6px; }
+#tgo svg { width: 72px; height: 72px; }
+#tgo .toot, #train:not([data-phase=build]) #tgo .play { display: none; } #train:not([data-phase=build]) #tgo .toot { display: block; }
+#train:not([data-phase=build]) #tgo { background: var(--sun); box-shadow: 0 6px 0 #d99a00; }
+#tgo .halt { display: none; } #train #tgo.ring .halt { display: block; } #train #tgo.ring .toot { display: none; } #train #tgo.ring { background: #e03131; box-shadow: 0 6px 0 #8f1717; }
+#tgo:active { transform: translateY(5px); box-shadow: 0 1px 0 #1c6b2c; }
+#tgo.ready { animation: ready 1.1s infinite; }
+@keyframes ready { 50% { transform: scale(1.06); filter: brightness(1.2); } }
+#tdrag { position: absolute; left: 0; top: 0; width: 120px; height: 120px; z-index: 6; pointer-events: none; }
+#thand { position: absolute; left: -17px; top: -4px; z-index: 7; width: 76px; pointer-events: none; transform-origin: 25% 5%; }
+#thand svg { display: block; filter: drop-shadow(0 5px 5px #0d2a4680); }
+#tmore { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; gap: 34px; animation: rise .5s; }
+#tmore button { width: 210px; height: 124px; border-radius: 32px; color: #fff; font-size: 25px; display: grid; place-items: center; align-content: center; gap: 2px; background: var(--green); box-shadow: 0 7px 0 #1c6b2c, 0 12px 22px #0d2a4666; }
+#tmore button + button { background: #e03131; box-shadow: 0 7px 0 #8f1717, 0 12px 22px #0d2a4666; }
+#tmore svg { width: 66px; height: 66px; }
+#tmore button:active { translate: 0 5px; }
+#tmore .sway { animation: sway 1.7s; }
+@keyframes rise { from { transform: translateY(180px); } }
+@keyframes sway { 12%, 60% { transform: rotate(-6deg) scale(1.1); } 36%, 84% { transform: rotate(6deg) scale(1.1); } }
+#tlevels { max-width: min(700px, calc(100vw - 32px)); }
+#tlevellist { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+#tlevellist button { padding: 12px; border-radius: 22px; background: #dcebf6; font-size: 19px; }
+#tlevellist button[aria-pressed=true] { box-shadow: 0 0 0 5px var(--sun); }
+#tlevellist svg { display: block; width: 100%; max-height: 130px; }
+@media (orientation: portrait), (max-width: 760px) {
+  #train { grid-template: "top" auto "desk" minmax(0, 1fr) "side" 170px / minmax(0, 1fr); }
+  #tside { flex-direction: row; }
+  #tshelf { grid-template: 1fr / repeat(3, minmax(0, 1fr)); }
+  #tgo { width: 150px; height: auto; }
+  #tmore button { width: 170px; }
+}
 
 /* ---------- dialogs ---------- */
 dialog { border: 0; border-radius: 34px; padding: 26px; background: #fff; color: var(--ink); text-align: center; max-width: min(620px, calc(100vw - 32px)); max-height: calc(100% - 24px); }
