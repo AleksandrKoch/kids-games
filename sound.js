@@ -1,0 +1,113 @@
+/* All sounds are made here from noise and tones: no sound files.
+   A drawing tool is a loop of noise, shaped to its material; the faster the hand moves, the
+   louder and brighter it is, and it dies away as soon as the hand rests. */
+
+const BRUSH = {   // grain: how rough the paper feels, from 0 to 1, and grains a second
+  marker: { type: 'bandpass', freq: 900, q: 0.9, grain: 0.35, rate: 45, gain: 0.55 },    // soft felt
+  pencil: { type: 'bandpass', freq: 3600, q: 0.9, grain: 0.85, rate: 130, gain: 0.42 },    // dry scratch
+  eraser: { type: 'lowpass', freq: 620, q: 0.7, grain: 0.6, rate: 28, gain: 0.6 },        // dull rub
+};
+
+const Sound = {
+  ctx: null, out: null, now: null, loops: {}, volume: 0.7,
+
+  /* iPadOS lets sound begin only after a finished tap, and stops it when the iPad sleeps. */
+  unlock() {
+    try {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.out = this.ctx.createGain();
+        const cap = this.ctx.createDynamicsCompressor();      // no crackle at full volume
+        cap.threshold.value = -6; cap.knee.value = 4; cap.ratio.value = 20; cap.attack.value = 0.002; cap.release.value = 0.1;
+        this.out.connect(cap).connect(this.ctx.destination);
+        this.setVolume(this.volume);
+      }
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    } catch (e) { /* no sound on this device */ }
+  },
+  /* 0..1. Squared, because that is how the ear hears it; 0.7 leaves the sounds as they were made. */
+  setVolume(v) {
+    this.volume = v;
+    if (this.ctx) this.out.gain.setTargetAtTime(2 * v * v, this.ctx.currentTime, 0.015);
+  },
+  ready() { return this.ctx && this.ctx.state === 'running'; },
+
+  /* Two seconds of noise whose loudness jumps from grain to grain, like paper under a tip. */
+  noise(ctx, tool) {
+    const { grain, rate } = BRUSH[tool], sr = ctx.sampleRate, n = sr * 2;
+    const b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), k = rate * 2;
+    const v = Array.from({ length: k }, () => 1 - grain * Math.random());
+    for (let i = 0; i < n; i++) {
+      const at = i * k / n, j = at | 0, t = at - j;
+      d[i] = (Math.random() * 2 - 1) * (v[j] * (1 - t) + v[(j + 1) % k] * t);
+    }
+    return b;
+  },
+
+  /* Pen down. */
+  start(tool) {
+    this.stop();
+    if (this.ready()) this.now = this.brush(this.ctx, tool, this.loops[tool] ||= this.noise(this.ctx, tool), this.out);
+  },
+
+  brush(ctx, tool, buffer, out) {
+    const o = BRUSH[tool], src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buffer; src.loop = true;
+    f.type = o.type; f.frequency.value = o.freq; f.Q.value = o.q;
+    g.gain.value = 0;
+    src.connect(f).connect(g).connect(out);
+    src.start(0, Math.random() * 1.9);
+    const b = { o, src, f, g, speed: 0 };
+    this.level(b, ctx.currentTime, 0.35);      // the tip touches the paper
+    return b;
+  },
+
+  /* Loudness 0..1 now, fading by itself unless the hand keeps moving. */
+  level(b, t, k) {
+    const g = b.g.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(b.o.gain * k, t, 0.015);
+    g.setTargetAtTime(0, t + 0.06, 0.035);
+  },
+
+  /* The hand moved this many sheet units in this many milliseconds. */
+  move(dist, ms) {
+    const b = this.now;
+    if (!b || !dist) return;
+    b.speed += (Math.min(6, dist / Math.max(4, ms)) - b.speed) * 0.35;
+    const k = Math.min(1, b.speed / 3), t = this.ctx.currentTime;
+    this.level(b, t, 0.25 + 0.75 * Math.sqrt(k));
+    b.f.frequency.setTargetAtTime(b.o.freq * (0.85 + 0.45 * k), t, 0.03);
+    b.src.playbackRate.setTargetAtTime(0.8 + 0.4 * k, t, 0.03);
+  },
+
+  /* Pen up. */
+  stop() {
+    const b = this.now;
+    if (!b) return;
+    this.now = null;
+    const t = this.ctx.currentTime;
+    b.g.gain.cancelScheduledValues(t);
+    b.g.gain.setTargetAtTime(0, t, 0.02);
+    b.src.stop(t + 0.2);
+  },
+
+  tone(type, from, to, at, len, gain) {
+    if (!this.ctx || !this.volume) return;      // still waking up: it sounds in a moment
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
+    o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(this.out); o.start(t); o.stop(t + len + 0.01);
+  },
+  drop() { this.tone('sine', 260, 720, 0, 0.13, 0.22); },          // fill: a drop of paint
+  click() { this.tone('sine', 1100, 520, 0, 0.06, 0.2); },         // any button
+  snap() {   // a puzzle piece in place: a wooden knock and two bright notes
+    this.tone('sine', 210, 90, 0, 0.09, 0.4);
+    this.tone('triangle', 520, 520, 0.02, 0.16, 0.25); this.tone('triangle', 780, 780, 0.09, 0.22, 0.25);
+  },   // puzzle piece in place
+  pick() { this.tone('sine', 420, 640, 0, 0.08, 0.14); },          // a car part in the hand
+  bump() { this.tone('sine', 170, 120, 0, 0.12, 0.3); },           // it does not go on yet: soft, not a buzzer
+};
+
+for (const t of ['pointerup', 'touchend', 'click']) addEventListener(t, () => Sound.unlock(), true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) Sound.stop(); });

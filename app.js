@@ -1,0 +1,544 @@
+/* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
+   #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
+   #puzzle-<picture>; a puzzle game is saved in the same store under that name.
+   #build: the building game, saved as build-car. */
+
+const $ = id => document.getElementById(id);
+
+const COLORS = Object.values(PALETTE);
+
+const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  back: line('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
+  undo: line('<path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 010 12h-3" transform="translate(0 -1.5)"/>'),
+  clear: line('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
+  hintbtn: line('<path d="M9 18h6M10 21.5h4M8.500 15C6.500 13.500 5 11.500 5 9a7 7 0 0114 0c0 2.500-1.500 4.500-3.500 6z"/>'),
+  prev: line('<path d="M15 5l-7 7 7 7"/>'), next: line('<path d="M9 5l7 7-7 7"/>'),
+  turn: line('<path d="M19.500 12a7.500 7.500 0 11-2.200-5.300L20 9.500"/><path d="M20 4v5.500h-5.500"/>'),
+  done: line('<path d="M4 13l5 5L20 6"/>'),
+  mute: line('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>'),
+  low: line('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/><path d="M15.500 9.500a4 4 0 010 5"/>'),
+  loud: line('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/><path d="M15.500 9.500a4 4 0 010 5M18 6.500a8 8 0 010 11"/>'),
+};
+const art = d => `<svg viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`;
+const TOOL_ART = {
+  marker: art('<path d="M17 20h14v22a4 4 0 01-4 4h-6a4 4 0 01-4-4z" fill="#22223b"/><path d="M17 27h14v8H17z" fill="var(--c)"/><path d="M18 20l2-9h8l2 9z" fill="#8d93a8"/><path d="M20 11l1-7 6-2 1 9z" fill="var(--c)" stroke="#22223b" stroke-width="1.5"/>'),
+  pencil: art('<path d="M19 17h10v24H19z" fill="#ffb703"/><path d="M22.500 17h3v24h-3z" fill="#e09a00"/><path d="M19 39h10v5a2 2 0 01-2 2h-6a2 2 0 01-2-2z" fill="#ff7eb6"/><path d="M19 17l5-14 5 14z" fill="#f3d3ab"/><path d="M22 8.500L24 3l2 5.500z" fill="var(--c)" stroke="#22223b" stroke-width="1"/>'),
+  eraser: art('<g transform="rotate(38 24 24)" stroke="#22223b" stroke-width="2" stroke-linejoin="round"><path d="M15 27h18v12a5 5 0 01-5 5h-8a5 5 0 01-5-5z" fill="#ff7eb6"/><path d="M15 6a3 3 0 013-3h12a3 3 0 013 3v21H15z" fill="#3d6fe0"/><path d="M15 11h18M15 20h18" stroke="#fff" stroke-width="3"/><path d="M15 27V6a3 3 0 013-3h12a3 3 0 013 3v21z" fill="none"/></g>'),
+  free: art('<circle cx="24" cy="24" r="14" fill="#fff" stroke="#22223b" stroke-width="3"/><path d="M4 33C12 8 17 10 18 24s6 14 10 0 8-12 16-10" fill="none" stroke="var(--c)" stroke-width="7" stroke-linecap="round" opacity=".9"/>'),
+  inside: art('<defs><clipPath id="ci"><circle cx="24" cy="24" r="17"/></clipPath></defs><circle cx="24" cy="24" r="17" fill="#fff"/><path d="M2 34C12 6 17 10 18 24s6 14 10 0 8-14 20-10" fill="none" stroke="var(--c)" stroke-width="8" clip-path="url(#ci)"/><circle cx="24" cy="24" r="17" fill="none" stroke="#22223b" stroke-width="3"/>'),
+  fill: art('<path d="M9 23L23 9l15 15-13 13a4 4 0 01-6 0L9 27a3 3 0 010-4z" fill="#fff" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M11 25h25L24 36a3 3 0 01-4 0z" fill="var(--c)"/><path d="M17 15l-5-9" stroke="#22223b" stroke-width="3" stroke-linecap="round"/><path d="M41 29q5 8 0 11-6-3 0-11z" fill="var(--c)" stroke="#22223b" stroke-width="1.500"/>'),
+};
+const STAR = '<svg class="star" viewBox="0 0 48 48" aria-label="Done"><path d="M24 4l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2z" fill="#ffd23f" stroke="#22223b" stroke-width="2.500" stroke-linejoin="round"/></svg>';
+
+/* ---------- saving: one record per picture, on this device ---------- */
+
+const Store = {
+  mem: new Map(), db: null,
+  open() {
+    return this.db ||= new Promise(ok => {
+      try {
+        const r = indexedDB.open('kids-game', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('coloring', { keyPath: 'id' });
+        r.onsuccess = () => ok(r.result);
+        r.onerror = r.onblocked = () => ok(null);
+      } catch (e) { ok(null); }
+    });
+  },
+  async run(mode, fn) {
+    const db = await this.open();
+    if (!db) return null;
+    return new Promise(ok => {
+      try {
+        const tx = db.transaction('coloring', mode), rq = fn(tx.objectStore('coloring'));
+        tx.oncomplete = () => ok(rq.result);
+        tx.onerror = tx.onabort = () => ok(null);
+      } catch (e) { ok(null); }
+    });
+  },
+  async get(id) { return this.mem.get(id) || await this.run('readonly', s => s.get(id)) || null; },
+  remove(id) { this.mem.delete(id); return this.run('readwrite', s => s.delete(id)); },
+  put(rec) { this.mem.set(rec.id, rec); return this.run('readwrite', s => s.put(rec)); },
+};
+
+/* ---------- voice ---------- */
+
+function say(text) {
+  if (!('speechSynthesis' in window) || !Sound.volume) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const en = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
+  const v = ['Ava', 'Samantha', 'Allison', 'Aria', 'Jenny', 'Google US'].map(n => en.find(x => x.name.includes(n))).find(Boolean) || en[0];
+  if (v) u.voice = v;
+  u.volume = Math.min(1, Sound.volume * 1.4);
+  u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1.15;
+  speechSynthesis.speak(u);
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices();   // starts loading the list
+
+/* ---------- volume ---------- */
+
+/* The speaker button: a tap turns the sound off and on; holding it and sliding down onto the
+   scale, or touching the scale while it is open, sets the volume. It remembers. */
+const volume = { value: 0.7, muted: false };
+try { Object.assign(volume, JSON.parse(localStorage.getItem('kids-game.volume'))); } catch (e) { /* first time */ }
+
+const volIcon = () => !Sound.volume ? ICON.mute : Sound.volume < 0.5 ? ICON.low : ICON.loud;
+const volButton = () => `<button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it">${volIcon()}</button>`;
+
+function setVolume(value, muted) {
+  Object.assign(volume, { value, muted });
+  Sound.setVolume(muted ? 0 : value);
+  if (muted && 'speechSynthesis' in window) speechSynthesis.cancel();
+  document.querySelectorAll('.vol').forEach(b => { b.innerHTML = volIcon(); });
+  $('voltrack').style.setProperty('--v', Sound.volume);
+  $('voltrack').setAttribute('aria-valuenow', Math.round(Sound.volume * 100));
+  try { localStorage.setItem('kids-game.volume', JSON.stringify(volume)); } catch (e) { /* private mode */ }
+}
+setVolume(volume.value, volume.muted);
+const toggleMute = () => setVolume(volume.value || 0.5, !!Sound.volume);
+
+{
+  const pop = $('volpop'), track = $('voltrack');
+  let finger = null, moved = false, timer = 0;
+  const close = () => { pop.hidden = true; clearTimeout(timer); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(close, 2500); };
+  const slide = e => {
+    const r = track.getBoundingClientRect(), v = Math.max(0, Math.min(1, (r.bottom - e.clientY) / r.height));
+    moved = true;
+    setVolume(v < 0.04 ? 0 : v, v < 0.04);
+  };
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest?.('.vol'), on = e.target.closest?.('#volpop');
+    if (finger !== null) return;
+    if (!b && !on) { if (!pop.hidden) close(); return; }
+    if (e.button || paint.cur) return;      // a palm next to the pencil
+    finger = e.pointerId; moved = false;
+    clearTimeout(timer);
+    try { (b || pop).setPointerCapture(finger); } catch (err) { /* synthetic event */ }
+    if (on) { slide(e); return; }
+    const r = b.getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.left = Math.max(6, Math.min(innerWidth - pop.offsetWidth - 6, r.left + r.width / 2 - pop.offsetWidth / 2)) + 'px';
+    pop.style.top = r.bottom + 8 + 'px';
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerId === finger && (moved || e.clientY > pop.getBoundingClientRect().top)) slide(e);
+  });
+  const end = e => {
+    if (e.pointerId !== finger) return;
+    finger = null;
+    if (!moved && e.type === 'pointerup') toggleMute();
+    Sound.unlock(); Sound.click();
+    later();
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  document.addEventListener('click', e => { if (e.detail === 0 && e.target.closest('.vol')) toggleMute(); });   // keyboard
+  track.addEventListener('keydown', e => {
+    const d = { ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1 }[e.key];
+    if (d) { const v = Math.max(0, Math.min(1, Sound.volume + d)); setVolume(v, v < 0.04); later(); }
+  });
+  addEventListener('hashchange', close);
+}
+
+/* Every button and tile clicks. */
+addEventListener('click', e => {
+  if (!paint.cur && e.target.closest('button:not(.vol), a[href], #pthumb')) Sound.click();
+}, true);
+
+/* ---------- menus ---------- */
+
+const homeArt = {
+  coloring: `<svg viewBox="0 0 300 200" aria-hidden="true"><g transform="rotate(-4 140 100)"><clipPath id="page"><rect x="40" y="22" width="200" height="150" rx="10"/></clipPath>
+    <g clip-path="url(#page)"><g transform="translate(40 22) scale(.125)"><g fill="#fff" stroke="#22223b" stroke-width="26" stroke-linejoin="round">${shapes(PICTURES[0], true)}</g></g></g></g>
+    <g transform="translate(222 40) rotate(28)"><rect width="34" height="120" rx="6" fill="#2457d6"/><path d="M0 30h34M0 95h34" stroke="#173a94" stroke-width="7"/><path d="M4 0L12-26h10L30 0z" fill="#2457d6"/></g></svg>`,
+  puzzle: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round">
+    <path d="M50 35h85v28c-26-12-26 40 0 28v29h-28c12 26-40 26-28 0H50z" fill="#4fc3f7"/>
+    <path d="M135 35h85v85h-28c12-26-40-26-28 0h-29V91c-26 12-26-40 0-28z" fill="#ffd23f"/>
+    <path d="M50 120h29c-12 26 40 26 28 0h28v65H50z" fill="#7ed348"/>
+    <path d="M168 134h28c-12-26 40-26 28 0h29v58h-85z" fill="#ef3e36" transform="rotate(9 210 160)"/></g></svg>`,
+  build: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 138v-26q0-14 16-16l32-5 26-34q6-8 17-8h48q10 0 17 7l33 34 32 5q17 3 17 19v24z" fill="#ef3e36"/>
+    <path d="M96 90l18-24q3-4 9-4h18v28zM153 62h16q6 0 10 4l24 24h-50z" fill="#c9ecff"/>
+    <circle cx="82" cy="140" r="25" fill="#3a3f4d"/><circle cx="82" cy="140" r="10" fill="#e8edf3"/>
+    <path d="M190 137a27 27 0 0154 0z" fill="#22223b"/>
+    <path d="M217 192v-1" stroke="none"/><circle cx="246" cy="172" r="25" fill="#3a3f4d"/><circle cx="246" cy="172" r="10" fill="#e8edf3"/></g>
+    <path d="M226 158q-10-6-10-16m-7 7l7-9 9 7" fill="none" stroke="#ffb703" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M52 20l10 10-8 8-10-10q-10 14 2 24 8 6 16 3l22 22 10-10-22-22q3-8-3-16-7-10-17-9z" fill="#ffd23f" stroke="#22223b" stroke-width="5" stroke-linejoin="round"/></svg>`,
+};
+
+function showHome() {
+  $('menu').innerHTML = `<div class="home">${volButton()}<h1>What shall we play?</h1><div class="modes">
+    <a class="tile" href="#coloring">${homeArt.coloring}Coloring</a>
+    <a class="tile" href="#puzzle">${homeArt.puzzle}Puzzle</a>
+    <a class="tile" href="#build">${homeArt.build}Build</a></div></div>`;
+}
+
+const top_ = (href, title) => `<div class="top"><a class="btn" href="${href}" aria-label="Back">${ICON.prev}</a><h1>${title}</h1>${volButton()}</div>`;
+
+function showCategories(puzzle) {
+  $('menu').innerHTML = top_('#', puzzle ? 'Pick a puzzle' : 'What will you color?') + '<div class="grid">' + CATEGORIES.map(c => {
+    const inner = `<svg viewBox="0 0 100 100" aria-hidden="true">${c.icon}</svg>${c.name}`;
+    return PICTURES.some(p => p.cat === c.id)
+      ? `<a class="tile" style="background:${c.bg}" href="#${puzzle ? 'puzzle-' : ''}${c.id}">${inner}</a>`
+      : `<div class="tile soon" style="background:${c.bg}">${inner}<small>Coming soon</small></div>`;
+  }).join('') + '</div>';
+}
+
+async function showPictures(cat) {
+  const pics = PICTURES.filter(p => p.cat === cat.id);
+  const saved = await Promise.all(pics.map(p => Store.get(p.id)));
+  if (route() !== cat.id) return;
+  const colored = pics.filter((p, i) => saved[i]?.ops.length);
+  const bin = (p, i) => saved[i]?.ops.length ? `<button class="btn bin" data-erase="${p.id}" aria-label="Erase ${p.name}">${ICON.clear}</button>` : '';
+  $('menu').innerHTML = top_('#coloring', cat.name) + '<div class="grid">' +
+    pics.map((p, i) => `<div class="cell"><a class="tile sheet" href="#${p.id}"><img src="${saved[i]?.thumb || artUrl(p)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.done ? STAR : ''}</span></a>${bin(p, i)}</div>`).join('') +
+    '<div class="tile sheet soon">Soon</div>'.repeat(Math.max(0, PER_CATEGORY - pics.length)) + '</div>';
+  if (colored.length) $('menu').querySelector('.vol').insertAdjacentHTML('beforebegin', `<button class="btn" id="eraseall">${ICON.clear}Erase all</button>`);
+  $('menu').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b || b.matches('.vol')) return;
+    const list = b.id === 'eraseall' ? colored : colored.filter(p => p.id === b.dataset.erase);
+    ask(list.length > 1 ? `Erase ${list.length} colored pictures?` : `Erase the coloring on “${list[0].name}”?`, async () => {
+      await Promise.all(list.map(p => Store.remove(p.id)));
+      if (route() === cat.id) showPictures(cat);
+    });
+  };
+}
+
+/* One question for everything that erases or starts over. */
+let onYes = null;
+function ask(text, yes, label = 'Erase') {
+  $('askyes').textContent = label;
+  $('asktext').textContent = text;
+  onYes = yes;
+  $('ask').showModal();
+}
+
+/* ---------- coloring screen ---------- */
+
+/* ---------- puzzles ---------- */
+
+async function showPuzzles(cat) {
+  const pics = PICTURES.filter(p => p.cat === cat.id);
+  const saved = await Promise.all(pics.map(p => Store.get('puzzle-' + p.id)));
+  if (route() !== 'puzzle-' + cat.id) return;
+  const begun = pics.filter((p, i) => saved[i]?.state);
+  const bin = p => begun.includes(p) ? `<button class="btn bin" data-reset="${p.id}" aria-label="Start ${p.name} over">${ICON.clear}</button>` : '';
+  $('menu').innerHTML = top_('#puzzle', cat.name) + '<div class="grid">' +
+    pics.map((p, i) => `<div class="cell"><a class="tile sheet" href="#puzzle-${p.id}"><img src="${artUrl(p, true)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins.length ? STAR : ''}</span></a>${bin(p)}</div>`).join('') + '</div>';
+  if (begun.length) $('menu').querySelector('.vol').insertAdjacentHTML('beforebegin', `<button class="btn" id="resetall">${ICON.clear}Reset all</button>`);
+  $('menu').onclick = e => {
+    const b = e.target.closest('#resetall, [data-reset]');
+    if (!b) return;
+    const list = b.id === 'resetall' ? begun : begun.filter(p => p.id === b.dataset.reset);
+    ask(list.length > 1 ? `Start ${list.length} puzzles over?` : `Start the “${list[0].name}” puzzle over?`, async () => {
+      await Promise.all(list.map(async p => {      // the star for a finished puzzle stays
+        const id = 'puzzle-' + p.id, wins = (await Store.get(id))?.wins || [];
+        return wins.length ? Store.put({ id, wins, state: null }) : Store.remove(id);
+      }));
+      if (route() === 'puzzle-' + cat.id) showPuzzles(cat);
+    }, 'Start over');
+  };
+}
+
+let game = null;   // { pic, wins }
+const puzzle = new Puzzle({
+  root: $('puzzle'), board: $('board'), cuts: $('pcuts'), strip: $('pstrip'), roll: $('proll'), tray: $('ptray'), layer: $('player'), full: $('pfull'), knobs: [$('pleft'), $('pright')],
+}, {
+  save: state => { Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state }); showLevel(); },
+  win: level => {
+    if (!game.wins.includes(level)) game.wins.push(level);
+    Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state: null });
+    say('Great job!');
+    party('Great job!', artUrl(game.pic, true), 'Play again', askLevel, 'More puzzles', () => { location.hash = 'puzzle-' + game.pic.cat; });
+  },
+});
+
+async function openPuzzle(p) {
+  const g = game = { pic: p, wins: [] }, all = PICTURES.filter(x => x.cat === p.cat), i = all.indexOf(p);
+  $('pname').textContent = p.name;
+  $('pback').href = '#puzzle-' + p.cat;
+  $('pthumb').src = artUrl(p, true);
+  $('pprev').disabled = !i; $('pnext').disabled = i === all.length - 1;
+  $('pprev').onclick = () => { location.hash = 'puzzle-' + all[i - 1].id; };
+  $('pnext').onclick = () => { location.hash = 'puzzle-' + all[i + 1].id; };
+  puzzle.close(); showLevel();
+  const rec = await Store.get('puzzle-' + p.id);
+  if (game !== g) return;
+  g.wins = rec?.wins || [];
+  await puzzle.open(p, rec?.state);
+  if (game !== g) return;
+  showLevel();
+  if (!rec?.state) askLevel();
+}
+
+function showLevel() {
+  const l = LEVELS[puzzle.level];
+  $('plevel').innerHTML = PIECE + (l ? `<span>${l.cols * l.rows}</span>` + (l.turn ? ICON.turn : '') : '');
+}
+
+function askLevel() {
+  const url = artUrl(game.pic, true), playing = puzzle.level != null && !puzzle.busy;
+  $('levellist').innerHTML = LEVELS.map((l, i) => {
+    let d = '';
+    for (let x = 1; x < l.cols; x++) d += `M${160 * x / l.cols} 0V120`;
+    for (let y = 1; y < l.rows; y++) d += `M0 ${120 * y / l.rows}H160`;
+    return `<button data-level="${i}"><svg viewBox="0 0 160 120" aria-hidden="true"><image href="${url}" width="160" height="120"/><path d="${d}" stroke="#fff" stroke-width="2.500"/></svg>` +
+      `<span>${l.name}</span>${l.turn ? `<b>${ICON.turn}</b>` : ''}${game.wins.includes(i) ? STAR : ''}</button>`;
+  }).join('');
+  $('levelback').textContent = playing ? 'Keep playing' : 'Back';
+  $('levels').showModal();
+}
+$('levellist').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('levels').close();
+  puzzle.start(+b.dataset.level); showLevel();
+};
+const leaveLevels = () => { $('levels').close(); if (puzzle.level == null || puzzle.busy === 'won') location.hash = 'puzzle-' + game.pic.cat; };
+$('levelback').onclick = leaveLevels;
+$('levels').addEventListener('cancel', e => { e.preventDefault(); leaveLevels(); });
+const PIECE = line('<path d="M4 8h5c-1.800-4 5.800-4 4 0h5v5c4-1.800 4 5.800 0 4v4H4v-4.500c4 1.500 4-5.500 0-4z"/>');
+$('plevel').onclick = () => { if (puzzle.image && (!puzzle.busy || puzzle.busy === 'won')) askLevel(); };
+$('phint').innerHTML = ICON.hintbtn; $('phint').onclick = $('pthumb').onclick = () => puzzle.hint();
+$('pleft').innerHTML = $('pright').innerHTML = ICON.turn; $('pback').innerHTML = ICON.back; $('pprev').innerHTML = ICON.prev; $('pnext').innerHTML = ICON.next;
+
+/* ---------- building a car ---------- */
+
+const BUILD_ICON = {
+  horn: art('<path d="M8 19h9l19-11v32L17 29H8z" fill="#ffd23f" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M13 29l3 11h6l-3-10" fill="#ef3e36" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M41 17q4 7 0 14" fill="none" stroke="#22223b" stroke-width="3" stroke-linecap="round"/>'),
+  lights: art('<path d="M22 10q-14 0-14 14t14 14q5-14 0-28z" fill="#ffd23f" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M29 13l13-3M30 21h13M30 28h13M29 35l13 3" stroke="#22223b" stroke-width="3.500" stroke-linecap="round"/>'),
+  radio: art('<path d="M12 15L34 5" stroke="#22223b" stroke-width="3" stroke-linecap="round"/><rect x="5" y="15" width="38" height="26" rx="5" fill="#4fc3f7" stroke="#22223b" stroke-width="3"/><circle cx="16" cy="28" r="7" fill="#fff" stroke="#22223b" stroke-width="3"/><path d="M29 23h8M29 29h8" stroke="#22223b" stroke-width="3" stroke-linecap="round"/><circle cx="33" cy="35" r="2" fill="#ef3e36"/>'),
+  home: art('<path d="M5 21L24 7l19 14v21H5z" fill="#ff8c1a" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M12 42V25h24v17M12 31h24M12 37h24" fill="#fff" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/>'),
+  go: art('<path d="M14 8l24 16-24 16z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>'),
+  pedal: art('<path d="M24 6l15 17H29v19H19V23H9z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>'),
+  hand: art('<path d="M17 24V7a4 4 0 018 0v13l11 2.500q5 1.500 4.500 6.500L39 40q-1 5-6 5H23q-4 0-6-3L8 30q-2-4 1-6t6 1z" fill="#fff" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/>'),
+};
+const car_ = (more, wheel) => `<svg viewBox="0 0 160 110" aria-hidden="true"><g stroke="#22223b" stroke-width="4" stroke-linejoin="round"><path d="M12 74V58q0-8 10-9l18-3 16-20q4-5 10-5h30q6 0 10 5l16 20 16 3q10 2 10 11v14z" fill="#ef3e36"/><path d="M52 46l11-14q2-3 6-3h10v17zM87 29h9q4 0 6 3l11 14H87z" fill="#c9ecff"/><circle cx="42" cy="76" r="15" fill="#3a3f4d"/>${wheel}</g>${more}</svg>`;
+const LEVEL_ART = [
+  car_('', '<circle cx="118" cy="76" r="24" fill="#ffd23f" stroke="none" opacity=".55"/><circle cx="118" cy="76" r="15" fill="#ffd23f" stroke="#ff9d00" stroke-dasharray="7 5"/>'),
+  car_('', '<path d="M100 74a18 18 0 0136 0z" fill="#22223b" stroke="none"/>'),
+  '<svg viewBox="0 0 160 110" aria-hidden="true"><g stroke="#22223b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><rect x="12" y="42" width="46" height="38" rx="6" fill="#aab3bf"/><path d="M16 42l5-13h28l5 13z" fill="#ef3e36"/><path d="M12 55H4v14h8M24 80v7M46 80v7" fill="none"/><path d="M72 58h18m-8-9l9 9-9 9" fill="none" stroke="#2f9e44" stroke-width="7"/><path d="M102 72q6-26 50-28v14q-32 0-38 20z" fill="#ef3e36"/></g></svg>',
+];
+
+let building = false;
+const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait') }, {
+  save: state => Store.put({ id: 'build-car', state }),
+  said: name => say(name),
+  built: () => { say('Great job!'); confetti(document.body); },
+  phase: p => { $('bhint').hidden = p !== 'build'; markColor(); },
+});
+
+async function openBuild() {
+  building = true;
+  const rec = await Store.get('build-car');
+  if (!building) return;
+  try { await builder.open(rec?.state); } catch (e) { console.error(e); if (building) location.hash = ''; }
+}
+
+const markColor = () => document.querySelectorAll('#bcolors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === builder.color));
+$('bcolors').innerHTML = COLORS.map(([n, c]) => `<button data-color="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('');
+$('bcolors').onclick = e => { const b = e.target.closest('button'); if (b) { builder.setColor(b.dataset.color); markColor(); } };
+$('bback').innerHTML = ICON.back; $('blevel').innerHTML = ICON.turn; $('bhint').innerHTML = ICON.hintbtn;
+for (const k of ['horn', 'lights', 'radio', 'home', 'go', 'pedal', 'hand']) $('b' + k).innerHTML = BUILD_ICON[k];
+$('bhint').onclick = () => builder.hint();
+$('bgo').onclick = () => builder.drive();
+$('bhome').onclick = () => builder.home();
+$('bhorn').onclick = () => builder.horn();
+$('blights').onclick = () => builder.setNight(!builder.night);
+$('bradio').onclick = () => builder.music(!builder.playing);
+{
+  const p = $('bpedal');
+  let finger = null;
+  const off = e => { if (e.pointerId === finger) { finger = null; p.classList.remove('held'); builder.pedal(false); } };
+  p.addEventListener('pointerdown', e => {
+    if (finger !== null || e.button) return;
+    finger = e.pointerId; p.classList.add('held'); Sound.unlock(); builder.pedal(true);
+    try { p.setPointerCapture(finger); } catch (err) { /* synthetic event */ }
+  });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) p.addEventListener(t, off);
+}
+$('blevellist').innerHTML = BUILD_LEVELS.map((l, i) => `<button data-level="${i}">${LEVEL_ART[i]}<span>${l.name}</span></button>`).join('');
+$('blevel').onclick = () => {
+  if (!builder.phase || builder.busy) return;
+  document.querySelectorAll('#blevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === builder.level));
+  $('blevelback').textContent = builder.phase === 'build' ? 'Keep building' : 'Keep this car';
+  $('blevels').showModal();
+};
+$('blevelback').onclick = () => $('blevels').close();
+$('blevellist').onclick = e => {
+  const b = e.target.closest('button');
+  if (b) { $('blevels').close(); builder.start(+b.dataset.level); }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) { builder.pedal(false); builder.music(false); builder.motor(false); } });
+
+/* ---------- coloring, one picture ---------- */
+
+let pic = null, done = false, saveTimer = 0;
+const paint = new Paint($('stage'), changed => {
+  // Undo is only dimmed: a button disabled under the finger never gets its pointerup on iPadOS
+  $('undo').classList.toggle('off', !paint.ops.length); $('clear').disabled = !paint.ops.length;
+  if (changed) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
+});
+
+function save() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = 0;
+  if (!pic || !paint.ready) return;
+  if (!paint.ops.length) done = false;
+  Store.put({ id: pic.id, ops: paint.ops.slice(), done, thumb: paint.ops.length ? paint.snapshot(480) : null });
+}
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { paint.endRewind(); save(); } });
+
+const siblings = () => PICTURES.filter(p => p.cat === pic.cat);
+
+async function openPicture(p) {
+  pic = p;
+  $('picname').textContent = p.name;
+  $('back').href = '#' + p.cat;
+  $('hint').src = artUrl(p, true);
+  if (paint.tool === 'eraser') choose({ tool: drawTool });
+  const all = siblings(), i = all.indexOf(p);
+  $('prev').disabled = i === 0; $('next').disabled = i === all.length - 1;
+  $('undo').classList.add('off'); $('clear').disabled = true;
+  paint.close();
+  const rec = await Store.get(p.id);
+  if (pic !== p) return;
+  done = !!rec?.done;
+  await paint.load(p, rec?.ops);
+}
+
+function step(d) {
+  const all = siblings(), p = all[all.indexOf(pic) + d];
+  if (p) location.hash = p.id;
+}
+
+let drawMode = 'free', drawTool = 'marker';
+function choose(change) {
+  if (change.tool && change.tool !== 'eraser') drawTool = change.tool;
+  if ((change.color || change.mode === 'fill') && paint.tool === 'eraser') paint.tool = drawTool;   // back to coloring
+  if (change.tool) { paint.tool = change.tool; if (paint.mode === 'fill') paint.mode = drawMode; }
+  if (change.mode) { paint.mode = change.mode; if (change.mode !== 'fill') drawMode = change.mode; }
+  if (change.color) paint.color = change.color;
+  document.querySelectorAll('#tools button').forEach(b => {
+    const on = b.dataset.tool ? paint.mode !== 'fill' && b.dataset.tool === paint.tool : b.dataset.mode === paint.mode;
+    b.setAttribute('aria-pressed', on);
+  });
+  document.querySelectorAll('#colors button').forEach(b => b.setAttribute('aria-pressed', paint.tool !== 'eraser' && b.dataset.color === paint.color));
+  $('tools').style.setProperty('--c', paint.color);
+}
+
+$('tools').innerHTML =
+  [['marker', 'Marker'], ['pencil', 'Pencil'], ['eraser', 'Eraser']].map(([k, n]) => `<button data-tool="${k}">${TOOL_ART[k]}${n}</button>`).join('') + '<hr>' +
+  [['free', 'Free'], ['inside', 'Stay inside'], ['fill', 'Fill']].map(([k, n]) => `<button data-mode="${k}">${TOOL_ART[k]}${n}</button>`).join('');
+$('colors').innerHTML = COLORS.map(([n, c]) => `<button data-color="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('');
+for (const id of ['tools', 'colors']) $(id).addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) choose(b.dataset);
+});
+choose({});
+
+for (const k of ['back', 'undo', 'clear', 'hintbtn', 'prev', 'next']) $(k).innerHTML = ICON[k];
+$('done').innerHTML = ICON.done + '<span>All done</span>';
+/* Hint: the finished picture, very pale, under the child's own colors. Never saved with them. */
+function showHint(on) {
+  $('hint').hidden = !on;
+  $('hintbtn').setAttribute('aria-pressed', on);
+  try { localStorage.setItem('kids-game.hint', on ? 1 : 0); } catch (e) { /* private mode */ }
+}
+{ let on = false; try { on = localStorage.getItem('kids-game.hint') === '1'; } catch (e) { /* off */ } showHint(on); }
+$('hintbtn').onclick = () => showHint($('hint').hidden);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+
+/* While a stroke is being drawn, a palm on the buttons does nothing. */
+$('paint').addEventListener('click', e => { if (paint.cur) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+/* Undo: a tap plays the last step backwards, holding goes on through the earlier ones. */
+{
+  const u = $('undo');
+  let timer = 0, held = false, finger = null;
+  const release = tap => {
+    if (finger === null) return;
+    finger = null;
+    clearTimeout(timer);
+    u.classList.remove('held');
+    if (held) paint.endRewind(); else if (tap) paint.undo();
+  };
+  u.addEventListener('pointerdown', e => {
+    if (finger !== null || paint.cur || e.button) return;
+    finger = e.pointerId; held = false;
+    try { u.setPointerCapture(finger); } catch (err) { /* synthetic event */ }
+    timer = setTimeout(() => { held = paint.startRewind(); u.classList.toggle('held', held); }, 380);
+  });
+  u.addEventListener('pointerup', e => { if (e.pointerId === finger) release(true); });
+  u.addEventListener('pointercancel', e => { if (e.pointerId === finger) release(false); });
+  u.addEventListener('lostpointercapture', e => { if (e.pointerId === finger) release(false); });
+  u.addEventListener('click', e => { if (e.detail === 0) paint.undo(); });   // keyboard
+}
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && pic && !document.querySelector('dialog[open]')) { e.preventDefault(); paint.undo(); }
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+$('clear').onclick = () => { paint.finishUndo(); if (paint.ops.length) ask('Erase the whole picture?', () => paint.clear()); };
+$('askno').onclick = () => $('ask').close();
+$('askyes').onclick = () => { $('ask').close(); onYes(); };
+
+/* The celebration, for both games. */
+let onMore = null, onPick = null;
+function party(text, image, more, moreFn, pick, pickFn) {
+  $('partytext').textContent = text; $('result').src = image;
+  $('more').textContent = more; onMore = moreFn;
+  $('pick').textContent = pick; onPick = pickFn;
+  confetti($('party'));          // inside the dialog, or it would lie behind it
+  $('party').showModal();
+}
+function confetti(where) {
+  where.append($('confetti'));
+  $('confetti').innerHTML = Array.from({ length: 60 }, () => {
+    const r = Math.random;
+    return `<i style="left:${r() * 100}%;background:${COLORS[r() * 9 | 0][1]};--dx:${r() * 160 - 80}px;--r:${r() * 1400 - 700}deg;animation-delay:${r()}s"></i>`;
+  }).join('');
+}
+
+$('done').onclick = () => {
+  paint.finishUndo();
+  if (!paint.ready || paint.rw) return;
+  say('All done!');
+  if (paint.ops.length) { done = true; saveTimer ||= 1; save(); }
+  party('All done!', paint.snapshot(900), 'Keep coloring', () => {}, 'More pictures', () => { location.hash = pic.cat; });
+};
+$('party').addEventListener('close', () => { $('confetti').innerHTML = ''; });
+$('more').onclick = () => { $('party').close(); onMore(); };
+$('pick').onclick = () => { $('party').close(); onPick(); };
+
+/* ---------- router ---------- */
+
+const route = () => location.hash.slice(1);
+function go() {
+  paint.endRewind();
+  save();
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
+  const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
+  const make = r === 'build';
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('menu').hidden = !!p || make;
+  if (building && !make) { building = false; builder.close(); }
+  if (game) { game = null; puzzle.close(); }
+  if (pic && jig) { pic = null; paint.close(); }
+  if (p && jig) { openPuzzle(p); return; }
+  if (p) { openPicture(p); return; }
+  if (pic) { pic = null; paint.close(); }
+  if (make) { if (!building) openBuild(); return; }
+  $('menu').classList.toggle('jig', jig);
+  $('menu').scrollTop = 0; $('menu').onclick = null;
+  if (c) (jig ? showPuzzles : showPictures)(c);
+  else if (jig || r === 'coloring') showCategories(jig);
+  else showHome();
+}
+addEventListener('hashchange', go);
+go();

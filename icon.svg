@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#ffdf5c"/><stop offset="1" stop-color="#ffb81f"/></linearGradient><clipPath id="p"><path d="M46 146H170C202 146 198 128 186 112C152 48 304 48 270 112C258 128 254 146 286 146H410V464H286C254 464 258 450 268 438C292 396 164 396 188 438C198 450 202 464 170 464H46z"/></clipPath></defs><rect width="512" height="512" fill="url(#s)"/>
+<path d="M46 146H170C202 146 198 128 186 112C152 48 304 48 270 112C258 128 254 146 286 146H410V464H286C254 464 258 450 268 438C292 396 164 396 188 438C198 450 202 464 170 464H46z" transform="translate(0 12)" fill="#22223b" opacity=".22" stroke="#22223b" stroke-width="30" stroke-linejoin="round"/>
+<path d="M46 146H170C202 146 198 128 186 112C152 48 304 48 270 112C258 128 254 146 286 146H410V464H286C254 464 258 450 268 438C292 396 164 396 188 438C198 450 202 464 170 464H46z" fill="#4fc3f7" stroke="#fff" stroke-width="34" stroke-linejoin="round"/>
+<g clip-path="url(#p)"><rect width="512" height="512" fill="#4fc3f7"/><g transform="translate(26 142) scale(.25)" fill="#fff" stroke="#22223b" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"><path d="M-50 900H1800V1700H-50z" fill="#9aa0aa"/><path d="M-50 760H1800V900H-50z" fill="#7ed348"/><path d="M-50 900H1800M-50 760H1800"/>
+    <!-- body, with both wheel arches cut out -->
+    <path fill="#ef3e36" d="M215 800C185 800 170 780 172 745L180 625C183 578 205 555 250 547C300 538 345 532 385 520
+      C440 400 520 330 640 316C740 305 850 308 920 326C1010 350 1080 430 1140 520
+      C1250 530 1350 550 1400 590C1435 618 1447 660 1447 720L1447 750C1447 785 1430 800 1400 800
+      L1302 800A165 165 0 0 0 978 800L622 800A165 165 0 0 0 298 800Z"/>
+    <!-- windows -->
+    <path fill="#4fc3f7" d="M462 515C500 435 560 388 655 379L728 374L728 515Z"/>
+    <path fill="#4fc3f7" d="M784 372C880 368 935 380 975 412C1015 445 1040 480 1062 515L784 515Z"/>
+    <!-- door -->
+    <path fill="#ef3e36" d="M756 560L1085 560C1085 610 1070 628 1035 645C985 670 950 705 940 755L756 755Z"/>
+    <rect fill="#2b2b2b" x="792" y="596" width="104" height="34" rx="17"/>
+    <!-- mirror -->
+    <path fill="#ef3e36" d="M1010 470C1050 462 1082 478 1084 505C1085 527 1070 535 1045 535L1020 535C1000 535 990 475 1010 470Z"/>
+    <!-- lights -->
+    <path fill="#ffd91a" d="M1318 592C1378 588 1428 618 1437 680C1375 690 1325 655 1318 592Z"/>
+    <path fill="#ef3e36" d="M178 612L222 612Q242 612 242 632L242 672Q242 692 222 692L174 692Z"/>
+    <!-- bumpers -->
+    <rect fill="#2b2b2b" x="1328" y="722" width="150" height="76" rx="34"/>
+    <rect fill="#2b2b2b" x="140" y="722" width="142" height="76" rx="34"/>
+    <!-- wheels -->
+    <circle fill="#2b2b2b" cx="460" cy="830" r="134"/><circle fill="#ffffff" cx="460" cy="830" r="80"/><circle fill="#2b2b2b" cx="460" cy="830" r="30"/>
+    <circle fill="#2b2b2b" cx="1140" cy="830" r="134"/><circle fill="#ffffff" cx="1140" cy="830" r="80"/><circle fill="#2b2b2b" cx="1140" cy="830" r="30"/></g></g>
+<path d="M46 146H170C202 146 198 128 186 112C152 48 304 48 270 112C258 128 254 146 286 146H410V464H286C254 464 258 450 268 438C292 396 164 396 188 438C198 450 202 464 170 464H46z" fill="none" stroke="#22223b" stroke-width="8" stroke-linejoin="round"/>
+<g transform="translate(464 268) rotate(20) scale(.86)" stroke="#22223b" stroke-width="8" stroke-linejoin="round"><path d="M-34 0h68v170L0 244l-34-74z" fill="#ef3e36"/><path d="M-34 170h68L0 244z" fill="#ffcc99"/><path d="M-13 215h26L0 244z" fill="#22223b"/><path d="M-34 0h68v30h-68z" fill="#fff"/><path d="M-34 0v-14q0-24 34-24t34 24V0z" fill="#ff80b5"/></g></svg>

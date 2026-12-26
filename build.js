@@ -1,0 +1,786 @@
+/* The building game: put a car together in the garage, paint it, drive it.
+   three.js (lib/) is loaded only when the game is opened.
+   One transparent canvas lies over the whole screen: the garage is drawn inside the desk, the
+   part in the hand is drawn over everything, so it can travel from the shelf to the car. */
+
+/* light: the free place glows. ready: the shelf shows which parts can go on now.
+   Parts never go on in the wrong order, on any level. */
+const BUILD_LEVELS = [
+  { name: 'With light', light: true, ready: true },
+  { name: 'No light', light: false, ready: true },
+  { name: 'What comes first?', light: false, ready: false },
+];
+
+const VIEW = { rest: [42, 20, 7.8], paint: [48, 16, 7.4], drive: [118, 16, 9.4] };
+const LIFT = 0.42;               // the car is up on the lift while it is being built
+const RAD = Math.PI / 180;
+const ease = t => t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+
+class Builder {
+  /* el: { root, desk, shelf, canvas, hand, wait }; on: { save(state), said(name), built(), phase(name) } */
+  constructor(el, on) {
+    this.el = el; this.on = on;
+    this.phase = null; this.finger = null; this.held = null; this.tweens = new Set();
+    el.shelf.addEventListener('pointerdown', e => this.shelfDown(e));
+    el.desk.addEventListener('pointerdown', e => this.deskDown(e));
+    addEventListener('pointermove', e => this.move(e));
+    for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => this.up(e));
+    addEventListener('blur', () => { if (this.gas) this.pedal(false); });
+    new ResizeObserver(() => this.resize()).observe(el.root);
+    // iPadOS may take the graphics memory of a page in the background: build everything again
+    el.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
+    el.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; if (this.isOpen) this.rebuild(); });
+  }
+
+  /* ---------- opening ---------- */
+
+  async open(state) {
+    const turn = this.turn = (this.turn || 0) + 1;
+    this.isOpen = true;
+    this.el.wait.hidden = false;
+    this.T ||= await import('./lib/three.module.js');
+    await new Promise(r => setTimeout(r, 30));          // lets the waiting sign appear
+    if (turn !== this.turn) return false;
+    if (!this.car) this.make();
+    this.load(state);
+    this.el.wait.hidden = true;
+    this.last = 0;
+    this.loop ||= requestAnimationFrame(t => this.tick(t));
+    return true;
+  }
+
+  close() {
+    this.turn = (this.turn || 0) + 1;
+    this.isOpen = false;
+    this.letGo();
+    this.pedal(false); this.music(false);
+    cancelAnimationFrame(this.loop); this.loop = 0;
+  }
+
+  rebuild() {
+    const s = this.state();
+    this.renderer.dispose();
+    this.car = null; this.tweens.clear(); this.held = null; this.finger = null;
+    this.make(); this.load(s);
+  }
+
+  make() {
+    const T = this.T, kit = this.kit = modelKit(T);
+    const r = this.renderer = new T.WebGLRenderer({ canvas: this.el.canvas, antialias: true, alpha: true });
+    r.autoClear = false;
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+    r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.05;
+    r.setClearColor(0, 0);
+
+    // a white studio with bright windows: what the paint and the chrome reflect
+    const studio = new T.Scene(), glow = (c, k) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide });
+    studio.add(new T.Mesh(new T.SphereGeometry(20, 24, 16), glow('#9fb4c8', 0.75)));
+    for (const [w, h, x, y, z, k] of [[14, 6, 0, 14, 0, 5], [5, 9, 13, 6, 6, 3], [5, 9, -13, 6, -6, 2.5], [9, 3, 0, 5, 15, 2.2], [9, 3, 0, 5, -15, 2.2]]) {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), glow('#fff', k));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m);
+    }
+    const ground = new T.Mesh(new T.CircleGeometry(19, 24), glow('#6d6a66', 0.6));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -3; studio.add(ground);
+    const pm = new T.PMREMGenerator(r), env = pm.fromScene(studio, 0.03).texture;
+    pm.dispose();
+
+    const lit = () => {
+      const s = new T.Scene(), sun = new T.DirectionalLight('#fff4e2', 2.1);
+      s.environment = env; s.environmentIntensity = 0.62;
+      sun.position.set(4, 9, 5.5);
+      const soft = new T.HemisphereLight('#fff', '#b9c4d0', 0.9);
+      s.add(sun, sun.target, soft); s.userData = { sun, soft };
+      return s;
+    };
+    this.scene = lit(); this.top = lit();
+    const sun = this.scene.userData.sun;
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
+    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 2, far: 20 });
+
+    this.camera = new T.PerspectiveCamera(35, 1, 0.3, 120);
+    this.cam = { az: 42, el: 20, r: 7.8, y: 0.75, x: 0 }; this.goal = { ...this.cam };
+
+    const car = this.car = makeCar(T, kit);
+    this.chassis = new T.Group();
+    this.chassis.add(car.body);
+    this.scene.add(this.chassis);
+    this.glowMat = new T.MeshBasicMaterial({ color: '#ffc400', transparent: true, opacity: 0.5, depthTest: false, depthWrite: false });
+    for (const s of car.slots) {
+      s.ghost = s.root.clone();
+      s.ghost.traverse(o => { if (o.isMesh) { o.material = this.glowMat; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
+    }
+    this.garage = makeGarage(T, kit); this.road = makeRoad(T, kit);
+    this.scene.add(this.garage.root, this.road.root);
+    this.beams = this.makeBeams();
+    this.thumbs = this.takeThumbs();
+    this.ray = new T.Raycaster();
+    this.w = 0;
+    this.resize();
+  }
+
+  makeBeams() {
+    const T = this.T, g = new T.Group(), spot = new T.SpotLight('#ffeeb8', 90, 16, 0.5, 0.7, 1.4);
+    spot.position.set(1.9, 0.75, 0); spot.target.position.set(9, 0, 0);
+    g.add(spot, spot.target);
+    const m = new T.MeshBasicMaterial({ color: '#ffeeb0', transparent: true, opacity: 0.13, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+    for (const z of [0.55, -0.55]) {
+      const c = new T.Mesh(new T.ConeGeometry(0.75, 4.2, 28, 1, true).translate(0, -2.1, 0).rotateZ(Math.PI / 2 - 0.08), m);
+      c.position.set(2.0, 0.67, z); g.add(c);
+    }
+    g.visible = false;
+    this.chassis.add(g);
+    return g;
+  }
+
+  /* Pictures of the parts for the shelf, taken with the same renderer. */
+  takeThumbs() {
+    const T = this.T, r = this.renderer, size = 256, out = {}, cam = new T.PerspectiveCamera(20, 1, 0.1, 50);
+    r.setPixelRatio(1); r.setSize(size, size, false); r.setScissorTest(false); r.setViewport(0, 0, size, size);
+    for (const part of CAR_PARTS) {
+      const s = this.car.slots.find(x => x.part === part), [az, el] = part.thumb.map(a => a * RAD);
+      const ball = new T.Box3().setFromObject(s.root).getBoundingSphere(new T.Sphere());
+      this.top.add(s.root);
+      cam.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(ball.radius * 5.6).add(ball.center);
+      cam.lookAt(ball.center);
+      r.clear(); r.render(this.top, cam);
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(this.el.canvas, 0, 0);
+      out[part.id] = c.toDataURL();
+      this.top.remove(s.root);
+    }
+    return out;
+  }
+
+  resize() {
+    if (!this.renderer || !this.isOpen) return;
+    const a = this.el.root.getBoundingClientRect(), d = this.el.desk.getBoundingClientRect();
+    if (!a.width || !d.width) return;
+    this.box = { x: d.left - a.left, y: d.top - a.top, w: d.width, h: d.height, W: a.width, H: a.height };
+    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    this.renderer.setSize(a.width, a.height, false);
+    this.camera.aspect = d.width / d.height;
+    // the picture fits the desk, but reaches beyond it over the whole canvas
+    this.camera.setViewOffset(d.width, d.height, -this.box.x, -this.box.y, a.width, a.height);
+    this.dirty = true;
+  }
+
+  /* ---------- state ---------- */
+
+  state() {
+    return { level: this.level, phase: this.phase, color: this.color, on: this.car.slots.filter(s => s.on).map(s => s.id) };
+  }
+  save() { this.on.save(this.state()); }
+
+  load(state) {
+    this.stopAll();
+    this.level = state?.level ?? 0;
+    this.color = state?.color || null;
+    this.fails = 0;
+    this.car.mat.paint.color.set(this.color || '#dfe5ec');
+    this.car.mat.paint.metalness = 0;
+    for (const s of this.car.slots) {
+      s.on = !!state?.on?.includes(s.id);
+      s.root.removeFromParent(); s.root.scale.setScalar(1); s.root.position.copy(s.pos); s.root.rotation.set(0, 0, 0);
+      s.pivot.rotation.set(0, 0, 0); s.opened = false;
+      if (s.on) this.chassis.add(s.root);
+    }
+    const all = this.car.slots.every(s => s.on);
+    this.setPhase(all ? (state.phase === 'drive' ? 'paint' : state.phase || 'paint') : 'build', true);
+    this.resize();
+    Object.assign(this.cam, this.goal);
+    this.idle = 0;
+  }
+
+  start(level) { this.load({ level, on: [], color: null }); this.save(); }
+
+  stopAll() {
+    this.letGo();
+    this.tweens.clear(); this.pedal(false); this.music(false);
+    this.night = false; this.busy = false; this.speed = 0; this.nightK = 0;
+  }
+
+  setPhase(p, quick) {
+    this.phase = p;
+    const drive = p === 'drive';
+    this.garage.root.visible = !drive; this.road.root.visible = drive;
+    this.chassis.position.set(0, p === 'build' ? LIFT : 0, 0); this.chassis.rotation.set(0, 0, 0);
+    this.garage.lift.position.y = p === 'build' ? LIFT : 0;
+    this.garage.door.position.y = 0;
+    this.look(p === 'build' ? VIEW.rest : VIEW[p]);
+    if (!drive) this.setNight(false, true);
+    this.fillShelf();
+    this.el.root.dataset.phase = p;
+    this.on.phase(p);
+    this.dirty = true;
+    if (!quick) this.save();
+  }
+
+  left(part) { return this.car.slots.filter(s => s.part === part && !s.on); }
+  part(id) { return CAR_PARTS.find(p => p.id === id); }
+  missing(part) { return part.needs.map(id => this.part(id)).filter(p => this.left(p).length); }
+  tile(part) { return this.el.shelf.querySelector(`[data-part="${part.id}"]`); }
+
+  fillShelf() {
+    if (this.phase !== 'build') return;
+    const ready = BUILD_LEVELS[this.level].ready;
+    this.el.shelf.innerHTML = CAR_PARTS.filter(p => this.left(p).length).map(p => {
+      const n = this.left(p).length;
+      return `<div class="part${ready && this.missing(p).length ? ' notyet' : ''}" data-part="${p.id}" role="img" aria-label="${p.name}">` +
+        `<img src="${this.thumbs[p.id]}" alt="" draggable="false">${n > 1 ? `<span>${'<i></i>'.repeat(n)}</span>` : ''}</div>`;
+    }).join('');
+  }
+
+  /* ---------- camera ---------- */
+
+  look([az, el, r]) {
+    const g = this.goal;
+    g.az = this.cam.az + ((az - this.cam.az + 540) % 360 + 360) % 360 - 180;      // the short way round
+    g.el = el; g.r = r;
+    g.y = this.phase === 'build' ? 0.72 + LIFT : 0.72;
+    this.dirty = true;
+  }
+
+  placeCamera() {
+    const c = this.cam, r = c.r * Math.max(1, 1.22 / this.camera.aspect), az = c.az * RAD, el = c.el * RAD;
+    this.camera.position.set(r * Math.cos(el) * Math.cos(az), c.y + r * Math.sin(el), r * Math.cos(el) * Math.sin(az));
+    this.camera.lookAt(0, c.y, 0);
+    this.camera.updateMatrixWorld();
+  }
+
+  /* World point -> screen point inside the canvas, and back onto the plane facing the camera through `through`. */
+  toScreen(v) {
+    const p = v.clone().project(this.camera);
+    return { x: (p.x + 1) / 2 * this.box.W, y: (1 - p.y) / 2 * this.box.H };
+  }
+  toWorld(x, y, through) {
+    const T = this.T, ndc = new T.Vector2(x / this.box.W * 2 - 1, 1 - y / this.box.H * 2);
+    this.ray.setFromCamera(ndc, this.camera);
+    const n = this.camera.getWorldDirection(new T.Vector3()), k = through.clone().sub(this.ray.ray.origin).dot(n) / this.ray.ray.direction.dot(n);
+    return this.ray.ray.origin.clone().addScaledVector(this.ray.ray.direction, k);
+  }
+  world(slot) { return slot.pos.clone().add(this.chassis.position); }
+
+  seen(slot) {
+    const az = this.goal.az * RAD, el = this.goal.el * RAD, b = this.box;
+    const facing = slot.n.x * Math.cos(el) * Math.cos(az) + slot.n.y * Math.sin(el) + slot.n.z * Math.cos(el) * Math.sin(az);
+    if (facing < 0.5) return false;
+    const p = this.toScreen(this.world(slot));
+    return p.x > b.x + b.w * 0.1 && p.x < b.x + b.w * 0.9 && p.y > b.y + b.h * 0.1 && p.y < b.y + b.h * 0.9;
+  }
+
+  /* ---------- hands ---------- */
+
+  point(e) { const a = this.el.root.getBoundingClientRect(); return { x: e.clientX - a.left, y: e.clientY - a.top }; }
+
+  shelfDown(e) {
+    this.idle = 0;
+    if (this.phase !== 'build' || e.button) return;
+    if (this.held?.auto) this.letGo();
+    if (this.finger !== null || this.busy) return;
+    const tile = e.target.closest('.part');
+    if (!tile) return;
+    e.preventDefault();
+    const part = this.part(tile.dataset.part);
+    if (BUILD_LEVELS[this.level].ready && this.missing(part).length) { this.refuse(part); return; }
+    this.finger = e.pointerId;
+    const lift = e.pointerType === 'touch' ? 46 : 0;      // a finger would hide the part
+    this.take(part, this.point(e), lift);
+  }
+
+  take(part, p, lift, auto = false) {
+    const free = this.left(part);
+    if (!free.some(s => this.seen(s))) {
+      const d = s => Math.abs(((s.view[0] - this.cam.az + 540) % 360 + 360) % 360 - 180);
+      this.look(free.slice().sort((a, b) => d(a) - d(b))[0].view);
+    }
+    this.held = { part, x: p.x, y: p.y, lift, auto, slot: null, from: p, moved: false };
+    this.tile(part)?.classList.add('taken');
+    if (BUILD_LEVELS[this.level].light || auto) for (const s of free) if (!this.missing(part).length) this.chassis.add(s.ghost);
+    if (!auto) Sound.pick();
+    this.dirty = true;
+  }
+
+  /* The free place nearest to the part in the hand, among those on the side we look at. */
+  aim() {
+    const h = this.held, free = this.left(h.part), view = free.filter(s => this.seen(s));
+    let best = null, dist = 1e9;
+    for (const s of view.length ? view : free) {
+      const q = this.toScreen(this.world(s)), d = Math.min(Math.hypot(q.x - h.x, q.y - h.y), Math.hypot(q.x - h.x, q.y - h.y + h.lift));
+      if (d < dist) { dist = d; best = s; }
+    }
+    return { slot: best, dist };
+  }
+  reach(slot) {      // how near is near enough, in pixels: about half of the part, never less than a fingertip
+    const c = this.world(slot), size = new this.T.Box3().setFromObject(slot.ghost, false).getSize(new this.T.Vector3()).length() || 0.5;
+    const px = this.box.h / (2 * Math.tan(17.5 * RAD) * c.distanceTo(this.camera.position));
+    return Math.max(64, Math.min(150, size * px * 0.36));
+  }
+
+  /* Every frame: the part follows the hand, and near its place it is drawn to it. */
+  carry() {
+    const h = this.held;
+    if (!h) return;
+    const { slot, dist } = this.aim();
+    if (slot !== h.slot) {
+      h.slot?.root.removeFromParent();
+      h.slot = slot;
+      slot.root.scale.setScalar(1);
+      this.top.add(slot.root);
+    }
+    const at = this.world(slot), pos = this.toWorld(h.x, h.y - h.lift, at), near = this.reach(slot);
+    h.near = dist < near;
+    if (h.near && !this.missing(h.part).length && (BUILD_LEVELS[this.level].light || h.auto)) pos.lerp(at, 0.75 * (1 - dist / near));
+    slot.root.position.copy(pos);
+  }
+
+  move(e) {
+    if (e.pointerId !== this.finger) return;
+    const p = this.point(e);
+    this.idle = 0;
+    if (this.held) { Object.assign(this.held, p); this.dirty = true; return; }
+    if (!this.orbit) return;
+    const o = this.orbit, dx = p.x - o.x, dy = p.y - o.y;
+    if (!o.moved && Math.hypot(p.x - o.x0, p.y - o.y0) < 9) return;
+    o.moved = true; o.x = p.x; o.y = p.y;
+    this.goal.az += dx * 0.38; this.goal.el = Math.max(4, Math.min(62, this.goal.el + dy * 0.25));
+    this.cam.az += dx * 0.3;
+    this.dirty = true;
+  }
+
+  up(e) {
+    if (e.pointerId !== this.finger) return;
+    this.finger = null;
+    if (this.held) { if (e.type === 'pointerup') Object.assign(this.held, this.point(e)); this.drop(); return; }
+    const o = this.orbit;
+    this.orbit = null;
+    if (o && !o.moved && e.type === 'pointerup') this.tap(o);
+  }
+
+  drop() {
+    const h = this.held;
+    this.carry();
+    const wrong = this.missing(h.part).length > 0;
+    if (h.near && !wrong) { this.put(h.slot); return; }
+    if (h.near) {
+      this.fails++;
+      Sound.bump();
+      this.shake();
+      if (this.fails > 1) this.nudge(this.missing(h.part));
+    }
+    this.putBack();
+  }
+
+  /* On the car: the part slides in, clicks, and a ring of sparks says yes. */
+  put(slot) {
+    const from = slot.root.position.clone().sub(this.chassis.position), auto = this.held.auto;
+    this.endHold();
+    this.fails = 0;
+    slot.on = true;
+    this.chassis.add(slot.root);
+    slot.root.position.copy(from);
+    this.fillShelf();
+    const last = this.car.slots.every(s => s.on);
+    if (last) this.busy = true;
+    this.tween(0.2, t => slot.root.position.lerpVectors(from, slot.pos, ease(t)), () => {
+      Sound.snap();
+      if (!auto) this.on.said(slot.part.name);
+      this.sparks(this.world(slot));
+      this.tween(0.24, t => slot.root.scale.setScalar(1 + 0.09 * Math.sin(Math.PI * t)), () => { slot.root.scale.setScalar(1); if (last) this.finish(); });
+    });
+    this.save();
+  }
+
+  /* Back to the shelf, softly. */
+  putBack() {
+    const { slot, part } = this.held, tile = this.tile(part), r = tile.getBoundingClientRect(), a = this.el.root.getBoundingClientRect();
+    const root = slot.root, from = this.toScreen(root.position), to = { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height / 2 };
+    this.held = null; this.busy = true;
+    this.hideGhosts();
+    this.tween(0.32, t => {
+      const k = ease(t);
+      root.position.copy(this.toWorld(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, this.world(slot)));
+      root.scale.setScalar(1 - 0.6 * k);
+    }, () => { root.removeFromParent(); root.scale.setScalar(1); this.busy = false; tile.classList.remove('taken'); });
+  }
+
+  hideGhosts() { for (const s of this.car.slots) s.ghost.removeFromParent(); this.dirty = true; }
+  endHold() { this.held = null; this.el.hand.hidden = true; this.hideGhosts(); this.el.shelf.querySelectorAll('.taken').forEach(t => t.classList.remove('taken')); }
+  letGo() {      // at once: the game is closed, or a finger interrupts the hint
+    this.finger = null; this.orbit = null;
+    if (!this.held) return;
+    if (this.held.tween) this.tweens.delete(this.held.tween);
+    this.held.slot?.root.removeFromParent();
+    this.endHold();
+  }
+
+  /* Not this one yet: it shakes its head, and what must come first hops. */
+  refuse(part) {
+    Sound.bump();
+    this.hop(this.tile(part), 'no');
+    this.nudge(this.missing(part));
+  }
+  nudge(parts) { for (const p of parts) this.hop(this.tile(p), 'hop'); }
+  hop(tile, name) {
+    if (!tile) return;
+    tile.classList.remove('no', 'hop'); void tile.offsetWidth;
+    tile.classList.add(name);
+    tile.addEventListener('animationend', () => tile.classList.remove(name), { once: true });
+  }
+  shake() { this.tween(0.35, t => { this.chassis.rotation.x = 0.012 * Math.sin(t * Math.PI * 5) * (1 - t); }, () => { this.chassis.rotation.x = 0; }); }
+
+  /* The light bulb, or a long rest: a hand shows one move, but leaves it to the child. */
+  hint() {
+    if (this.phase !== 'build' || this.held || this.busy || this.finger !== null) return;
+    const part = CAR_PARTS.find(p => this.left(p).length && !this.missing(p).length);
+    if (!part) return;
+    this.idle = 0;
+    const tile = this.tile(part);
+    tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const r = tile.getBoundingClientRect(), a = this.el.root.getBoundingClientRect(), p = { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height / 2 };
+    this.take(part, p, 0, true);
+    const h = this.held, hand = this.el.hand;
+    hand.hidden = false;
+    h.tween = this.tween(3, t => {
+      if (this.held !== h) return;
+      const k = ease(Math.max(0, Math.min(1, (t - 0.18) / 0.5)));
+      if (h.slot) { const q = this.toScreen(this.world(h.slot)); h.x = p.x + (q.x - p.x) * k; h.y = p.y + (q.y - p.y) * k; }
+      hand.style.transform = `translate(${h.x}px, ${h.y}px)`;
+      hand.style.opacity = Math.min(1, t * 10, (1 - t) * 8);
+    }, () => { if (this.held === h) { this.letGo(); this.idle = 0; } });
+  }
+
+  /* ---------- the desk: turning the car, touching it ---------- */
+
+  deskDown(e) {
+    this.idle = 0;
+    if (this.held?.auto) this.letGo();
+    if (this.finger !== null || e.button || !this.phase) return;
+    this.finger = e.pointerId;
+    const p = this.point(e);
+    this.orbit = { x: p.x, y: p.y, x0: p.x, y0: p.y, moved: false };
+  }
+
+  /* The finished car: doors and hood open, headlights go on. */
+  tap(p) {
+    if (this.phase === 'build' || this.busy) return;
+    this.toWorld(p.x, p.y, new this.T.Vector3());      // aims this.ray
+    const hit = this.ray.intersectObject(this.chassis, true).find(h => h.object.isMesh && !this.beams.getObjectById(h.object.id));
+    const slot = this.car.slots.find(s => s.id === hit?.object.userData.slot);
+    if (!slot) return;
+    const id = slot.part.id;
+    if (id === 'lamp') { this.setNight(!this.night); Sound.click(); return; }
+    if (id === 'steer') { this.horn(); return; }
+    if (id === 'radio') { this.music(!this.playing); return; }
+    if (this.phase !== 'paint' || (id !== 'door' && id !== 'hood')) return;
+    this.swing(slot, !slot.opened);
+  }
+  swing(slot, open) {
+    if (slot.opened === open) return;
+    slot.opened = open;
+    const axis = slot.part.id === 'hood' ? 'z' : 'y', a = slot.pivot.rotation[axis], b = !open ? 0 : slot.part.id === 'hood' ? 0.95 : 1.05 * (slot.index ? -1 : 1);
+    if (open) Sound.pick(); else Sound.snap();
+    this.tween(0.5, t => { slot.pivot.rotation[axis] = a + (b - a) * ease(t); });
+  }
+
+  /* ---------- finished, paint, drive ---------- */
+
+  finish() {
+    const l = this.garage.lift.position.y;
+    this.on.built();
+    this.look([this.goal.az, 18, 7.8]);
+    this.tween(1.1, t => { const y = l * (1 - ease(t)); this.chassis.position.y = y; this.garage.lift.position.y = y; }, () => { this.busy = false; this.setPhase('paint'); });
+  }
+
+  setColor(c) {
+    const m = this.car.mat.paint, a = m.color.clone(), b = new this.T.Color(c);
+    this.color = c;
+    Sound.drop();
+    this.tween(0.45, t => m.color.lerpColors(a, b, ease(t)));
+    this.save();
+  }
+
+  drive() {      // out through the garage door
+    if (this.busy || this.phase !== 'paint') return;
+    this.busy = true;
+    for (const s of this.car.slots) if (s.opened) this.swing(s, false);
+    this.look([128, 16, 8.6]);
+    Sound.pick();
+    this.tween(1, t => { this.garage.door.position.y = 3.3 * ease(t); }, () => {
+      this.motor(true);
+      this.tween(1.5, t => { const x = 8.5 * t * t; this.chassis.position.x = x; this.roll(x); this.el.root.style.setProperty('--veil', Math.max(0, (t - 0.65) / 0.35)); }, () => {
+        this.motor(false);
+        this.busy = false; this.speed = 5;
+        this.setPhase('drive');
+        Object.assign(this.cam, this.goal);
+        this.tween(0.5, t => this.el.root.style.setProperty('--veil', 1 - t));
+      });
+    });
+  }
+  home() {
+    if (this.busy || this.phase !== 'drive') return;
+    this.busy = true; this.pedal(false); this.music(false);
+    this.tween(0.4, t => this.el.root.style.setProperty('--veil', t), () => {
+      this.busy = false; this.speed = 0; this.setPhase('paint'); Object.assign(this.cam, this.goal);
+      this.tween(0.4, t => this.el.root.style.setProperty('--veil', 1 - t));
+    });
+  }
+
+  roll(x) { for (const s of this.car.slots) if (s.part.id === 'wheel') s.pivot.rotation.z = -x / WHEEL_R; }
+
+  pedal(on) {
+    this.gas = on;
+    if (on) this.motor(true);
+    this.idle = 0; this.dirty = true;
+  }
+
+  setNight(on, quick) {
+    this.night = on;
+    this.el.root.classList.toggle('night', on);
+    const a = this.nightK || 0, b = on ? 1 : 0;
+    const set = k => {
+      const T = this.T, day = new T.Color('#8fd3f7'), dark = new T.Color('#142046'), s = this.scene, sun = s.userData.sun, out = this.phase === 'drive';
+      this.nightK = k;
+      s.background = day.lerp(dark, k);
+      s.fog = out ? new T.Fog(s.background, 24, 52) : null;
+      s.environmentIntensity = 0.62 * (1 - 0.72 * k);
+      sun.intensity = 2.1 * (1 - 0.82 * k); s.userData.soft.intensity = 0.9 * (1 - 0.75 * k); sun.color.set('#fff4e2').lerp(new T.Color('#8fa8ff'), k);
+      this.car.mat.lens.emissiveIntensity = 0.12 + 1.6 * k; this.car.mat.tail.emissiveIntensity = 0.15 + 1.1 * k;
+      this.beams.visible = k > 0.02;
+      this.beams.children[0].intensity = 90 * k; this.beams.children[2].material.opacity = 0.13 * k;
+      this.road.stars.material.opacity = k; this.road.sun.material.color.set('#ffe27a').lerp(new T.Color('#f4f3e4'), k);
+    };
+    if (quick) set(b); else this.tween(0.8, t => set(a + (b - a) * t));
+    this.dirty = true;
+  }
+
+  /* ---------- sounds of the car ---------- */
+
+  horn() {
+    for (const [f, at] of [[392, 0], [494, 0], [392, 0.26], [494, 0.26]]) Sound.tone('square', f, f, at, at ? 0.34 : 0.2, 0.09);
+  }
+  motor(on) {
+    if (!on) {
+      const m = this.engine;
+      if (!m) return;
+      this.engine = null;
+      const t = Sound.ctx.currentTime;
+      m.g.gain.setTargetAtTime(0, t, 0.12); m.a.stop(t + 0.8); m.b.stop(t + 0.8);
+      return;
+    }
+    if (this.engine || !Sound.ready()) return;
+    const c = Sound.ctx, g = c.createGain(), f = c.createBiquadFilter(), a = c.createOscillator(), b = c.createOscillator();
+    a.type = 'sawtooth'; b.type = 'triangle'; a.frequency.value = 42; b.frequency.value = 63;
+    f.type = 'lowpass'; f.frequency.value = 240; g.gain.value = 0;
+    a.connect(f); b.connect(f); f.connect(g).connect(Sound.out); a.start(); b.start();
+    g.gain.setTargetAtTime(0.22, c.currentTime, 0.15);
+    this.engine = { a, b, f, g };
+  }
+  /* The radio plays a small round tune of our own. */
+  music(on) {
+    if (!!this.playing === on) return;
+    clearInterval(this.playing); this.playing = null;
+    this.el.root.classList.toggle('playing', on);
+    if (!on) return;
+    const tune = [0, 4, 7, 4, 5, 9, 7, 0, 2, 5, 9, 5, 7, 4, 2, 0], bass = [0, 5, 2, 7];
+    let i = 0;
+    const hz = n => 392 * 2 ** (n / 12), beat = () => {
+      const n = tune[i % 16];
+      Sound.tone('triangle', hz(n), hz(n), 0, 0.3, 0.16);
+      if (i % 4 === 0) Sound.tone('sine', hz(bass[i / 4 % 4] - 24), hz(bass[i / 4 % 4] - 24), 0, 0.7, 0.24);
+      if (i % 2) Sound.tone('sine', 2400, 1800, 0, 0.03, 0.03);
+      i++;
+    };
+    this.playing = setInterval(beat, 270);
+    beat();
+  }
+
+  /* ---------- time ---------- */
+
+  tween(sec, step, end) {
+    const t = { sec, step, end, at: 0 };
+    this.tweens.add(t);
+    this.dirty = true;
+    return t;
+  }
+
+  sparks(at) {
+    const T = this.T, g = new T.Group(), geo = this.sparkGeo ||= new T.SphereGeometry(0.035, 8, 6);
+    const p = this.toScreen(at), c = this.toWorld(p.x, p.y, at), right = new T.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    const m = new T.MeshBasicMaterial({ color: '#ffd23f', transparent: true, depthTest: false });
+    const dots = Array.from({ length: 12 }, (_, i) => { const o = new T.Mesh(geo, m), a = i * Math.PI / 6; g.add(o); return [o, right.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a))]; });
+    g.position.copy(c); this.top.add(g);
+    this.tween(0.5, t => { for (const [o, d] of dots) { o.position.copy(d).multiplyScalar(0.25 + 0.55 * Math.sqrt(t)); o.scale.setScalar(1.3 - t); } m.opacity = 1 - t * t; }, () => { g.removeFromParent(); m.dispose(); });
+  }
+
+  tick(now) {
+    this.loop = requestAnimationFrame(t => this.tick(t));
+    const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
+    this.last = now;
+    if (this.lost || !this.box) return;
+
+    for (const t of [...this.tweens]) {
+      if (!this.tweens.has(t)) continue;
+      t.at = Math.min(1, t.at + dt / t.sec);
+      t.step(t.at);
+      if (t.at >= 1) { this.tweens.delete(t); t.end?.(); }
+      this.dirty = true;
+    }
+    const k = 1 - Math.exp(-dt * 6);
+    for (const q in this.goal) {
+      const d = this.goal[q] - this.cam[q];
+      if (Math.abs(d) > 1e-3) { this.cam[q] += d * k; this.dirty = true; } else this.cam[q] = this.goal[q];
+    }
+    if (this.phase === 'drive') this.driveStep(dt);
+    if (this.phase === 'build' && !this.held && !this.busy && !document.querySelector('dialog[open]')) {
+      this.idle += dt;
+      if (this.idle > (this.level ? 40 : 18)) this.hint();
+    }
+    if (this.held) { this.glowMat.opacity = 0.42 + 0.2 * Math.sin(now / 260); this.dirty = true; }
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.placeCamera();
+    this.carry();
+    this.draw();
+  }
+
+  driveStep(dt) {
+    const want = this.gas ? 11 : 0;
+    this.speed += (want - this.speed) * (1 - Math.exp(-dt * (this.gas ? 1.1 : 0.9)));
+    if (!this.gas && this.speed < 0.08) { this.speed = 0; this.motor(false); }
+    if (this.engine) {
+      const t = Sound.ctx.currentTime, f = 40 + this.speed * 6;
+      this.engine.a.frequency.setTargetAtTime(f, t, 0.08); this.engine.b.frequency.setTargetAtTime(f * 1.5, t, 0.08); this.engine.f.frequency.setTargetAtTime(220 + this.speed * 45, t, 0.08);
+    }
+    if (!this.speed && !this.playing) return;
+    this.way = (this.way || 0) + this.speed * dt;
+    this.roll(this.way);
+    this.road.move(this.way);
+    this.dance = (this.dance || 0) + dt;
+    this.chassis.position.y = 0.012 * Math.sin(this.way * 1.7) * Math.min(1, this.speed / 5) + (this.playing ? 0.015 * Math.abs(Math.sin(this.dance * 5.8)) : 0);
+    this.chassis.rotation.z = (want - this.speed) * 0.0022;
+    this.dirty = true;
+  }
+
+  draw() {
+    const r = this.renderer, b = this.box;
+    r.setScissorTest(false); r.setViewport(0, 0, b.W, b.H);
+    r.setClearColor(0, 0); r.clear();      // the sky of the road was the last clear color
+    r.setScissor(b.x, b.H - b.y - b.h, b.w, b.h); r.setScissorTest(true);
+    r.render(this.scene, this.camera);
+    r.setScissorTest(false);
+    if (this.top.children.length > 3) { r.clearDepth(); r.render(this.top, this.camera); }
+  }
+}
+
+/* ---------- the garage ---------- */
+
+function makeGarage(T, { box, mesh, group, std, merge }) {
+  const root = group(), lift = group(), door = group();
+  const c = { floor: std('#c9d3dc', 0.55), wall: std('#ffe3b0', 0.9, 0, { emissive: '#ffdca0', emissiveIntensity: 0.42 }), low: std('#4aa3d8', 0.8, 0, { emissive: '#4aa3d8', emissiveIntensity: 0.4 }), line: std('#fff', 0.8), wood: std('#c98d52', 0.8), red: std('#e9483f', 0.5), blue: std('#3b7fd9', 0.5), green: std('#4db35e', 0.6), yellow: std('#ffc928', 0.5), dark: std('#3a3f4d', 0.8), steel: std('#b9c2cd', 0.4, 0.7) };
+  const add = (g, m, x, y, z, to = root) => { const o = mesh(g, m, x, y, z); to.add(o); return o; };
+  const flat = (w, h, m, x, y, z) => { const o = mesh(new T.PlaneGeometry(w, h), m, x, y, z); o.rotation.x = -Math.PI / 2; o.castShadow = false; root.add(o); return o; };
+  flat(22, 22, c.floor, 0, 0, 0);
+  // a painted ring under the car, and tiles
+  const ring = mesh(new T.RingGeometry(3.05, 3.2, 64), c.yellow, 0, 0.006, 0); ring.rotation.x = -Math.PI / 2; ring.castShadow = false; root.add(ring);
+  for (let i = -5; i <= 5; i++) { const m = std('#b6c2cd', 0.7); flat(0.03, 22, m, i * 2, 0.003, 0); flat(22, 0.03, m, 0, 0.003, i * 2); }
+
+  // four walls seen only from inside; the front one has the door opening
+  const W = 10, H = 6;
+  const wall = (ry, hole) => {
+    const g = group();
+    const face = (x0, x1, y0, y1, m) => { const o = mesh(new T.PlaneGeometry(x1 - x0, y1 - y0), m, (x0 + x1) / 2, (y0 + y1) / 2, -W); o.castShadow = false; g.add(o); };
+    for (const [a, b] of hole ? [[-W, -2.2], [2.2, W]] : [[-W, W]]) { face(a, b, 1.5, H, c.wall); face(a, b, 0, 1.4, c.low); face(a, b, 1.4, 1.5, c.line); }
+    if (hole) face(-2.2, 2.2, 3.3, H, c.wall);
+    g.rotation.y = ry; root.add(g);
+    return g;
+  };
+  const front = wall(-Math.PI / 2, true), back = wall(Math.PI / 2), right = wall(Math.PI), left = wall(0);
+  // the roller door and the light behind it
+  for (let i = 0; i < 6; i++) add(box(4.4, 0.52, 0.08, 0.03), i % 2 ? c.red : c.line, 0, 0.27 + i * 0.55, -W - 0.08, door);
+  front.add(door);
+  const sky = mesh(new T.PlaneGeometry(9, 5), new T.MeshBasicMaterial({ color: '#a5e0ff' }), 0, 1.8, -W - 2); sky.castShadow = false; front.add(sky);
+  const grass = mesh(new T.PlaneGeometry(9, 1.6), new T.MeshBasicMaterial({ color: '#79c75a' }), 0, 0.5, -W - 1.9); grass.castShadow = false; front.add(grass);
+
+  // shelves with boxes, a tool board, tires, a cabinet, windows
+  for (const y of [1.9, 2.9]) {
+    add(box(5, 0.09, 0.6, 0.03), c.wood, -4, y, -W + 0.35, left);
+    [c.red, c.yellow, c.blue, c.green, c.red].forEach((m, i) => add(box(0.45 + (i * 7 % 3) * 0.12, 0.4 + (i * 5 % 3) * 0.1, 0.4, 0.05), m, -5.9 + i * 0.95, y + 0.29, -W + 0.35, left));
+  }
+  add(box(3, 1.7, 0.08, 0.05), c.wood, 2.6, 2.7, -W + 0.05, left);
+  [-0.9, -0.3, 0.3, 0.9].forEach((x, i) => {
+    const m = [c.red, c.blue, c.yellow, c.green][i];
+    add(box(0.13, 0.65, 0.1, 0.05), m, 2.6 + x, 2.4, -W + 0.16, left);
+    add(i % 2 ? new T.TorusGeometry(0.13, 0.05, 10, 20) : box(0.4, 0.17, 0.12, 0.04), c.steel, 2.6 + x, 2.95, -W + 0.16, left);
+  });
+  const tire = new T.TorusGeometry(0.42, 0.19, 14, 32);
+  for (const [x, y, z] of [[6.5, 0.2, -8.6], [6.5, 0.56, -8.6], [6.5, 0.92, -8.6], [7.9, 0.2, -8.2]]) { const o = add(tire, c.dark, x, y, z); o.rotation.x = Math.PI / 2; }
+  for (const [g, xs] of [[right, [-4.5, 0, 4.5]], [back, [-4, 4]]]) for (const x of xs) {
+    add(box(2.6, 1.9, 0.12, 0.08), c.line, x, 3.2, -W + 0.05, g);
+    const p = mesh(new T.PlaneGeometry(2.25, 1.55), new T.MeshBasicMaterial({ color: '#a5e0ff' }), x, 3.2, -W + 0.14); p.castShadow = false; g.add(p);
+    add(box(0.08, 1.6, 0.06, 0.02), c.line, x, 3.2, -W + 0.16, g);
+  }
+  add(box(1.7, 1.3, 0.8, 0.06), c.red, 0, 0.72, -W + 0.6, back);
+  for (let i = 0; i < 3; i++) add(box(1.4, 0.3, 0.05, 0.03), c.steel, 0, 0.34 + i * 0.38, -W + 1.03, back);
+
+  // the lift: four pads on two rails
+  for (const s of [1, -1]) {
+    add(box(2.0, 0.1, 0.26, 0.04), c.yellow, 0, 0.215, s * 0.42, lift);
+    add(box(2.6, 0.05, 0.4, 0.02), c.dark, 0, 0.03, s * 0.42);
+    for (const x of [0.6, -0.6]) add(new T.CylinderGeometry(0.07, 0.07, 0.6, 20), c.steel, x, -0.1, s * 0.42, lift);
+  }
+  merge(door); merge(lift);
+  front.remove(door);
+  for (const g of [front, back, right, left]) merge(g);
+  front.add(door); root.add(lift);
+  return { root, lift, door };
+}
+
+/* ---------- the road ---------- */
+
+function makeRoad(T, { box, mesh, group, std, merge }) {
+  const root = group(), LOOP = 84, things = [];
+  const c = { grass: std('#74c655', 0.95), road: std('#59606e', 0.9), line: std('#fff', 0.8), curb: std('#d9dde2', 0.8), trunk: std('#96643a', 0.9), leaf: std('#3f9f4a', 0.85), leaf2: std('#62b84a', 0.85), pine: std('#2f8a57', 0.85), roof: std('#d94f3d', 0.7), roof2: std('#3f78c9', 0.7), wall: std('#fff1d6', 0.85), wall2: std('#ffd98a', 0.85), glass: std('#ffe9a0', 0.3, 0, { emissive: '#ffcf5a', emissiveIntensity: 0.25 }), door: std('#8a5230', 0.8), flower: std('#ff7eb6', 0.7), sunny: std('#ffd23f', 0.7), hill: std('#8ed36c', 1) };
+  const flat = (w, h, m, y, z = 0) => { const o = mesh(new T.PlaneGeometry(w, h), m, 0, y, z); o.rotation.x = -Math.PI / 2; o.castShadow = false; root.add(o); };
+  flat(160, 160, c.grass, -0.02); flat(160, 5.4, c.road, 0);
+  for (const z of [2.7, -2.7]) flat(160, 0.18, c.curb, 0.004, z);
+  const put = (o, x, z) => { o.position.z = z; things.push([o, x]); if (o.isGroup) merge(o); root.add(o); };
+  for (let i = 0; i < 21; i++) { const o = mesh(box(1.7, 0.012, 0.13, 0.005), c.line, 0, 0.006, 0); o.castShadow = false; put(o, i * 4, -1.35); }
+
+  const ball = new T.IcosahedronGeometry(1, 3), cone = new T.ConeGeometry(1, 1.5, 20), pole = new T.CylinderGeometry(0.14, 0.18, 1.4, 10);
+  const scaled = (g, m, x, y, z, s) => { const o = mesh(g, m, x, y, z); o.scale.setScalar(s); return o; };
+  const tree = (i, s) => {
+    const g = i % 3 ? group(mesh(pole, c.trunk, 0, 0.7, 0), scaled(ball, i % 2 ? c.leaf : c.leaf2, 0, 2, 0, 0.95), scaled(ball, i % 2 ? c.leaf : c.leaf2, 0.55, 1.7, 0.2, 0.6), scaled(ball, i % 2 ? c.leaf : c.leaf2, -0.5, 1.75, -0.1, 0.62))
+      : group(mesh(pole, c.trunk, 0, 0.4, 0), scaled(cone, c.pine, 0, 1.5, 0, 1.05), scaled(cone, c.pine, 0, 2.3, 0, 0.82), scaled(cone, c.pine, 0, 3, 0, 0.58));
+    g.scale.setScalar(s); return g;
+  };
+  const house = i => {
+    const g = group(mesh(box(3, 2, 2.6, 0.05), i % 2 ? c.wall : c.wall2, 0, 1, 0)), roof = mesh(new T.ConeGeometry(2.5, 1.4, 4, 1).rotateY(Math.PI / 4), i % 2 ? c.roof : c.roof2, 0, 2.7, 0);
+    roof.scale.z = 0.88; g.add(roof, mesh(box(0.35, 0.9, 0.35, 0.04), c.roof, 0.8, 2.9, 0.3));
+    for (const s of [1, -1]) { g.add(mesh(box(0.6, 1.15, 0.1, 0.04), c.door, 0, 0.58, s * 1.3)); for (const x of [-0.95, 0.95]) g.add(mesh(box(0.6, 0.6, 0.1, 0.04), c.glass, x, 1.15, s * 1.3)); }
+    return g;
+  };
+  // a fixed "random", so the road is always the same
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 30; i++) { const s = i % 2 ? 1 : -1; put(tree(i, 0.75 + rnd() * 0.5), i * 2.8 + rnd() * 1.5, s * (s > 0 ? 9.5 + rnd() * 7 : 4.6 + rnd() * 10)); }
+  for (let i = 0; i < 7; i++) put(house(i), i * 12 + 5, i % 3 === 2 ? 13 : -7.5 - rnd() * 2);
+  for (let i = 0; i < 40; i++) put(scaled(ball, i % 2 ? c.flower : c.sunny, 0, 0.1, 0, 0.1), rnd() * LOOP, (i % 2 ? 1 : -1) * (3.3 + rnd() * 1.6));
+  for (let i = 0; i < 6; i++) { const o = mesh(ball, c.hill, 0, -2, 0); o.scale.set(9 + rnd() * 4, 5 + rnd() * 3, 7); o.castShadow = false; put(o, i * 14, i % 2 ? 26 : -25); }
+
+  const cloudMat = new T.MeshBasicMaterial({ color: '#fff', fog: false, transparent: true, opacity: 0.85 }), far = group();
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6 + 0.2, g = group();
+    for (const [x, y, s] of [[0, 0, 1.5], [1.6, -0.3, 1.1], [-1.6, -0.35, 1.05]]) { const o = scaled(ball, cloudMat, x, y, 0, s); o.castShadow = false; g.add(o); }
+    g.position.set(48 * Math.cos(a), 13 + (i * 5 % 4) * 2.4, 48 * Math.sin(a)); g.lookAt(0, 8, 0); far.add(g);
+  }
+  const sun = mesh(new T.SphereGeometry(3, 24, 16), new T.MeshBasicMaterial({ color: '#ffe27a', fog: false }), 38, 24, -44); sun.castShadow = false;
+  const at = [];
+  for (let i = 0; i < 260; i++) { const a = rnd() * Math.PI * 2, e = 0.12 + rnd() * 1.1; at.push(70 * Math.cos(e) * Math.cos(a), 70 * Math.sin(e), 70 * Math.cos(e) * Math.sin(a)); }
+  const stars = new T.Points(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(at, 3)), new T.PointsMaterial({ color: '#fff', size: 3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }));
+  root.add(far, sun, stars);
+
+  const move = way => { for (const [o, x] of things) o.position.x = ((x - way) % LOOP + LOOP) % LOOP - LOOP / 2; };
+  move(0);
+  return { root, move, stars, sun };
+}
