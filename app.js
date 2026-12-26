@@ -333,7 +333,10 @@ async function openBuild() {
   for (const p of CAR_PARTS) Sound.voice(voiceFile(p.name)).catch(() => {});      // so a part is named at once
   const rec = await Store.get('build-car');
   if (!building) return;
-  try { await builder.open(rec?.state); } catch (e) { console.error(e); if (building) location.hash = ''; }
+  try { await builder.open(rec?.state); } catch (e) {      // say what is wrong instead of jumping back to the menu
+    console.error(e);
+    $('bwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
+  }
 }
 
 const markColor = () => document.querySelectorAll('#bcolors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === builder.color));

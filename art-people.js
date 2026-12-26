@@ -11,13 +11,14 @@
     pony: [both(P('M650 400Q540 430 560 590Q640 600 680 470Z')), both(P('M632 270Q610 330 636 390Q672 350 668 270Z'))],
   };
   /* A standing person, front view. body: torso art, hat, extra: things in front, back: behind. */
-  function person({ scenery = '', hair = 'short', tone = brown, shirt, sleeve = shirt, pants, shoes = black, body = '', hat = '', extra = '', back = '', face = '', legs }) {
+  // Not a `function`: inside a block, Safari 16 then loses the colors above, and all the people with them.
+  const person = ({ scenery = '', hair = 'short', tone = brown, shirt, sleeve = shirt, pants, shoes = black, body = '', hat = '', extra = '', back = '', face = '', legs }) => {
     const skin = peach;
     return scenery + back + tone + HAIR[hair][0] + skin + both(C(628, 350, 38)) +
       pants + (legs || P('M640 840H960L970 1080H820V930H780V1080H630Z')) + shoes + both(P('M770 1140H590Q575 1070 650 1060H770Z')) +
       both(skin + hand + sleeve + arm) + shirt + P('M640 570Q650 530 710 530H890Q950 530 960 570L975 870H625Z') + skin + P('M740 460V545Q800 590 860 545V460Z') + body +
       skin + C(800, 330, 175) + both(D(735, 330, 19)) + L('M800 350Q820 385 795 388M735 420Q800 475 865 420') + face + tone + HAIR[hair][1] + hat + extra;
-  }
+  };
   const p = (id, name, o) => add('people', id, name, person(o));
   const buttons = yellow + each([640, 720, 800], y => C(800, y, 20));
   const collar = white + both(P('M740 520L800 600L730 640L690 540Z'));
