@@ -1,7 +1,7 @@
 /* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
-   #build: which model to build; #build-car and #build-truck: the building game, saved under these names. */
+   #build: which model to build; #build-car, #build-truck and #build-house: the building game, saved under these names. */
 
 const $ = id => document.getElementById(id);
 
@@ -180,9 +180,14 @@ const CAR_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223
     <path d="M22 150v-30q0-15 18-17l36-6 30-38q7-9 19-9h56q11 0 19 8l37 38 36 6q19 3 19 21v27z" fill="#4fc3f7"/><path d="M96 97l21-27q3-5 10-5h20v32zM160 65h18q7 0 11 4l27 28h-56z" fill="#fff"/><path d="M153 97v50M166 112h12" fill="none"/>
     <circle cx="80" cy="152" r="27" fill="#3a3f4d"/><circle cx="80" cy="152" r="11" fill="#e8edf3"/><circle cx="230" cy="152" r="27" fill="#3a3f4d"/><circle cx="230" cy="152" r="11" fill="#e8edf3"/></g></svg>`;
 
+const HOUSE_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M10 180h280" stroke="#2f9e44" stroke-width="10"/><path d="M132 62V26h22v52z" fill="#c4573f"/><path d="M34 92h140v86H34z" fill="#ffe3a6"/><path d="M18 96L104 30l86 66z" fill="#ef3e36"/>
+    <path d="M186 116h88v62h-88z" fill="#ffe3a6"/><path d="M176 118l54-32 54 32z" fill="#ef3e36"/><path d="M200 132h60v46h-60z" fill="#fff"/><path d="M200 147h60M200 162h60" fill="none"/>
+    <path d="M116 120h32v58h-32z" fill="#2f8f83"/><path d="M52 112h42v34H52z" fill="#c9ecff"/><path d="M73 112v34M52 129h42M139 150v1" fill="none"/></g></svg>`;
+
 function showModels() {
-  $('menu').innerHTML = top_('#', 'What will you build?') + `<div class="modes two">
-    <a class="tile" href="#build-car">${CAR_ART}Car</a><a class="tile" href="#build-truck">${TRUCK_ART}Dump truck</a></div>`;
+  $('menu').innerHTML = top_('#', 'What will you build?') + `<div class="modes">
+    <a class="tile" href="#build-car">${CAR_ART}Car</a><a class="tile" href="#build-truck">${TRUCK_ART}Dump truck</a><a class="tile" href="#build-house">${HOUSE_ART}House</a></div>`;
 }
 
 const top_ = (href, title) => `<div class="top"><a class="btn" href="${href}" aria-label="Back">${ICON.prev}</a><h1>${title}</h1>${volButton()}</div>`;
@@ -322,6 +327,8 @@ const BUILD_ICON = {
   lights: art('<path d="M22 10q-14 0-14 14t14 14q5-14 0-28z" fill="#ffd23f" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M29 13l13-3M30 21h13M30 28h13M29 35l13 3" stroke="#22223b" stroke-width="3.500" stroke-linecap="round"/>'),
   radio: art('<path d="M12 15L34 5" stroke="#22223b" stroke-width="3" stroke-linecap="round"/><rect x="5" y="15" width="38" height="26" rx="5" fill="#4fc3f7" stroke="#22223b" stroke-width="3"/><circle cx="16" cy="28" r="7" fill="#fff" stroke="#22223b" stroke-width="3"/><path d="M29 23h8M29 29h8" stroke="#22223b" stroke-width="3" stroke-linecap="round"/><circle cx="33" cy="35" r="2" fill="#ef3e36"/>'),
   home: art('<path d="M5 21L24 7l19 14v21H5z" fill="#ff8c1a" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M12 42V25h24v17M12 31h24M12 37h24" fill="#fff" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/>'),
+  roof: art('<path d="M10 28v15h28V28" fill="#ffe3a6" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M5 21L24 6l19 15z" fill="#ef3e36" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M24 38V27m-5 5l5-5 5 5" fill="none" stroke="#2f9e44" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'),
+  night: art('<path d="M30 6a19 19 0 1012 27A16 16 0 0130 6z" fill="#ffd23f" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><path d="M38 11v6M35 14h6" stroke="#22223b" stroke-width="3" stroke-linecap="round"/>'),
   go: art('<path d="M14 8l24 16-24 16z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>'),
   pedal: art('<path d="M24 6l15 17H29v19H19V23H9z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>'),
   hand: art('<path d="M17 24V7a4 4 0 018 0v13l11 2.500q5 1.500 4.500 6.500L39 40q-1 5-6 5H23q-4 0-6-3L8 30q-2-4 1-6t6 1z" fill="#fff" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/>'),
@@ -333,7 +340,7 @@ const LEVEL_ART = [
   '<svg viewBox="0 0 160 110" aria-hidden="true"><g stroke="#22223b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><rect x="12" y="42" width="46" height="38" rx="6" fill="#aab3bf"/><path d="M16 42l5-13h28l5 13z" fill="#ef3e36"/><path d="M12 55H4v14h8M24 80v7M46 80v7" fill="none"/><path d="M72 58h18m-8-9l9 9-9 9" fill="none" stroke="#2f9e44" stroke-width="7"/><path d="M102 72q6-26 50-28v14q-32 0-38 20z" fill="#ef3e36"/></g></svg>',
 ];
 
-let building = null;      // 'car' or 'truck'
+let building = null;      // 'car', 'truck' or 'house'
 const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait') }, {
   save: state => Store.put({ id: 'build-' + builder.id, state }),
   said: name => say(name, true),
@@ -357,9 +364,11 @@ const markColor = () => document.querySelectorAll('#bcolors button').forEach(b =
 $('bcolors').innerHTML = COLORS.map(([n, c]) => `<button data-color="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('');
 $('bcolors').onclick = e => { const b = e.target.closest('button'); if (b) { builder.setColor(b.dataset.color); markColor(); } };
 $('bback').innerHTML = ICON.back; $('blevel').innerHTML = ICON.turn; $('bhint').innerHTML = ICON.hintbtn;
-for (const k of ['horn', 'lights', 'radio', 'home', 'go', 'pedal', 'hand']) $('b' + k).innerHTML = BUILD_ICON[k];
+for (const k of ['roof', 'night', 'horn', 'lights', 'radio', 'home', 'go', 'pedal', 'hand']) $('b' + k).innerHTML = BUILD_ICON[k];
 $('bhint').onclick = () => builder.hint();
 $('bgo').onclick = () => builder.drive();
+$('broof').onclick = () => builder.roof();
+$('bnight').onclick = () => builder.setNight(!builder.night);
 $('bhome').onclick = () => builder.home();
 $('blights').onclick = () => builder.setNight(!builder.night);
 $('bradio').onclick = () => builder.music(!builder.playing);
@@ -380,7 +389,7 @@ $('blevellist').innerHTML = BUILD_LEVELS.map((l, i) => `<button data-level="${i}
 $('blevel').onclick = () => {
   if (!builder.phase || builder.busy) return;
   document.querySelectorAll('#blevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === builder.level));
-  $('blevelback').textContent = builder.phase === 'build' ? 'Keep building' : 'Keep this car';
+  $('blevelback').textContent = builder.phase === 'build' ? 'Keep building' : building === 'house' ? 'Keep this house' : 'Keep this car';
   $('blevels').showModal();
 };
 $('blevelback').onclick = () => $('blevels').close();
@@ -541,7 +550,7 @@ function go() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
-  const make = /^build-(car|truck)$/.exec(r)?.[1];
+  const make = /^build-(car|truck|house)$/.exec(r)?.[1];
   $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('menu').hidden = !!p || make;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }

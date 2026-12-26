@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. A newer one on the site: fetch the page
        past the browser's memory and open it again. Only in the menus, never during a game. */
-    const VERSION = '0675884';
+    const VERSION = 'e6454f3';
     async function update() {
       if (VERSION === 'dev' || document.hidden || !/^#?$|^#(coloring|puzzle|build)$/.test(location.hash)) return;
       try {
@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
-  <link rel="stylesheet" href="app.css?v=0675884">
+  <link rel="stylesheet" href="app.css?v=e6454f3">
 </head>
 <body>
   <main id="menu"></main>
@@ -73,7 +73,7 @@
 
   <main id="build" hidden>
     <header>
-      <a class="btn" id="bback" href="#build" aria-label="Back: car or truck"></a>
+      <a class="btn" id="bback" href="#build" aria-label="Back: car, truck or house"></a>
       <h1 id="bname">Build a car</h1>
       <button class="btn" id="blevel" aria-label="Choose how hard, start again"></button>
       <button class="btn" id="bhint" aria-label="Show me one step"></button>
@@ -90,6 +90,10 @@
         <button id="bhome" aria-label="Back to the garage"></button>
       </div>
       <button id="bgo" aria-label="Drive"></button>
+      <div id="bhouse">
+        <button id="broof" aria-label="Take the roof off, put it back"></button>
+        <button id="bnight" aria-label="Day and night"></button>
+      </div>
       <button id="bpedal" aria-label="Go. Hold it down"></button>
     </aside>
     <canvas id="bcanvas"></canvas>
@@ -129,20 +133,21 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=0675884"></script>
-  <script src="art-vehicles.js?v=0675884"></script>
-  <script src="art-animals.js?v=0675884"></script>
-  <script src="art-people.js?v=0675884"></script>
-  <script src="art-food.js?v=0675884"></script>
-  <script src="art-plants.js?v=0675884"></script>
-  <script src="art-buildings.js?v=0675884"></script>
-  <script src="art-places.js?v=0675884"></script>
-  <script src="sound.js?v=0675884"></script>
-  <script src="paint.js?v=0675884"></script>
-  <script src="puzzle.js?v=0675884"></script>
-  <script src="car.js?v=0675884"></script>
-  <script src="truck.js?v=0675884"></script>
-  <script src="build.js?v=0675884"></script>
-  <script src="app.js?v=0675884"></script>
+  <script src="pictures.js?v=e6454f3"></script>
+  <script src="art-vehicles.js?v=e6454f3"></script>
+  <script src="art-animals.js?v=e6454f3"></script>
+  <script src="art-people.js?v=e6454f3"></script>
+  <script src="art-food.js?v=e6454f3"></script>
+  <script src="art-plants.js?v=e6454f3"></script>
+  <script src="art-buildings.js?v=e6454f3"></script>
+  <script src="art-places.js?v=e6454f3"></script>
+  <script src="sound.js?v=e6454f3"></script>
+  <script src="paint.js?v=e6454f3"></script>
+  <script src="puzzle.js?v=e6454f3"></script>
+  <script src="car.js?v=e6454f3"></script>
+  <script src="truck.js?v=e6454f3"></script>
+  <script src="house.js?v=e6454f3"></script>
+  <script src="build.js?v=e6454f3"></script>
+  <script src="app.js?v=e6454f3"></script>
 </body>
 </html>

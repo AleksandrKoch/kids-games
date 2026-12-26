@@ -102,13 +102,13 @@ class Builder {
     Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 2, far: 20 });
 
     this.camera = new T.PerspectiveCamera(35, 1, 0.3, 120);
-    this.cam = { az: 42, el: 20, r: 7.8, y: 0.75, x: 0 }; this.goal = { ...this.cam };
+    this.cam = { az: 42, el: 20, r: 7.8, x: 0, y: 0.75, z: 0 }; this.goal = { ...this.cam };
 
     this.glowMat = new T.MeshBasicMaterial({ color: '#ffc400', transparent: true, opacity: 0.5, depthTest: false, depthWrite: false });
     this.garage = makeGarage(T, kit); this.road = makeRoad(T, kit);
     this.scene.add(this.garage.root, this.road.root);
     this.ray = new T.Raycaster();
-    this.made = {};
+    this.made = {}; this.yard = null;
   }
 
   /* Takes the car or the truck into the garage; each is made once. */
@@ -117,7 +117,7 @@ class Builder {
     this.id = id; this.model = BUILD_MODELS[id];
     let m = this.made[id];
     if (!m) {
-      m = this.made[id] = { car: makeCar(this.T, this.kit, id), chassis: new this.T.Group() };
+      m = this.made[id] = { car: id === 'house' ? makeHouse(this.T, this.kit) : makeCar(this.T, this.kit, id), chassis: new this.T.Group() };
       m.chassis.add(m.car.body);
       for (const s of m.car.slots) {
         s.ghost = s.root.clone();
@@ -126,9 +126,15 @@ class Builder {
       if (m.car.tilt) { m.rocks = makeRocks(this.T, this.kit); m.chassis.add(m.rocks.root); }
     }
     Object.assign(this, { car: m.car, chassis: m.chassis, rocks: m.rocks || null });
-    m.beams ||= this.makeBeams();
+    const yard = !!this.model.yard, sun = this.scene.userData.sun, b = yard ? 13 : 5;
+    if (yard && !this.yard) { this.yard = makeRoad(this.T, this.kit, true); this.scene.add(this.yard.root); }
+    if (!yard) m.beams ||= this.makeBeams();
+    sun.position.set(4, 9, 5.5).multiplyScalar(yard ? 2.4 : 1); sun.shadow.normalBias = yard ? 0.05 : 0.025;
+    Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: yard ? 50 : 20 });
+    sun.shadow.camera.updateProjectionMatrix();
+    this.lift = this.model.lift ?? LIFT; this.slide = this.model.slide ?? SLIDE_IN;
     m.thumbs ||= this.takeThumbs();
-    this.beams = m.beams; this.thumbs = m.thumbs;
+    this.beams = m.beams || null; this.thumbs = m.thumbs;
     this.scene.add(this.chassis);
   }
 
@@ -194,18 +200,20 @@ class Builder {
     this.fails = 0;
     this.plate = state?.plate || randomPlate();
     this.car.setPlate(this.plate);
-    this.car.mat.paint.color.set(this.color || '#dfe5ec');
+    this.car.mat.paint.color.set(this.color || this.model.base || '#dfe5ec');
     this.car.mat.paint.metalness = 0;
     for (const s of this.car.slots) {
       s.on = !!state?.on?.includes(s.id);
       s.root.removeFromParent(); s.root.scale.setScalar(1); s.root.position.copy(s.pos); s.root.rotation.set(0, 0, 0);
-      s.pivot.rotation.set(0, 0, 0); s.opened = false;
+      s.pivot.rotation.set(0, 0, 0); s.opened = false; s.act?.(0);
       if (s.on) this.chassis.add(s.root);
     }
-    Object.assign(this.thumbs, this.takeThumbs([this.part('plate')]));      // the shelf shows this car's own number
+    for (const s of this.car.auto?.slots || []) { s.pivot.rotation.set(0, 0, 0); s.opened = false; }
+    this.lid = false;
+    if (this.part('plate')) Object.assign(this.thumbs, this.takeThumbs([this.part('plate')]));      // the shelf shows this car's own number
     for (const s of this.car.slots) if (s.on) this.chassis.add(s.root);
     const all = this.car.slots.every(s => s.on);
-    this.setPhase(all ? (state.phase === 'drive' ? 'paint' : state.phase || 'paint') : 'build', true);
+    this.setPhase(all ? 'paint' : 'build', true);      // also when the game was closed right after the last part
     this.resize();
     Object.assign(this.cam, this.goal);
     this.idle = 0;
@@ -224,15 +232,19 @@ class Builder {
   setPhase(p, quick) {
     this.phase = p;
     const drive = p === 'drive';
-    this.garage.root.visible = !drive; this.road.root.visible = drive;
-    this.chassis.position.set(0, p === 'build' ? LIFT : 0, 0); this.chassis.rotation.set(0, 0, 0);
-    this.garage.lift.position.y = this.model.pad + (p === 'build' ? LIFT : 0);
+    const yard = !!this.model.yard;
+    if (this.yard) this.yard.root.visible = yard;
+    this.garage.root.visible = !drive && !yard; this.road.root.visible = drive;
+    this.chassis.position.set(0, p === 'build' ? this.lift : 0, 0); this.chassis.rotation.set(0, 0, 0);
+    this.garage.lift.position.y = this.model.pad + (p === 'build' ? this.lift : 0);
     this.bedDown();
     this.garage.door.position.y = 0;
-    this.look(this.far(p === 'build' ? VIEW.rest : VIEW[p]));
+    const views = this.model.views || VIEW;
+    this.look(this.far(p === 'build' ? views.rest : views[p]));
     if (!drive) this.setNight(false, true);
     this.fillShelf();
-    this.el.root.dataset.phase = p;
+    this.el.root.dataset.phase = p; this.el.root.dataset.model = this.id;
+    this.el.root.classList.remove('open');
     this.on.phase(p);
     this.dirty = true;
     if (!quick) this.save();
@@ -255,20 +267,20 @@ class Builder {
 
   /* ---------- camera ---------- */
 
-  look([az, el, r]) {
+  look([az, el, r, at]) {
     const g = this.goal;
     g.az = this.cam.az + ((az - this.cam.az + 540) % 360 + 360) % 360 - 180;      // the short way round
     g.el = el; g.r = r;
-    g.y = this.model.eye + (this.phase === 'build' ? LIFT : 0);
+    [g.x, g.y, g.z] = at || [0, this.model.eye + (this.phase === 'build' ? this.lift : 0), 0];
     this.dirty = true;
   }
 
-  far([az, el, r]) { return [az, el, r * this.model.zoom]; }
+  far([az, el, r, at]) { return [az, el, r * this.model.zoom, at]; }
 
   placeCamera() {
     const c = this.cam, r = c.r * Math.max(1, 1.22 / this.camera.aspect), az = c.az * RAD, el = c.el * RAD;
-    this.camera.position.set(r * Math.cos(el) * Math.cos(az), c.y + r * Math.sin(el), r * Math.cos(el) * Math.sin(az));
-    this.camera.lookAt(0, c.y, 0);
+    this.camera.position.set(c.x + r * Math.cos(el) * Math.cos(az), c.y + r * Math.sin(el), c.z + r * Math.cos(el) * Math.sin(az));
+    this.camera.lookAt(c.x, c.y, c.z);
     this.camera.updateMatrixWorld();
   }
 
@@ -284,12 +296,15 @@ class Builder {
     return this.ray.ray.origin.clone().addScaledVector(this.ray.ray.direction, k);
   }
   world(slot) { return slot.pos.clone().add(this.chassis.position); }
-  outside(slot) { return this.world(slot).addScaledVector(slot.n, SLIDE_IN); }
+  outside(slot) { return this.world(slot).addScaledVector(slot.n, this.slide); }
 
   seen(slot) {
+    // on the big plot the camera must also be near this place, not only turned to it
+    const at = slot.view[3], g = this.goal;
+    if (at && (Math.abs(g.r - slot.view[2]) > 2.5 || Math.hypot(g.x - at[0], g.z - at[2]) > 4)) return false;
     const az = this.goal.az * RAD, el = this.goal.el * RAD, b = this.box;
     const facing = slot.n.x * Math.cos(el) * Math.cos(az) + slot.n.y * Math.sin(el) + slot.n.z * Math.cos(el) * Math.sin(az);
-    if (facing < 0.5) return false;
+    if (facing < (at ? 0.3 : 0.5)) return false;
     const p = this.toScreen(this.world(slot));
     return p.x > b.x + b.w * 0.1 && p.x < b.x + b.w * 0.9 && p.y > b.y + b.h * 0.1 && p.y < b.y + b.h * 0.9;
   }
@@ -368,7 +383,7 @@ class Builder {
     const o = this.orbit, dx = p.x - o.x, dy = p.y - o.y;
     if (!o.moved && Math.hypot(p.x - o.x0, p.y - o.y0) < 9) return;
     o.moved = true; o.x = p.x; o.y = p.y;
-    this.goal.az += dx * 0.38; this.goal.el = Math.max(4, Math.min(62, this.goal.el + dy * 0.25));
+    this.goal.az += dx * 0.38; this.goal.el = Math.max(4, Math.min(this.model.steep || 62, this.goal.el + dy * 0.25));
     this.cam.az += dx * 0.3;
     this.dirty = true;
   }
@@ -407,7 +422,7 @@ class Builder {
     const last = this.car.slots.every(s => s.on);
     if (last) this.busy = true;
     // first in front of its place, still over everything, then straight in: never through the body
-    const wait = this.outside(slot), out = slot.pos.clone().addScaledVector(slot.n, SLIDE_IN);
+    const wait = this.outside(slot), out = slot.pos.clone().addScaledVector(slot.n, this.slide);
     const slide = () => this.tween(0.24, t => slot.root.position.lerpVectors(out, slot.pos, ease(t)), () => {
       Sound.snap();
       if (!auto) this.on.said(slot.part.name);
@@ -495,12 +510,14 @@ class Builder {
   touched(p) {
     if (this.phase === 'build' || this.busy) return null;
     this.toWorld(p.x, p.y, new this.T.Vector3());      // aims this.ray
-    const hit = this.ray.intersectObject(this.chassis, true).find(h => h.object.isMesh && !/^glass[FR]/.test(h.object.userData.slot) && !this.beams.getObjectById(h.object.id));
+    const hit = this.ray.intersectObject(this.chassis, true).find(h => h.object.isMesh && !/^glass[FR]/.test(h.object.userData.slot) && !this.beams?.getObjectById(h.object.id));
+    this.sub = hit?.object.userData.sub;      // the part of the car that stands at the house
     return this.car.slots.find(s => s.id === hit?.object.userData.slot) || null;
   }
   tap(p) {
     const slot = this.touched(p);
     if (!slot) return;
+    if (this.model.yard) { this.tapHouse(slot, this.sub); return; }
     const id = slot.part.id;
     if (id === 'lamp') { this.setNight(!this.night); Sound.click(); return; }
     if (id === 'radio') { this.music(!this.playing); return; }
@@ -509,6 +526,36 @@ class Builder {
     if (this.phase !== 'paint' || !['door', 'hood', 'trunk'].includes(flap.part.id)) return;
     this.swing(flap, !flap.opened);
   }
+  /* The finished house: everything says its name; what can open, light up or run does it. */
+  tapHouse(slot, sub) {
+    this.on.said(slot.part.name);
+    const auto = this.car.auto.slots, c = sub && auto.find(s => s.id === sub), flap = c?.part.swings ? auto.find(s => s.id === c.part.swings + c.index) : c;
+    if (flap?.part.id === 'lamp') { this.setNight(!this.night); return; }
+    if (flap && ['door', 'hood', 'trunk'].includes(flap.part.id)) { this.swing(flap, !flap.opened, auto); return; }
+    if (slot.act && !slot.moving) {
+      slot.moving = true;
+      const once = slot.part.id === 'tree', open = slot.opened = !slot.opened && !once;
+      if (open || once) Sound.pick(); else Sound.snap();
+      this.tween(once ? 1 : 0.7, t => slot.act(once ? t : ease(open ? t : 1 - t)), () => { slot.moving = false; });
+    } else if (!slot.act && !slot.moving && !slot.part.lid && slot.part.id !== 'wall') {
+      slot.moving = true;
+      this.tween(0.3, t => slot.root.scale.setScalar(1 + 0.05 * Math.sin(Math.PI * t)), () => { slot.moving = false; });
+    }
+  }
+  /* The roof goes up and away, so the rooms can be seen, and comes back. */
+  roof() {
+    if (this.busy || this.phase !== 'paint') return;
+    const open = this.lid = !this.lid, list = this.car.slots.filter(s => s.part.lid);
+    this.busy = true;
+    this.el.root.classList.toggle('open', open);
+    this.look(this.model.views[open ? 'open' : 'paint']);
+    if (open) Sound.pick(); else for (const s of list) this.chassis.add(s.root);
+    this.tween(1.1, t => { for (const s of list) s.root.position.y = s.pos.y + 11 * ease(open ? t : 1 - t); }, () => {
+      this.busy = false;
+      if (open) for (const s of list) s.root.removeFromParent(); else Sound.snap();
+    });
+  }
+
   /* The dump bed: slowly up, with the hum of the pump, and down again. Turns around half way too. */
   tip(slot, open) {
     if (slot.opened === open) return;
@@ -528,12 +575,12 @@ class Builder {
     for (const s of this.car.slots) if (s.part.id === 'bed') s.opened = false;
   }
 
-  swing(slot, open) {
+  swing(slot, open, slots = this.car.slots) {
     if (slot.part.id === 'bed') { this.tip(slot, open); return; }
     if (slot.opened === open) return;
     slot.opened = open;
     const id = slot.part.id, axis = id === 'door' ? 'y' : 'z', a = slot.pivot.rotation[axis], b = !open ? 0 : { hood: 0.95, trunk: -1, door: 1.05 * (slot.index ? -1 : 1) }[id];
-    const all = this.car.slots.filter(s => s === slot || (s.part.swings === id && s.index === slot.index));
+    const all = slots.filter(s => s === slot || (s.part.swings === id && s.index === slot.index));
     if (open) Sound.pick(); else Sound.snap();
     this.tween(0.5, t => { for (const s of all) s.pivot.rotation[axis] = a + (b - a) * ease(t); });
   }
@@ -542,8 +589,9 @@ class Builder {
 
   finish() {
     this.on.built();
+    if (this.model.yard) { this.look(this.model.views.paint); this.tween(1.1, () => {}, () => { this.busy = false; this.setPhase('paint'); }); return; }
     this.look(this.far([this.goal.az, 18, 7.8]));
-    this.tween(1.1, t => { const y = LIFT * (1 - ease(t)); this.chassis.position.y = y; this.garage.lift.position.y = y + this.model.pad; }, () => { this.busy = false; this.setPhase('paint'); });
+    this.tween(1.1, t => { const y = this.lift * (1 - ease(t)); this.chassis.position.y = y; this.garage.lift.position.y = y + this.model.pad; }, () => { this.busy = false; this.setPhase('paint'); });
   }
 
   setColor(c) {
@@ -593,16 +641,16 @@ class Builder {
     this.el.root.classList.toggle('night', on);
     const a = this.nightK || 0, b = on ? 1 : 0;
     const set = k => {
-      const T = this.T, day = new T.Color('#8fd3f7'), dark = new T.Color('#142046'), s = this.scene, sun = s.userData.sun, out = this.phase === 'drive';
+      const T = this.T, day = new T.Color('#8fd3f7'), dark = new T.Color('#142046'), s = this.scene, sun = s.userData.sun, out = this.phase === 'drive', yard = this.model.yard, sky = yard ? this.yard : this.road;
       this.nightK = k;
       s.background = day.lerp(dark, k);
-      s.fog = out ? new T.Fog(s.background, 24, 52) : null;
+      s.fog = yard ? new T.Fog(s.background, 45, 95) : out ? new T.Fog(s.background, 24, 52) : null;
       s.environmentIntensity = 0.62 * (1 - 0.72 * k);
       sun.intensity = 2.1 * (1 - 0.82 * k); s.userData.soft.intensity = 0.9 * (1 - 0.75 * k); sun.color.set('#fff4e2').lerp(new T.Color('#8fa8ff'), k);
       this.car.mat.lens.emissiveIntensity = 0.12 + 1.6 * k; this.car.mat.tail.emissiveIntensity = 0.15 + 1.1 * k;
-      this.beams.visible = k > 0.02;
-      this.beams.children[0].intensity = 90 * k; this.beams.children[2].material.opacity = 0.13 * k;
-      this.road.stars.material.opacity = k; this.road.sun.material.color.set('#ffe27a').lerp(new T.Color('#f4f3e4'), k);
+      if (this.beams) { this.beams.visible = k > 0.02; this.beams.children[0].intensity = 90 * k; this.beams.children[2].material.opacity = 0.13 * k; }
+      this.car.night?.(k);
+      sky.stars.material.opacity = k; sky.sun.material.color.set('#ffe27a').lerp(new T.Color('#f4f3e4'), k);
     };
     if (quick) set(b); else this.tween(0.8, t => set(a + (b - a) * t));
     this.dirty = true;
@@ -808,13 +856,17 @@ function makeGarage(T, { box, mesh, group, std, merge }) {
 
 /* ---------- the road ---------- */
 
-function makeRoad(T, { box, mesh, group, std, merge }) {
+/* yard: the street in front of the house; nothing of it stands on the plot. */
+function makeRoad(T, { box, mesh, group, std, merge }, yard = false) {
   const root = group(), LOOP = 84, things = [];
   const c = { grass: std('#74c655', 0.95), road: std('#59606e', 0.9), line: std('#fff', 0.8), curb: std('#d9dde2', 0.8), trunk: std('#96643a', 0.9), leaf: std('#3f9f4a', 0.85), leaf2: std('#62b84a', 0.85), pine: std('#2f8a57', 0.85), roof: std('#d94f3d', 0.7), roof2: std('#3f78c9', 0.7), wall: std('#fff1d6', 0.85), wall2: std('#ffd98a', 0.85), glass: std('#ffe9a0', 0.3, 0, { emissive: '#ffcf5a', emissiveIntensity: 0.25 }), door: std('#8a5230', 0.8), flower: std('#ff7eb6', 0.7), sunny: std('#ffd23f', 0.7), hill: std('#8ed36c', 1) };
   const flat = (w, h, m, y, z = 0) => { const o = mesh(new T.PlaneGeometry(w, h), m, 0, y, z); o.rotation.x = -Math.PI / 2; o.castShadow = false; root.add(o); };
   flat(160, 160, c.grass, -0.02); flat(160, 5.4, c.road, 0);
   for (const z of [2.7, -2.7]) flat(160, 0.18, c.curb, 0.004, z);
-  const put = (o, x, z) => { o.position.z = z; things.push([o, x]); if (o.isGroup) merge(o); root.add(o); };
+  const put = (o, x, z) => {
+    if (yard && z < -2.8 && z > -20 && Math.abs(((x % LOOP) + LOOP) % LOOP - LOOP / 2) < 14) return;
+    if (yard && z < -20) z = -42;
+    o.position.z = z; things.push([o, x]); if (o.isGroup) merge(o); root.add(o); };
   for (let i = 0; i < 21; i++) { const o = mesh(box(1.7, 0.012, 0.13, 0.005), c.line, 0, 0.006, 0); o.castShadow = false; put(o, i * 4, -1.35); }
 
   const ball = new T.IcosahedronGeometry(1, 3), cone = new T.ConeGeometry(1, 1.5, 20), pole = new T.CylinderGeometry(0.14, 0.18, 1.4, 10);
@@ -852,5 +904,6 @@ function makeRoad(T, { box, mesh, group, std, merge }) {
 
   const move = way => { for (const [o, x] of things) o.position.x = ((x - way) % LOOP + LOOP) % LOOP - LOOP / 2; };
   move(0);
+  if (yard) root.position.z = 9.75;
   return { root, move, stars, sun };
 }

@@ -60,8 +60,6 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:first-child { background: var(--sun); }
 .modes .tile:nth-child(2) { background: #ffc9de; }
 .modes .tile:nth-child(3) { background: #c5efb4; }
-.modes.two { max-width: 860px; margin: 6vh auto 0; }
-.modes.two .tile:nth-child(2) { background: #c5efb4; }
 .modes small { font-size: 18px; }
 
 /* ---------- coloring screen ---------- */
@@ -200,7 +198,7 @@ a.tile:active { transform: translateY(5px); }
 #bframe { grid-area: desk; z-index: 6; pointer-events: none; position: relative; overflow: hidden; }
 #bframe::before { content: ""; position: absolute; inset: 0; border-radius: 24px; box-shadow: 0 0 0 12px var(--sky); background: rgb(255 255 255 / var(--veil, 0)); }
 #bside { grid-area: side; display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 24px; padding: 8px; }
-#build:not([data-phase=build]) #bshelf, #build:not([data-phase=paint]) :is(#bcolors, #bgo), #build:not([data-phase=drive]) :is(#bdash, #bpedal) { display: none; }
+#build:not([data-phase=build]) #bshelf, #build:not([data-phase=paint]) :is(#bcolors, #bgo, #bhouse), #build[data-model=house] #bgo, #build:not([data-model=house]) #bhouse, #build:not([data-phase=drive]) :is(#bdash, #bpedal) { display: none; }
 #bshelf { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .part { position: relative; border-radius: 16px; background: #b5d5ec; cursor: grab; display: grid; place-items: center; min-height: 0; }
 .part img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; min-height: 0; }
@@ -221,7 +219,10 @@ a.tile:active { transform: translateY(5px); }
 #bdash { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #bdash button { border-radius: 20px; background: #dcebf6; display: grid; place-items: center; }
 #bdash button:active, #bdash .held, .night #blights, .playing #bradio { background: var(--sun); }
-#bdash svg { width: 68px; height: 68px; }
+#bdash svg, #bhouse svg { width: 68px; height: 68px; }
+#bhouse { flex: none; height: 110px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#bhouse button { border-radius: 20px; background: #dcebf6; display: grid; place-items: center; }
+#bhouse button:active, .night #bnight, .open #broof { background: var(--sun); }
 #bhand { position: absolute; left: -17px; top: -4px; z-index: 7; width: 76px; pointer-events: none; }
 #bhand svg { display: block; filter: drop-shadow(0 5px 5px #0d2a4680); }
 #blevels { max-width: min(820px, calc(100vw - 32px)); }
@@ -235,7 +236,8 @@ a.tile:active { transform: translateY(5px); }
   #bshelf { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 1fr 1fr; }
   #bcolors { grid-template-columns: repeat(7, 1fr); }
   #bcolors button { width: min(58px, 11vw); height: min(58px, 11vw); }
-  #bgo, #bpedal { width: 150px; height: auto; }
+  #bgo, #bpedal, #bhouse { width: 150px; height: auto; }
+  #bhouse { grid-template-columns: 1fr; }
 }
 
 /* ---------- volume ---------- */
