@@ -3,7 +3,7 @@
    a comic crash, nothing breaks, and the same crossing comes again.
    The road goes to -z. The own car stays at the origin and the world moves; s is the way driven. One unit is half a meter. */
 
-const DRIVE_VIEW = { up: 10, back: 15.5, ahead: 7, lens: 43, far: 99, speed: 9 };      // camera above, behind, what it looks at, its angle; how far one sees
+const DRIVE_VIEW = { up: 10, back: 15.5, ahead: 7, lens: 43, far: 87, speed: 9 };      // camera above, behind, what it looks at, its angle; how far one sees
 const TILE = 12, ROAD = 3.5, LANE_X = 1.7;          // the world is laid in tiles; half the width of the road; the middle of a lane
 const LINE = 6, NOSE = 2, HALF_W = 0.95;             // the stop line is so far before the middle of the crossing; the own car: half its length and width
 const DRIVE_STOP = 180;                              // after so many seconds the game asks: more, or stop?
