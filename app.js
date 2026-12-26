@@ -584,7 +584,7 @@ $('tlevellist').onclick = e => { const b = e.target.closest('button'); if (b) { 
 /* ---------- the city ---------- */
 
 let cities = null;
-const city = new City({ root: $('city'), desk: $('cdesk'), shelf: $('cshelf'), colors: $('ccolors'), canvas: $('ccanvas'), card: $('ccard'), hand: $('chand'), wait: $('cwait'), go: $('cgo'), more: $('cmore'), drag: $('cdrag'), prev: $('cprev'), next: $('cnext'), fps: $('cfps') }, {
+const city = new City({ root: $('city'), desk: $('cdesk'), colors: $('ccolors'), canvas: $('ccanvas'), card: $('ccard'), hand: $('chand'), wait: $('cwait'), go: $('cgo'), more: $('cmore'), prev: $('cprev'), next: $('cnext'), fps: $('cfps') }, {
   save: state => Store.put({ id: 'city', state }),
   say: word => say(word, true),
   joy: () => confetti(document.body),

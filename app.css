@@ -308,7 +308,7 @@ a.tile:active { transform: translateY(5px); }
 /* ---------- city game ---------- */
 #city {
   position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden;
-  grid-template: "top top" auto "desk side" minmax(0, 1fr) / minmax(0, 1fr) 200px;
+  grid-template: "top top" auto "desk side" minmax(0, 1fr) / minmax(0, 1fr) 130px;
   padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
 }
 #city * { touch-action: none; }
@@ -317,17 +317,13 @@ a.tile:active { transform: translateY(5px); }
 #cdesk { grid-area: desk; position: relative; background: #a9dcf7; border-radius: 24px; overflow: hidden; display: grid; place-items: center; }
 #ccanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #cside { grid-area: side; display: flex; flex-direction: column; gap: 8px; background: #fff; border-radius: 24px; padding: 8px; }
-#cshelf { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 8px; }
-#cshelf .part img { position: absolute; inset: 0; }
-#cshelf .part * { pointer-events: none; }
-#cshelf .part span { flex-wrap: wrap-reverse; justify-content: flex-end; max-width: 60px; }
-#cshelf .part span i { width: 11px; height: 11px; }
-#cshelf .none { background: #e3edf4; } #cshelf .none img { opacity: .25; }
-#ccolors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+#city[data-free=""] #cside { display: none; }
+#city[data-free=""] { grid-template: "top" auto "desk" minmax(0, 1fr) / minmax(0, 1fr); }
+#ccolors { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-content: center; }
 #ccolors button { aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #0d2a4640; }
 #ccolors button[aria-pressed=true] { box-shadow: 0 0 0 4px var(--ink); }
 #cgo, #cbuild { border-radius: 24px; background: var(--green); box-shadow: 0 6px 0 #1c6b2c; color: #fff; place-items: center; }
-#cgo { flex: none; height: 84px; margin-bottom: 6px; } #cgo:not([hidden]) { display: grid; } #cgo svg { width: 54px; height: 54px; }
+#cgo { flex: none; height: 96px; margin-bottom: 6px; display: grid; } #cgo svg { width: 54px; height: 54px; } #cgo.off { opacity: .3; }
 #cbuild { position: absolute; bottom: 20px; width: 150px; height: 96px; display: none; } #cbuild svg { width: 66px; height: 66px; }
 #city[data-phase=town] #cbuild { display: grid; }
 #city[data-phase=town] #cside, #city[data-phase=ask] #cside { display: none; }
@@ -339,15 +335,13 @@ a.tile:active { transform: translateY(5px); }
 #city:not([data-phase=build]) #ccard { display: none; }
 #city .arrow { position: absolute; top: calc(50% - 36px); width: 72px; height: 72px; } #cprev { left: 14px; } #cnext { right: 14px; }
 #cfps { position: absolute; right: 14px; top: 10px; font-size: 20px; color: var(--ink); }
-#cdrag { position: absolute; left: 0; top: 0; width: 120px; height: 96px; z-index: 6; pointer-events: none; }
 #chand { position: absolute; left: -17px; top: -4px; z-index: 7; width: 76px; pointer-events: none; }
 #chand svg { display: block; filter: drop-shadow(0 5px 5px #0d2a4680); }
 @media (orientation: portrait), (max-width: 760px) {
-  #city { grid-template: "top" auto "desk" minmax(0, 1fr) "side" 170px / minmax(0, 1fr); }
+  #city { grid-template: "top" auto "desk" minmax(0, 1fr) "side" 130px / minmax(0, 1fr); }
   #cside { flex-direction: row; }
-  #cshelf { grid-template: 1fr / repeat(6, minmax(0, 1fr)); }
-  #ccolors { grid-template: repeat(3, 1fr) / repeat(4, 42px); align-content: center; }
-  #cgo { width: 90px; height: auto; }
+  #ccolors { grid-template: repeat(2, 48px) / repeat(6, 48px); justify-content: center; }
+  #cgo { width: 130px; height: auto; }
 }
 
 /* ---------- dialogs ---------- */
