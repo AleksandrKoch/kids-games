@@ -698,9 +698,10 @@ class Railway {
   ask() {
     this.setPhase('ask');
     this.el.more.hidden = false;
-    const [more, stop] = this.el.more.querySelectorAll('button'), show = (b, word) => { more.classList.remove('sway'); stop.classList.remove('sway'); void b.offsetWidth; b.classList.add('sway'); this.on.say(word); };
-    const round = n => { this.askTimers = [setTimeout(() => show(more, 'Play more'), 700), setTimeout(() => show(stop, 'Stop'), 3000)]; if (n > 1) this.askTimers.push(setTimeout(() => round(n - 1), 11000)); };
-    round(3);
+    const [more, stop] = this.el.more.querySelectorAll('button'), show = (b, word) => { more.classList.remove('sway'); stop.classList.remove('sway'); void b.offsetWidth; b.classList.add('sway'); if (word) this.on.say(word); };
+    // three times aloud; after that the buttons go on swaying in turn without a sound
+    const round = n => { this.askTimers = [setTimeout(() => show(more, n <= 3 && 'Play more'), 700), setTimeout(() => show(stop, n <= 3 && 'Stop'), 3000), setTimeout(() => round(n + 1), 5200)]; };
+    round(1);
   }
   stopAsking() { for (const t of this.askTimers || []) clearTimeout(t); this.askTimers = null; this.el.more.hidden = true; this.el.more.querySelectorAll('button').forEach(b => b.classList.remove('sway')); }
   answer(more) {
