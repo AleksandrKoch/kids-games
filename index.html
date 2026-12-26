@@ -10,11 +10,28 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Color&amp;Puzzle">
+  <script>
+    /* publish.sh puts the version here and into version.txt. A newer one on the site: fetch the page
+       past the browser's memory and open it again. Only in the menus, never during a game. */
+    const VERSION = '679c209';
+    async function update() {
+      if (VERSION === 'dev' || document.hidden || !/^#?$|^#(coloring|puzzle)$/.test(location.hash)) return;
+      try {
+        const r = await fetch('version.txt', { cache: 'no-store' }), v = r.ok && (await r.text()).trim();
+        if (!v || v === VERSION || sessionStorage.updated === v) return;
+        sessionStorage.updated = v;      // one try for each version
+        await fetch(location.pathname, { cache: 'reload' });
+        if (/^#?$|^#(coloring|puzzle)$/.test(location.hash)) location.reload();
+      } catch (e) { /* no network: play on */ }
+    }
+    update();
+    for (const t of ['hashchange', 'visibilitychange']) addEventListener(t, update);
+  </script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app.css?v=679c209">
 </head>
 <body>
   <main id="menu"></main>
@@ -112,19 +129,19 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js"></script>
-  <script src="art-vehicles.js"></script>
-  <script src="art-animals.js"></script>
-  <script src="art-people.js"></script>
-  <script src="art-food.js"></script>
-  <script src="art-plants.js"></script>
-  <script src="art-buildings.js"></script>
-  <script src="art-places.js"></script>
-  <script src="sound.js"></script>
-  <script src="paint.js"></script>
-  <script src="puzzle.js"></script>
-  <script src="car.js"></script>
-  <script src="build.js"></script>
-  <script src="app.js"></script>
+  <script src="pictures.js?v=679c209"></script>
+  <script src="art-vehicles.js?v=679c209"></script>
+  <script src="art-animals.js?v=679c209"></script>
+  <script src="art-people.js?v=679c209"></script>
+  <script src="art-food.js?v=679c209"></script>
+  <script src="art-plants.js?v=679c209"></script>
+  <script src="art-buildings.js?v=679c209"></script>
+  <script src="art-places.js?v=679c209"></script>
+  <script src="sound.js?v=679c209"></script>
+  <script src="paint.js?v=679c209"></script>
+  <script src="puzzle.js?v=679c209"></script>
+  <script src="car.js?v=679c209"></script>
+  <script src="build.js?v=679c209"></script>
+  <script src="app.js?v=679c209"></script>
 </body>
 </html>
