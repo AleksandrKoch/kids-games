@@ -99,6 +99,26 @@ const Sound = {
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
     o.connect(g).connect(this.out); o.start(t); o.stop(t + len + 0.01);
   },
+  /* A recorded voice, read once and kept. */
+  voices: {},
+  voice(url) {
+    return this.voices[url] ||= fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); })
+      .catch(e => { delete this.voices[url]; throw e; });
+  },
+  async speak(url, after) {
+    const me = this.speaking = {}, asked = Date.now();
+    if (!after) this.hush();
+    try {
+      const data = await this.voice(url);
+      if (!this.ctx || !this.volume) return;
+      const sound = await new Promise((ok, no) => this.ctx.decodeAudioData(data.slice(0), ok, no));
+      if ((!after && this.speaking !== me) || Date.now() - asked > 3000) return;      // too late to be about this touch
+      const c = this.ctx, src = c.createBufferSource(), at = Math.max(c.currentTime + 0.08, after ? this.talkEnd || 0 : 0);
+      src.buffer = sound; src.connect(this.out); src.start(at);
+      this.talk = src; this.talkEnd = at + sound.duration + 0.1;
+    } catch (e) { console.warn('No voice:', e.message); }
+  },
+  hush() { try { this.talk?.stop(); } catch (e) { /* not begun */ } this.talk = null; this.talkEnd = 0; },
   drop() { this.tone('sine', 260, 720, 0, 0.13, 0.22); },          // fill: a drop of paint
   click() { this.tone('sine', 1100, 520, 0, 0.06, 0.2); },         // any button
   snap() {   // a puzzle piece in place: a wooden knock and two bright notes

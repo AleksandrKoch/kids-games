@@ -63,18 +63,16 @@ const Store = {
 
 /* ---------- voice ---------- */
 
-function say(text) {
-  if (!('speechSynthesis' in window) || !Sound.volume) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const en = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
-  const v = ['Ava', 'Samantha', 'Allison', 'Aria', 'Jenny', 'Google US'].map(n => en.find(x => x.name.includes(n))).find(Boolean) || en[0];
-  if (v) u.voice = v;
-  u.volume = Math.min(1, Sound.volume * 1.4);
-  u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1.15;
-  speechSynthesis.speak(u);
-}
-if ('speechSynthesis' in window) speechSynthesis.getVoices();   // starts loading the list
+/* Recorded words, voice/<word>.mp3 (made with tools/record-voice.py). A new word cuts off the last
+   one; with `after` it waits for it to end. */
+const voiceFile = text => 'voice/' + text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.mp3';
+const say = (text, after = false) => Sound.speak(voiceFile(text), after);
+
+/* Everything with a word on it says the word when it is touched. */
+addEventListener('click', e => {
+  const t = e.target.closest('a.tile, #tools button');
+  if (t && !paint.cur) say((t.querySelector('.name span') || t).textContent.trim());
+}, true);
 
 /* ---------- volume ---------- */
 
@@ -89,7 +87,6 @@ const volButton = () => `<button class="btn vol" aria-label="Sound. Tap to turn 
 function setVolume(value, muted) {
   Object.assign(volume, { value, muted });
   Sound.setVolume(muted ? 0 : value);
-  if (muted && 'speechSynthesis' in window) speechSynthesis.cancel();
   document.querySelectorAll('.vol').forEach(b => { b.innerHTML = volIcon(); });
   $('voltrack').style.setProperty('--v', Sound.volume);
   $('voltrack').setAttribute('aria-valuenow', Math.round(Sound.volume * 100));
@@ -262,8 +259,8 @@ async function openPuzzle(p) {
   $('pback').href = '#puzzle-' + p.cat;
   $('pthumb').src = artUrl(p, true);
   $('pprev').disabled = !i; $('pnext').disabled = i === all.length - 1;
-  $('pprev').onclick = () => { location.hash = 'puzzle-' + all[i - 1].id; };
-  $('pnext').onclick = () => { location.hash = 'puzzle-' + all[i + 1].id; };
+  $('pprev').onclick = () => { say(all[i - 1].name); location.hash = 'puzzle-' + all[i - 1].id; };
+  $('pnext').onclick = () => { say(all[i + 1].name); location.hash = 'puzzle-' + all[i + 1].id; };
   puzzle.close(); showLevel();
   const rec = await Store.get('puzzle-' + p.id);
   if (game !== g) return;
@@ -326,13 +323,14 @@ const LEVEL_ART = [
 let building = false;
 const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait') }, {
   save: state => Store.put({ id: 'build-car', state }),
-  said: name => say(name),
-  built: () => { say('Great job!'); confetti(document.body); },
+  said: name => say(name, true),
+  built: () => { say('Great job!', true); confetti(document.body); },
   phase: p => { $('bhint').hidden = p !== 'build'; markColor(); },
 });
 
 async function openBuild() {
   building = true;
+  for (const p of CAR_PARTS) Sound.voice(voiceFile(p.name)).catch(() => {});      // so a part is named at once
   const rec = await Store.get('build-car');
   if (!building) return;
   try { await builder.open(rec?.state); } catch (e) { console.error(e); if (building) location.hash = ''; }
@@ -413,7 +411,7 @@ async function openPicture(p) {
 
 function step(d) {
   const all = siblings(), p = all[all.indexOf(pic) + d];
-  if (p) location.hash = p.id;
+  if (p) { say(p.name); location.hash = p.id; }
 }
 
 let drawMode = 'free', drawTool = 'marker';
