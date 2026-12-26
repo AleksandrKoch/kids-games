@@ -148,13 +148,14 @@ function trainModels(T, kit) {
     return rolling(g, [[0.45, 0.17], [0.05, 0.17], [-0.42, 0.22]]);
   };
   const person = (m, hair, x, y, z) => group(rod(0.09, 0.13, 0.27, m, x, y + 0.135, z), ball(0.115, hair, x, y + 0.36, z));
+  /* look: the number of the clothes + 8 for the darker head. */
+  const passenger = look => merge(person([M.yellow, M.pink, M.red, M.green, M.purple, M.white, M.orange, M.teal][look % 8], look < 8 ? M.skin : M.brown, 0, 0, 0));
   const wagon = i => {
     const g = group(B(1.2, 0.1, 0.54, M.dark, 0, 0.36, 0), B(1.15, 0.36, 0.6, [M.blue, M.green, M.yellow, M.purple, M.orange][i % 5], 0, 0.58, 0, 0.04), B(0.16, 0.05, 0.08, M.dark, 0.66, 0.36, 0));
     if (i % 5 === 1) for (const [y, z] of [[0.82, -0.15], [0.82, 0.15], [1.03, 0]]) g.add(rod(0.13, 0.13, 1.1, M.wood, 0, y, z, 'x'));
     else if (i % 5 === 2) for (let k = 0; k < 9; k++) g.add(ball(0.15, M.coal, -0.42 + k % 5 * 0.21, 0.78 + (k > 4 ? 0.1 : 0), k % 2 ? 0.13 : -0.13));
     else if (i % 5 === 3) for (const x of [-0.3, 0.28]) g.add(ball(0.21, M.white, x, 0.88, 0), ball(0.12, M.dark, x + 0.2, 1, 0));
     else if (i % 5 === 4) for (let k = 0; k < 10; k++) g.add(ball(0.12, k % 3 ? M.red : M.leaf2, -0.42 + k % 5 * 0.21, 0.8 + (k % 3) * 0.04, k > 4 ? 0.14 : -0.14));
-    else for (let k = 0; k < 3; k++) g.add(person([M.yellow, M.pink, M.red][k], [M.skin, M.brown, M.skin][k], -0.36 + k * 0.36, 0.66, 0));
     return rolling(g, [[0.36, 0.17], [-0.36, 0.17]]);
   };
 
@@ -207,7 +208,7 @@ function trainModels(T, kit) {
     arm.rotation.z = 1.4;
     return { g, arm };
   };
-  return { M, B, ball, ground, tracks, engine, wagon, person, make, station, auto, barrier, merge, group, mesh };
+  return { M, B, ball, ground, tracks, engine, wagon, passenger, make, station, auto, barrier, merge, group, mesh };
 }
 
 /* ---------- the game ---------- */
@@ -316,7 +317,15 @@ class Railway {
     }
     const st = K.station(), sp = this.spot(plan.station.c, plan.station.r).add(new T.Vector3(RC / 2, 0, 0.05));
     st.position.copy(sp); still.add(st); b.things.push({ at: sp, h: 1.2, name: 'Station' });
-    b.people = [0, 1, 2].map(i => { const o = K.merge(K.person([M.green, M.red, M.purple][(i + plan.n) % 3], i % 2 ? M.brown : M.skin, 0, 0, 0)); o.position.copy(sp).add(new T.Vector3(-0.95 + i * 0.32, 0.2, 0.42)); root.add(o); return o; });
+    // who waits: one to three, in clothes that nobody in the train wears
+    b.stand = sp; b.people = [];
+    if (!plan.passed) {
+      const rnd = trainRandom(plan.seed + 9), worn = this.state.riders.filter(l => l !== null).map(l => l % 8), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !worn.includes(k));
+      for (let i = 0, n = rnd.int(1, 3); i < n; i++) {
+        const look = free.splice(Math.floor(rnd() * free.length), 1)[0] + 8 * rnd.int(0, 1), o = K.passenger(look);
+        o.position.copy(sp).add(new T.Vector3(-0.95 + i * 0.32, 0.2, 0.42)); root.add(o); b.people.push({ o, look });
+      }
+    }
     root.add(K.merge(still));
     b.marks = new T.Group(); root.add(b.marks);
     if (TRAIN_LEVELS[plan.level].light) for (const w of plan.gaps) { const o = this.frame.clone(); o.position.copy(this.spot(w.c, w.r)).setY(0.02); o.userData.key = cellKey(w.c, w.r); b.marks.add(o); }
@@ -376,7 +385,12 @@ class Railway {
     for (let i = 0; i < n; i++) this.addWagon();
   }
   addCar(o, back) { this.scene.add(o); this.cars.push({ o, back }); return o; }
-  addWagon() { const i = this.cars.length - 1; return this.addCar(this.K.wagon(i), 1.4 + i * 1.32); }
+  addWagon() {
+    const i = this.cars.length - 1, o = this.addCar(this.K.wagon(i), 1.4 + i * 1.32);
+    if (!i) this.seats = this.state.riders.map((look, k) => { if (look === null) return null; const p = this.K.passenger(look); p.position.copy(this.seat(k)); o.add(p); return { o: p, look }; });
+    return o;
+  }
+  seat(k) { return new this.T.Vector3(-0.36 + k * 0.36, 0.66, 0); }
   placeTrain(ds = 0) {
     for (const c of this.cars) {
       const f = this.along(this.s - c.back + 0.36), b = this.along(this.s - c.back - 0.36);
@@ -399,7 +413,7 @@ class Railway {
 
   /* ---------- state ---------- */
 
-  fresh(level, old) { return { level, seed: 1 + Math.floor(Math.random() * 1e8), n: old?.n ?? 0, row: old?.row ?? 3, wagons: old?.wagons ?? 1, done: old?.done ?? 0, pieces: [], free: old?.free || [] }; }
+  fresh(level, old) { return { level, seed: 1 + Math.floor(Math.random() * 1e8), n: old?.n ?? 0, row: old?.row ?? 3, wagons: old?.wagons ?? 1, riders: old?.riders ?? [0, 9, 2], done: old?.done ?? 0, pieces: [], free: old?.free || [] }; }
   save() {
     const b = this.boards.now, list = [...b.pieces.values()].map(p => [p.c, p.r, p.type, p.rot]);
     if (b.plan.free) this.state.free = list; else this.state.pieces = list;
@@ -408,10 +422,11 @@ class Railway {
   load(state) {
     this.letGo(); this.stopAsking(); this.tweens.clear(); this.trip = null; this.v = 0; this.ring = false;
     const st = this.state = state?.seed ? { ...state } : this.fresh(0);
+    st.riders ||= [0, 9, 2];
     for (const b of Object.values(this.boards)) this.dropBoard(b);
     const plan = planBoard({ seed: st.seed, level: st.level, rIn: st.row, n: st.n });
     this.boards = { now: this.addBoard(plan, 0) };
-    if (!plan.free) this.boards.before = this.addBoard({ ...planBoard({ seed: st.seed + 7, level: 0, rIn: 3, rOut: st.row, n: st.n + PLACES.length - 1 }), gaps: [] }, -RW * RC);
+    if (!plan.free) this.boards.before = this.addBoard({ ...planBoard({ seed: st.seed + 7, level: 0, rIn: 3, rOut: st.row, n: st.n + PLACES.length - 1 }), gaps: [], passed: true }, -RW * RC);
     for (const [c, r, type, rot] of (plan.free ? st.free : st.pieces) || []) if (!this.refused(type, c, r)) this.lay(type, rot, c, r);
     this.setTrain(plan.free ? 2 : Math.min(MAX_WAGONS, st.wagons));
     this.begin();
@@ -615,16 +630,30 @@ class Railway {
     const b = this.boards.now, st = this.state;
     this.setPhase('station');
     Sound.snap(); this.on.joy();
-    b.people.forEach((o, i) => {      // everybody gets on
-      const from = o.position.clone(), to = this.cars[Math.min(1, this.cars.length - 1)].o.position.clone().add(new this.T.Vector3((i - 1) * 0.3 - b.x, 0.8, 0));
-      this.tween(0.5 + i * 0.35, () => {}, () => { Sound.pick(); this.tween(0.55, t => { o.position.lerpVectors(from, to, t); o.position.y += 0.9 * Math.sin(Math.PI * t); o.scale.setScalar(1 - 0.75 * Math.max(0, t - 0.6) / 0.4); }, () => { o.visible = false; }); });
-    });
-    this.tween(2, () => {}, () => {
+    // some get off, by chance how many, but at least so many that everybody who waits finds a place
+    const seats = this.seats, taken = [0, 1, 2].filter(k => seats[k]), least = Math.max(0, b.people.length - (3 - taken.length)), off = [];
+    for (let n = least + Math.floor(Math.random() * (taken.length - least + 1)); n > 0; n--) off.push(...taken.splice(Math.floor(Math.random() * taken.length), 1));
+    off.sort((p, q) => q - p);
+    let at = 0.5;
+    off.forEach((k, i) => { this.hop(seats[k].o, b.root, b.stand.clone().add(new this.T.Vector3(0.52 - i * 0.28, 0.2, 0.42)), at); seats[k] = null; at += 0.45; });
+    if (off.length) at += 0.35;
+    for (const p of b.people) { const k = [2, 1, 0].find(q => !seats[q]); seats[k] = p; this.hop(p.o, this.cars[1].o, this.seat(k), at); at += 0.45; }
+    b.people = [];
+    const riders = seats.map(p => p && p.look);
+    this.tween(at + 0.6, () => {}, () => {
       if (this.cars.length <= MAX_WAGONS && st.wagons < MAX_WAGONS) { const o = this.addWagon(); this.placeTrain(); Sound.snap(); this.tween(0.45, t => o.scale.setScalar(Math.max(0.01, 1 + 0.25 * Math.sin(Math.PI * t) - (1 - t) ** 2))); }
       // from here on the next board is what is saved
-      this.state = { ...this.fresh(st.level, st), n: st.n + 1, row: b.plan.rOut, wagons: Math.min(MAX_WAGONS, st.wagons + 1), done: st.done + 1 };
+      this.state = { ...this.fresh(st.level, st), n: st.n + 1, row: b.plan.rOut, wagons: Math.min(MAX_WAGONS, st.wagons + 1), riders, done: st.done + 1 };
       this.on.save({ ...this.state });
       this.tween(0.9, () => {}, () => { if (this.state.done % TRAIN_STOP === 0) this.ask(); else this.travel(); });
+    });
+  }
+  /* A passenger jumps, after a wait, to a place in the wagon or on the platform. */
+  hop(o, parent, to, wait) {
+    this.tween(wait, () => {}, () => {
+      Sound.pick(); parent.attach(o);
+      const from = o.position.clone();
+      this.tween(0.6, t => { o.position.lerpVectors(from, to, ease(t)); o.position.y += 0.75 * Math.sin(Math.PI * t); }, () => Sound.click());
     });
   }
   /* The next board comes to the edge, and the train drives on to it. */
