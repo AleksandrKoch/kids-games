@@ -113,11 +113,11 @@ function modelKit(T) {
     g.clear();
     for (const { o, list } of sets.values()) {
       const out = new T.BufferGeometry();
-      for (const a of ['position', 'normal']) {
+      for (const a of o.material.map ? ['position', 'normal', 'uv'] : ['position', 'normal']) {
         const all = new Float32Array(list.reduce((n, x) => n + x.attributes[a].array.length, 0));
         let at = 0;
         for (const x of list) { all.set(x.attributes[a].array, at); at += x.attributes[a].array.length; }
-        out.setAttribute(a, new T.BufferAttribute(all, 3));
+        out.setAttribute(a, new T.BufferAttribute(all, a === 'uv' ? 2 : 3));
       }
       const m = mesh(out, o.material);
       m.castShadow = o.castShadow;
@@ -139,6 +139,12 @@ function sculpt([x, y, z]) {
   return [x - Math.sign(x) * 0.2 * e * z * z, y + crown, z * w];
 }
 
+/* Three letters and three digits. Without vowels and a few more letters no word can come out. */
+function randomPlate() {
+  const pick = s => s[Math.random() * s.length | 0], abc = 'BCDGHJLMNPRSVWXYZ';
+  return pick(abc) + pick(abc) + pick(abc) + ' ' + pick('123456789') + pick('0123456789') + pick('0123456789');
+}
+
 function makeCar(T, kit) {
   const { slab, box, refine, smooth, mesh, group, std, merge } = kit;
   const mat = {
@@ -150,6 +156,21 @@ function makeCar(T, kit) {
     lens: std('#fffbe8', 0.12, 0, { emissive: '#fff0b0', emissiveIntensity: 0.12 }),
     tail: std('#e0201c', 0.2, 0, { emissive: '#ff1a10', emissiveIntensity: 0.15 }),
     screen: std('#0f3a4c', 0.2, 0, { emissive: '#37e0d0', emissiveIntensity: 0.75 }),
+  };
+
+  /* The number is painted on a canvas: white, a red name on top, dark blue signs, as in California. */
+  const sign = document.createElement('canvas');
+  sign.width = 512; sign.height = 220;
+  const paper = new T.CanvasTexture(sign);
+  paper.colorSpace = T.SRGBColorSpace; paper.anisotropy = 8;
+  mat.plate = new T.MeshStandardMaterial({ map: paper, roughness: 0.45 });
+  const setPlate = text => {
+    const c = sign.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 512, 220);
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillStyle = '#c8202f'; c.font = 'italic 700 50px "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive'; c.fillText('California', 256, 54, 300);
+    c.fillStyle = '#1b2f7d'; c.font = '700 150px "Arial Narrow", "Helvetica Neue", Arial, sans-serif'; c.fillText(text, 256, 192, 470);
+    paper.needsUpdate = true;
   };
 
   /* A slab bent to the shape of the car. */
@@ -204,7 +225,7 @@ function makeCar(T, kit) {
     // the radiator, behind the grille; the place of the license plate; the trunk floor
     bent([[1.9, 0.56, 0.02], [1.988, 0.56, 0.02], [1.986, 0.73, 0.02], [1.9, 0.73, 0.02]], -0.34, 0.34, mat.dark, 0.01),
     ...Array.from({ length: 9 }, (_, k) => block(0.012, 0.14, 0.02, mat.steel, 1.986, 0.645, -0.28 + k * 0.07, 0)),
-    block(0.012, 0.15, 0.42, mat.dark, -1.984, 0.6, 0, 0.005), ...[-0.15, 0.15].map(z => rod('x', 0.018, 0.02, mat.yellow, -1.992, 0.6, z)),
+    block(0.012, 0.15, 0.36, mat.dark, -1.984, 0.6, 0, 0.005), ...[-0.15, 0.15].map(z => rod('x', 0.018, 0.02, mat.yellow, -1.992, 0.6, z)),
     block(0.8, 0.04, 1.14, mat.dark, -1.44, 0.4, 0),
     // floor, wall behind the engine, wall behind the back seat
     block(3.5, 0.06, 1.2, mat.dark, 0, 0.32, 0), block(1.45, 0.06, 1.66, mat.dark, 0, 0.33, 0),
@@ -337,11 +358,10 @@ function makeCar(T, kit) {
       return group(block(0.07, 0.18, 0.27, mat.tail, R[0] - 0.03, R[1], R[2], 0.03), block(0.02, 0.05, 0.2, mat.white, R[0] - 0.062, R[1] - 0.045, R[2], 0.008));
     },
     plate() {
-      const g = group(block(0.022, 0.15, 0.44, mat.white, -2.004, 0.6, 0, 0.012), block(0.01, 0.02, 0.4, mat.blue, -2.013, 0.655, 0, 0));
-      // a small car and three dots instead of letters
-      g.add(block(0.01, 0.03, 0.11, mat.red, -2.014, 0.583, -0.1, 0), block(0.01, 0.028, 0.06, mat.red, -2.014, 0.61, -0.1, 0));
-      for (const z of [-0.133, -0.067]) g.add(rod('x', 0.014, 0.012, mat.dark, -2.015, 0.566, z));
-      [mat.yellow, mat.blue, mat.red].forEach((m, k) => g.add(rod('x', 0.022, 0.01, m, -2.014, 0.59, 0.02 + k * 0.065)));
+      const face = mesh(new T.PlaneGeometry(0.386, 0.166).rotateY(-Math.PI / 2), mat.plate, -2.0165, 0.6, 0);
+      face.castShadow = false;
+      const g = group(block(0.022, 0.18, 0.4, mat.white, -2.004, 0.6, 0, 0.012), face);
+      for (const z of [-0.13, 0.13]) g.add(rod('x', 0.008, 0.008, mat.steel, -2.018, 0.668, z));
       return g;
     },
     toolbox() {
@@ -394,5 +414,5 @@ function makeCar(T, kit) {
     root.traverse(m => { m.userData.slot = slot.id; });
     slots.push(slot);
   });
-  return { body: merge(body), slots, mat };
+  return { body: merge(body), slots, mat, setPlate };
 }

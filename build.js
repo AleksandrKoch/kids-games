@@ -135,16 +135,16 @@ class Builder {
   }
 
   /* Pictures of the parts for the shelf, taken with the same renderer. */
-  takeThumbs() {
+  takeThumbs(parts = CAR_PARTS) {
     const T = this.T, r = this.renderer, size = 256, out = {}, cam = new T.PerspectiveCamera(20, 1, 0.1, 50);
     r.setPixelRatio(1); r.setSize(size, size, false); r.setScissorTest(false); r.setViewport(0, 0, size, size);
-    for (const part of CAR_PARTS) {
+    for (const part of parts) {
       const s = this.car.slots.find(x => x.part === part), [az, el] = part.thumb.map(a => a * RAD);
       const ball = new T.Box3().setFromObject(s.root).getBoundingSphere(new T.Sphere());
       this.top.add(s.root);
       cam.position.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(ball.radius * 5.6).add(ball.center);
       cam.lookAt(ball.center);
-      r.clear(); r.render(this.top, cam);
+      r.setClearColor(0, 0); r.clear(); r.render(this.top, cam);
       const c = document.createElement('canvas');
       c.width = c.height = size;
       c.getContext('2d').drawImage(this.el.canvas, 0, 0);
@@ -170,7 +170,7 @@ class Builder {
   /* ---------- state ---------- */
 
   state() {
-    return { level: this.level, phase: this.phase, color: this.color, on: this.car.slots.filter(s => s.on).map(s => s.id) };
+    return { level: this.level, phase: this.phase, color: this.color, plate: this.plate, on: this.car.slots.filter(s => s.on).map(s => s.id) };
   }
   save() { this.on.save(this.state()); }
 
@@ -179,6 +179,8 @@ class Builder {
     this.level = state?.level ?? 0;
     this.color = state?.color || null;
     this.fails = 0;
+    this.plate = state?.plate || randomPlate();
+    this.car.setPlate(this.plate);
     this.car.mat.paint.color.set(this.color || '#dfe5ec');
     this.car.mat.paint.metalness = 0;
     for (const s of this.car.slots) {
@@ -187,11 +189,14 @@ class Builder {
       s.pivot.rotation.set(0, 0, 0); s.opened = false;
       if (s.on) this.chassis.add(s.root);
     }
+    Object.assign(this.thumbs, this.takeThumbs([this.part('plate')]));      // the shelf shows this car's own number
+    for (const s of this.car.slots) if (s.on) this.chassis.add(s.root);
     const all = this.car.slots.every(s => s.on);
     this.setPhase(all ? (state.phase === 'drive' ? 'paint' : state.phase || 'paint') : 'build', true);
     this.resize();
     Object.assign(this.cam, this.goal);
     this.idle = 0;
+    if (state && !state.plate) this.save();
   }
 
   start(level) { this.load({ level, on: [], color: null }); this.save(); }
