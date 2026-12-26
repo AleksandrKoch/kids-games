@@ -196,7 +196,8 @@ function showHome() {
     <a class="tile" href="#build">${homeArt.build}Build</a>
     <a class="tile" href="#railway">${homeArt.train}Train</a>
     <a class="tile" href="#city">${homeArt.city}City</a>
-    <a class="tile" href="#drive">${homeArt.drive}Drive</a></div></div>`;
+    <a class="tile" href="#drive">${homeArt.drive}Drive</a></div>
+    <div class="kept-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="4" width="30" height="40" rx="6"/><path d="M16 24l6 6 11-12"/></svg>Works without internet</div></div>`;
 }
 
 const TRUCK_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
