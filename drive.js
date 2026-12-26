@@ -3,7 +3,7 @@
    a comic crash, nothing breaks, and the same crossing comes again.
    The road goes to -z. The own car stays at the origin and the world moves; s is the way driven. One unit is half a meter. */
 
-const DRIVE_VIEW = { up: 10, back: 14, ahead: 8, lens: 40, far: 80, speed: 9 };      // camera above, behind, what it looks at, its angle; how far one sees
+const DRIVE_VIEW = { up: 10, back: 15.5, ahead: 7, lens: 43, far: 99, speed: 9 };      // camera above, behind, what it looks at, its angle; how far one sees
 const TILE = 12, ROAD = 3.5, LANE_X = 1.7;          // the world is laid in tiles; half the width of the road; the middle of a lane
 const LINE = 6, NOSE = 2, HALF_W = 0.95;             // the stop line is so far before the middle of the crossing; the own car: half its length and width
 const DRIVE_STOP = 180;                              // after so many seconds the game asks: more, or stop?
@@ -245,6 +245,8 @@ class Drive {
   /* ---------- the crossings ---------- */
 
   legal(c) { return c.light === 'g' || c.clear; }
+  /* So far from the middle of a crossing a car is out of the picture: there it comes and goes. */
+  edge(c) { return Math.min(110, Math.max(0, c.X - this.s + this.view.back) * Math.tan(this.camera.fov / 2 * RAD) * this.camera.aspect + 6); }
   newCar(c, dir, q) {
     const k = Math.random() < 0.12 ? 6 : Math.floor(Math.random() * 6), o = this.K.others[k].clone(), half = this.K.others[k].userData.half;
     o.rotation.y = dir > 0 ? 0 : Math.PI; o.position.z = -(c.X - dir * LANE_X); this.world.add(o);
@@ -268,7 +270,7 @@ class Drive {
       if (!dirs.length) return;
       let best = null, near = 1e9;
       for (const o of c.cars) if (dirs.includes(o.dir)) { const v = (aim(o.dir, o.half) - o.q) / Math.max(0.2, when(o.dir)); if (v > 5 && v < 15 && Math.abs(v - 9) < near) { near = Math.abs(v - 9); best = o; } }
-      if (!best) { const dir = dirs[Math.floor(Math.random() * dirs.length)]; best = this.newCar(c, dir, 0); best.q = aim(dir, best.half) - Math.max(18, 9 * when(dir)); }
+      if (!best) { const dir = dirs[Math.floor(Math.random() * dirs.length)]; best = this.newCar(c, dir, 0); best.q = aim(dir, best.half) - Math.max(this.edge(c), 9 * when(dir)); }
       c.hunter = best;
     }
     const h = c.hunter, left = aim(h.dir, h.half) - h.q, t = when(h.dir);
@@ -283,7 +285,7 @@ class Drive {
     if (!c.passed && !free && this.phase === 'drive' && still && (c.kind === 'light' ? front < 45 : front < 22)) c.waiting = true;
     const coming = c.cars.filter(o => o.q < 5).length;
     if (c.waiting && !free && still && c.seen > 1 && !coming) { c.pause = (c.pause || 0) + dt; if (c.pause > 0.5) { c.pause = 0; if (c.kind === 'light') { c.light = 'g'; Sound.tone('sine', 660, 660, 0, 0.25, 0.08); Sound.tone('sine', 880, 880, 0.14, 0.35, 0.08); } else c.clear = true; } }
-    if (!free && this.phase === 'drive' && (c.t -= dt) <= 0 && !(c.waiting && c.seen + coming > 1)) { const d = Math.random() < 0.5 ? 1 : -1; if (!c.cars.some(o => o.dir === d && o.q < -38)) this.newCar(c, d, -48); c.t = 1.5 + Math.random() * 2; }
+    if (!free && this.phase === 'drive' && (c.t -= dt) <= 0 && !(c.waiting && c.seen + coming > 1)) { const d = Math.random() < 0.5 ? 1 : -1, from = -Math.max(40, this.edge(c)); if (!c.cars.some(o => o.dir === d && o.q < from + 10)) this.newCar(c, d, from); c.t = 1.5 + Math.random() * 2; }
     if (c.passed && ahead < -LINE - NOSE - 2) c.open = true;
     const plot = this.hunt(c);
     for (const dir of [1, -1]) {
@@ -309,7 +311,7 @@ class Drive {
     for (const o of c.cars) if (!o.wreck) o.o.position.x = o.dir * o.q;
     // or the child drives into a car that is just passing
     if (this.phase === 'drive' && Math.abs(ahead) < 6) { const o = c.cars.find(o => Math.abs(this.s - c.X + o.dir * LANE_X) < NOSE + HALF_W - 0.1 && Math.abs(o.dir * o.q - LANE_X) < HALF_W + o.half - 0.1); if (o) this.crash(c, o, 0, true); }
-    for (const o of c.cars.filter(o => o.q > 50)) { o.o.removeFromParent(); c.cars.splice(c.cars.indexOf(o), 1); }
+    for (const o of c.cars.filter(o => o.q > Math.max(50, this.edge(c)))) { o.o.removeFromParent(); c.cars.splice(c.cars.indexOf(o), 1); }
     if (c.light) { const set = this.K.lamps[c.n % 3]; for (const k of 'ryg') set[k].emissiveIntensity = k === c.light ? 0.95 : 0; }
   }
 
