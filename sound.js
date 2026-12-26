@@ -125,6 +125,30 @@ const Sound = {
     this.tone('sine', 210, 90, 0, 0.09, 0.4);
     this.tone('triangle', 520, 520, 0.02, 0.16, 0.25); this.tone('triangle', 780, 780, 0.09, 0.22, 0.25);
   },   // puzzle piece in place
+  /* The jet engines of the airplane: only air, no tones. jet(0..1) sets how strong they are. */
+  jet() {
+    const c = this.ctx, src = c.createBufferSource(), f = c.createBiquadFilter(), low = c.createBiquadFilter(), g = c.createGain();
+    if (!this.air) {      // soft noise; its end flows into its beginning, so the loop is not heard
+      const n = c.sampleRate * 3, over = c.sampleRate / 2 | 0, raw = new Float32Array(n + over);
+      let v = 0;
+      for (let i = 0; i < n + over; i++) { v = v * 0.93 + (Math.random() * 2 - 1) * 0.25; raw[i] = v; }
+      this.air = c.createBuffer(1, n, c.sampleRate);
+      const d = this.air.getChannelData(0);
+      for (let i = 0; i < n; i++) { const k = i < over ? i / over : 1; d[i] = raw[i] * Math.sqrt(k) + (i < over ? raw[n + i] * Math.sqrt(1 - k) : 0); }
+    }
+    src.buffer = this.air; src.loop = true;
+    f.type = 'lowpass'; f.frequency.value = 260; low.type = 'highpass'; low.frequency.value = 60; g.gain.value = 0;
+    src.connect(f).connect(low).connect(g).connect(this.out); src.start();
+    const jet = k => { const t = c.currentTime; f.frequency.setTargetAtTime(260 + 1500 * k, t, 0.25); g.gain.setTargetAtTime(0.1 + 0.4 * k, t, 0.25); };
+    jet(0.1);
+    return { a: src, g, jet };
+  },
+  /* A short rush of the same air. */
+  rush(sec) {
+    if (!this.ready() || !this.volume) return;
+    const e = this.jet(), t = this.ctx.currentTime;
+    e.jet(0.5); e.g.gain.setTargetAtTime(0, t + sec * 0.6, sec * 0.15); e.a.stop(t + sec * 1.6);
+  },
   pick() { this.tone('sine', 420, 640, 0, 0.08, 0.14); },          // a car part in the hand
   bump() { this.tone('sine', 170, 120, 0, 0.12, 0.3); },           // it does not go on yet: soft, not a buzzer
 };

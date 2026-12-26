@@ -145,9 +145,9 @@ function randomPlate() {
   return pick(abc) + pick(abc) + pick(abc) + ' ' + pick('123456789') + pick('0123456789') + pick('0123456789');
 }
 
-/* Puts a model together: the car, or the dump truck of truck.js. */
+/* Puts a model together: the car, the dump truck of truck.js or the airplane of plane.js. */
 function makeCar(T, kit, model) {
-  const sculpt = model === 'truck' ? sculptTruck : sculptCar;
+  const sculpt = { truck: sculptTruck, plane: sculptPlane }[model] || sculptCar;
   const { slab, box, refine, smooth, mesh, group, std, merge } = kit;
   const mat = {
     paint: new T.MeshPhysicalMaterial({ color: '#dfe5ec', roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.07 }),
@@ -406,7 +406,7 @@ function makeCar(T, kit, model) {
   /* One object per slot. root stands in the middle of the part; pivot turns it: a wheel around
      its axle, a door around its hinge. */
   const HINGE = { door: s => [0.65, 0.7, 0.88 * s], hood: () => [0.785, 0.96, 0], trunk: () => [-1.445, 0.95, 0] };
-  const own = model === 'truck' ? truckModel(T, kit, { mat, bent, sided, tube, rod, block, slant, sculpt, seat, build }) : {
+  const own = model === 'truck' || model === 'plane' ? (model === 'truck' ? truckModel : planeModel)(T, kit, { mat, bent, sided, tube, rod, block, slant, sculpt, seat, build }) : {
     parts: CAR_PARTS, body: carBody, hinge: HINGE, radius: WHEEL_R, tire: [0.935, 1],
     wheels: [[AXLE, WHEEL_R, 0.8], [-AXLE, WHEEL_R, 0.8], [AXLE, WHEEL_R, -0.8], [-AXLE, WHEEL_R, -0.8]],
   };
@@ -417,13 +417,13 @@ function makeCar(T, kit, model) {
     const deep = build[part.id + 'Inner'] && merge(build[part.id + 'Inner'](i));
     const made = merge(build[part.id](i)), c = new T.Box3().setFromObject(deep ? new T.Group().add(made, deep) : made, true).getCenter(new T.Vector3());
     if (part.id === 'wheel') c.set(...own.wheels[i]);
-    const hinge = own.hinge[part.swings || part.id], h = hinge ? new T.Vector3(...hinge(i ? -1 : 1)) : c, root = new T.Group(), pivot = new T.Group();
+    const hinge = own.hinge[part.swings || part.id], h = hinge ? new T.Vector3(...hinge(i ? -1 : 1, i)) : c, root = new T.Group(), pivot = new T.Group();
     made.position.copy(h).negate();
     pivot.position.copy(h).sub(c);
     pivot.add(made);
     let inner = null;
     if (deep) {
-      const at = new T.Vector3(...own.inner[part.id]);
+      const p = own.inner[part.id], at = new T.Vector3(...(typeof p === 'function' ? p(i) : p));
       inner = new T.Group(); inner.position.copy(at).sub(h); deep.position.copy(at).negate();
       inner.add(deep); pivot.add(inner);
     }
@@ -432,5 +432,6 @@ function makeCar(T, kit, model) {
     root.traverse(m => { m.userData.slot = slot.id; });
     slots.push(slot);
   });
-  return { body: merge(own.body()), slots, mat, setPlate, radius: own.radius, tilt: own.tilt && (a => own.tilt(slots, a)) };
+  const all = name => own[name] && (a => own[name](slots, a));
+  return { body: merge(own.body()), slots, mat, setPlate, radius: own.radius, tilt: all('tilt'), gear: all('gear'), roll: all('roll'), spin: all('spin'), night: own.night, blink: own.blink, extra: own.extra };
 }

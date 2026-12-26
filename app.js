@@ -4,7 +4,7 @@
    #drive: the driving game, saved as drive; #drive-tune: the same with sliders for the camera.
    #city: the city game, saved as city; #city-full: a full district by chance, to try the speed, not saved.
    #railway: the train game, saved as railway (train is a picture).
-   #build: which model to build; #build-car, #build-truck and #build-house: the building game, saved under these names. */
+   #build: which model to build; #build-car, #build-truck, #build-house and #build-plane: the building game, saved under these names. */
 
 const $ = id => document.getElementById(id);
 
@@ -213,9 +213,16 @@ const HOUSE_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#222
     <path d="M186 116h88v62h-88z" fill="#ffe3a6"/><path d="M176 118l54-32 54 32z" fill="#ef3e36"/><path d="M200 132h60v46h-60z" fill="#fff"/><path d="M200 147h60M200 162h60" fill="none"/>
     <path d="M116 120h32v58h-32z" fill="#2f8f83"/><path d="M52 112h42v34H52z" fill="#c9ecff"/><path d="M73 112v34M52 129h42M139 150v1" fill="none"/></g></svg>`;
 
+const PLANE_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M52 92L22 30h28l44 52z" fill="#ef3e36"/><path d="M36 92q-14 14 8 26 20 10 52 10h130q48 0 52-20 0-20-46-36-14-4-34-4H92q-30 0-56 24z" fill="#fff"/>
+    <path d="M221 70l31 14q6 3 3 8h-34z" fill="#c9ecff"/><path d="M104 88v8M126 88v8M148 88v8M170 88v8" stroke="#4fc3f7" stroke-width="13"/><path d="M104 88v8M126 88v8M148 88v8M170 88v8" stroke="#c9ecff" stroke-width="8"/>
+    <path d="M192 82h18v36h-18z" fill="#ffd23f"/><path d="M42 104H14l12-14h30z" fill="#ef3e36"/><rect x="128" y="134" width="56" height="24" rx="11" fill="#ffd23f"/><path d="M172 112L104 172H78l34-60z" fill="#ef3e36"/>
+    <path d="M232 128v22M104 128v0" fill="none"/><circle cx="232" cy="156" r="9" fill="#3a3f4d"/></g></svg>`;
+
 function showModels() {
-  $('menu').innerHTML = top_('#', 'What will you build?') + `<div class="modes">
-    <a class="tile" href="#build-car">${CAR_ART}Car</a><a class="tile" href="#build-truck">${TRUCK_ART}Dump truck</a><a class="tile" href="#build-house">${HOUSE_ART}House</a></div>`;
+  $('menu').innerHTML = top_('#', 'What will you build?') + `<div class="modes four">
+    <a class="tile" href="#build-car">${CAR_ART}Car</a><a class="tile" href="#build-truck">${TRUCK_ART}Dump truck</a><a class="tile" href="#build-house">${HOUSE_ART}House</a>
+    <a class="tile" href="#build-plane">${PLANE_ART}Airplane</a></div>`;
 }
 
 const top_ = (href, title) => `<div class="top"><a class="btn" href="${href}" aria-label="Back">${ICON.prev}</a><h1>${title}</h1>${volButton()}</div>`;
@@ -368,7 +375,7 @@ const LEVEL_ART = [
   '<svg viewBox="0 0 160 110" aria-hidden="true"><g stroke="#22223b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><rect x="12" y="42" width="46" height="38" rx="6" fill="#aab3bf"/><path d="M16 42l5-13h28l5 13z" fill="#ef3e36"/><path d="M12 55H4v14h8M24 80v7M46 80v7" fill="none"/><path d="M72 58h18m-8-9l9 9-9 9" fill="none" stroke="#2f9e44" stroke-width="7"/><path d="M102 72q6-26 50-28v14q-32 0-38 20z" fill="#ef3e36"/></g></svg>',
 ];
 
-let building = null;      // 'car', 'truck' or 'house'
+let building = null;      // 'car', 'truck', 'house' or 'plane'
 const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait') }, {
   save: state => Store.put({ id: 'build-' + builder.id, state }),
   said: name => say(name, true),
@@ -417,7 +424,7 @@ $('blevellist').innerHTML = BUILD_LEVELS.map((l, i) => `<button data-level="${i}
 $('blevel').onclick = () => {
   if (!builder.phase || builder.busy) return;
   document.querySelectorAll('#blevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === builder.level));
-  $('blevelback').textContent = builder.phase === 'build' ? 'Keep building' : building === 'house' ? 'Keep this house' : 'Keep this car';
+  $('blevelback').textContent = builder.phase === 'build' ? 'Keep building' : { house: 'Keep this house', plane: 'Keep this airplane' }[building] || 'Keep this car';
   $('blevels').showModal();
 };
 $('blevelback').onclick = () => $('blevels').close();
@@ -706,7 +713,7 @@ function go() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
-  const make = /^build-(car|truck|house)$/.exec(r)?.[1];
+  const make = /^build-(car|truck|house|plane)$/.exec(r)?.[1];
   $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune)?$/.test(r); $('drive').hidden = !road; $('menu').hidden = !!p || !!make || r === 'railway' || town || road;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }

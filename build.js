@@ -105,8 +105,8 @@ class Builder {
     this.cam = { az: 42, el: 20, r: 7.8, x: 0, y: 0.75, z: 0 }; this.goal = { ...this.cam };
 
     this.glowMat = new T.MeshBasicMaterial({ color: '#ffc400', transparent: true, opacity: 0.5, depthTest: false, depthWrite: false });
-    this.garage = makeGarage(T, kit); this.road = makeRoad(T, kit);
-    this.scene.add(this.garage.root, this.road.root);
+    this.places = { car: { garage: makeGarage(T, kit), road: makeRoad(T, kit) } };
+    this.scene.add(this.places.car.garage.root, this.places.car.road.root);
     this.ray = new T.Raycaster();
     this.made = {}; this.yard = null;
   }
@@ -115,6 +115,10 @@ class Builder {
   use(id) {
     this.chassis?.removeFromParent();
     this.id = id; this.model = BUILD_MODELS[id];
+    const fly = !!this.model.fly;
+    if (fly && !this.places.plane) { const p = this.places.plane = { garage: makeGarage(this.T, this.kit, true), road: makeAirport(this.T, this.kit) }; this.scene.add(p.garage.root, p.road.root); }
+    for (const p of Object.values(this.places)) p.garage.root.visible = p.road.root.visible = false;
+    Object.assign(this, this.places[fly ? 'plane' : 'car']);
     let m = this.made[id];
     if (!m) {
       m = this.made[id] = { car: id === 'house' ? makeHouse(this.T, this.kit) : makeCar(this.T, this.kit, id), chassis: new this.T.Group() };
@@ -123,14 +127,16 @@ class Builder {
         s.ghost = s.root.clone();
         s.ghost.traverse(o => { if (o.isMesh) { o.material = this.glowMat; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
       }
+      if (m.car.extra) m.chassis.add(...m.car.extra);
+      if (fly) m.flight = new Flight(this.road, m.car, m.chassis);
       if (m.car.tilt) { m.rocks = makeRocks(this.T, this.kit); m.chassis.add(m.rocks.root); }
     }
-    Object.assign(this, { car: m.car, chassis: m.chassis, rocks: m.rocks || null });
-    const yard = !!this.model.yard, sun = this.scene.userData.sun, b = yard ? 13 : 5;
+    Object.assign(this, { car: m.car, chassis: m.chassis, rocks: m.rocks || null, flight: m.flight || null });
+    const yard = !!this.model.yard, sun = this.scene.userData.sun, b = yard ? 13 : fly ? 6.5 : 5;
     if (yard && !this.yard) { this.yard = makeRoad(this.T, this.kit, true); this.scene.add(this.yard.root); }
     if (!yard) m.beams ||= this.makeBeams();
-    sun.position.set(4, 9, 5.5).multiplyScalar(yard ? 2.4 : 1); sun.shadow.normalBias = yard ? 0.05 : 0.025;
-    Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: yard ? 50 : 20 });
+    sun.position.set(4, 9, 5.5).multiplyScalar(yard ? 2.4 : fly ? 1.4 : 1); sun.shadow.normalBias = yard ? 0.05 : 0.025;
+    Object.assign(sun.shadow.camera, { left: -b, right: b, top: b, bottom: -b, far: yard ? 50 : fly ? 45 : 20 });
     sun.shadow.camera.updateProjectionMatrix();
     this.lift = this.model.lift ?? LIFT; this.slide = this.model.slide ?? SLIDE_IN;
     m.thumbs ||= this.takeThumbs();
@@ -143,12 +149,12 @@ class Builder {
     spot.position.set(1.9, 0.75, 0); spot.target.position.set(9, 0, 0);
     g.add(spot, spot.target);
     const m = new T.MeshBasicMaterial({ color: '#ffeeb0', transparent: true, opacity: 0.13, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
-    for (const z of [0.55, -0.55]) {
+    for (const s of [1, -1]) {
       const c = new T.Mesh(new T.ConeGeometry(0.75, 4.2, 28, 1, true).translate(0, -2.1, 0).rotateZ(Math.PI / 2 - 0.08), m);
-      c.position.set(2.0, 0.67, z); g.add(c);
+      c.position.set(2.0, 0.67, s * (this.model.beam[2] || 0.55)); g.add(c);
     }
     g.visible = false;
-    g.position.set(...this.model.beam, 0);
+    g.position.set(this.model.beam[0], this.model.beam[1], 0);
     this.chassis.add(g);
     return g;
   }
@@ -235,6 +241,8 @@ class Builder {
     const yard = !!this.model.yard;
     if (this.yard) this.yard.root.visible = yard;
     this.garage.root.visible = !drive && !yard; this.road.root.visible = drive;
+    this.camera.far = drive && this.flight ? 420 : 120; this.camera.updateProjectionMatrix();
+    this.flight?.reset(drive ? 5 : 0);
     this.chassis.position.set(0, p === 'build' ? this.lift : 0, 0); this.chassis.rotation.set(0, 0, 0);
     this.garage.lift.position.y = this.model.pad + (p === 'build' ? this.lift : 0);
     this.bedDown();
@@ -536,12 +544,20 @@ class Builder {
     if (!slot) return;
     if (this.model.yard) { this.tapHouse(slot, this.sub); return; }
     const id = slot.part.id;
-    if (id === 'lamp') { this.setNight(!this.night); Sound.click(); return; }
+    if (id === 'engine' && this.flight) { this.whirl(slot); return; }
+    if (id === 'lamp' || id === 'nav') { this.setNight(!this.night); Sound.click(); return; }
     if (id === 'radio') { this.music(!this.playing); return; }
     const flap = slot.part.swings ? this.car.slots.find(s => s.id === slot.part.swings + slot.index) : slot;
     if (flap.part.id === 'bed') { this.tip(flap, !flap.opened); return; }
     if (this.phase !== 'paint' || !['door', 'hood', 'trunk'].includes(flap.part.id)) return;
     this.swing(flap, !flap.opened);
+  }
+  /* The fans of the airplane take a few turns. */
+  whirl(slot) {
+    if (this.phase !== 'paint' || slot.moving) return;
+    slot.moving = true;
+    Sound.rush(1.8);
+    this.tween(2.2, t => this.car.spin(Math.PI * 14 * ease(t)), () => { slot.moving = false; });
   }
   /* The finished house: everything says its name; what can open, light up or run does it. */
   tapHouse(slot, sub) {
@@ -623,11 +639,12 @@ class Builder {
     if (this.busy || this.phase !== 'paint') return;
     this.busy = true;
     for (const s of this.car.slots) if (s.opened) this.swing(s, false);
-    this.look(this.far([128, 16, 8.6]));
+    const [open, out] = this.flight ? [5, 13] : [3.3, 8.5];
+    this.look(this.far(this.model.views?.out || [128, 16, 8.6]));
     Sound.pick();
-    this.tween(1, t => { this.garage.door.position.y = 3.3 * ease(t); }, () => {
+    this.tween(1, t => { this.garage.door.position.y = open * ease(t); }, () => {
       this.motor(true);
-      this.tween(1.5, t => { const x = 8.5 * t * t; this.chassis.position.x = x; this.roll(x); this.el.root.style.setProperty('--veil', Math.max(0, (t - 0.65) / 0.35)); }, () => {
+      this.tween(1.5, t => { const x = out * t * t; this.chassis.position.x = x; this.roll(x); this.el.root.style.setProperty('--veil', Math.max(0, (t - 0.65) / 0.35)); }, () => {
         this.motor(false);
         this.busy = false; this.speed = 5;
         this.setPhase('drive');
@@ -645,7 +662,7 @@ class Builder {
     });
   }
 
-  roll(x) { for (const s of this.car.slots) if (s.part.id === 'wheel') s.pivot.rotation.z = -x / this.car.radius; }
+  roll(x) { if (this.car.roll) this.car.roll(x); else for (const s of this.car.slots) if (s.part.id === 'wheel') s.pivot.rotation.z = -x / this.car.radius; }
 
   pedal(on) {
     this.gas = on;
@@ -661,14 +678,15 @@ class Builder {
       const T = this.T, day = new T.Color('#8fd3f7'), dark = new T.Color('#142046'), s = this.scene, sun = s.userData.sun, out = this.phase === 'drive', yard = this.model.yard, sky = yard ? this.yard : this.road;
       this.nightK = k;
       s.background = day.lerp(dark, k);
-      s.fog = yard ? new T.Fog(s.background, 45, 95) : out ? new T.Fog(s.background, 24, 52) : null;
+      s.fog = yard ? new T.Fog(s.background, 45, 95) : out && this.flight ? new T.Fog(s.background, 55, 175) : out ? new T.Fog(s.background, 24, 52) : null;
       s.environmentIntensity = 0.62 * (1 - 0.72 * k);
       sun.intensity = 2.1 * (1 - 0.82 * k); s.userData.soft.intensity = 0.9 * (1 - 0.75 * k); sun.color.set('#fff4e2').lerp(new T.Color('#8fa8ff'), k);
       this.car.mat.lens.emissiveIntensity = 0.12 + 1.6 * k; this.car.mat.tail.emissiveIntensity = 0.15 + 1.1 * k;
       if (this.beams) { this.beams.visible = k > 0.02; this.beams.children[0].intensity = 90 * k; this.beams.children[2].material.opacity = 0.13 * k; }
-      this.car.night?.(k);
+      this.car.night?.(k); sky.night?.(k);
       sky.stars.material.opacity = k; sky.sun.material.color.set('#ffe27a').lerp(new T.Color('#f4f3e4'), k);
     };
+    if (this.flight && this.phase === 'drive' && !quick) { const [az, el, r] = this.model.views[on ? 'night' : 'drive']; this.look([az, Math.max(4, el - this.flight.h / CEILING * 5), r]); }
     if (quick) set(b); else this.tween(0.8, t => set(a + (b - a) * t));
     this.dirty = true;
   }
@@ -699,10 +717,11 @@ class Builder {
       if (!m) return;
       this.engine = null;
       const t = Sound.ctx.currentTime;
-      m.g.gain.setTargetAtTime(0, t, 0.12); m.a.stop(t + 0.8); m.b.stop(t + 0.8);
+      m.g.gain.setTargetAtTime(0, t, m.jet ? 0.4 : 0.12); m.a.stop(t + (m.jet ? 2.5 : 0.8)); m.b?.stop(t + 0.8);
       return;
     }
     if (this.engine || !Sound.ready()) return;
+    if (this.flight) { this.engine = Sound.jet(); return; }
     const c = Sound.ctx, g = c.createGain(), f = c.createBiquadFilter(), a = c.createOscillator(), b = c.createOscillator();
     a.type = 'sawtooth'; b.type = 'triangle'; a.frequency.value = 42 * this.model.motor; b.frequency.value = 63 * this.model.motor;
     f.type = 'lowpass'; f.frequency.value = 240; g.gain.value = 0;
@@ -765,7 +784,8 @@ class Builder {
       const d = this.goal[q] - this.cam[q];
       if (Math.abs(d) > 1e-3) { this.cam[q] += d * k; this.dirty = true; } else this.cam[q] = this.goal[q];
     }
-    if (this.phase === 'drive') this.driveStep(dt);
+    if (this.phase === 'drive') { if (this.flight) this.flyStep(dt); else this.driveStep(dt); }
+    if (this.car.blink && this.nightK && this.phase !== 'build') { this.car.blink(now / 1000); this.dirty = true; }
     if (this.rocks?.root.visible && this.rocks.step(dt, this.bed || 0, this.phase === 'drive' ? this.speed * dt : 0, () => Sound.tone('sine', 90 + 70 * Math.random(), 50, 0, 0.09, 0.16))) this.dirty = true;
     if (this.phase === 'build' && !this.held && !this.busy && !document.querySelector('dialog[open]')) {
       this.idle += dt;
@@ -797,6 +817,15 @@ class Builder {
     this.dirty = true;
   }
 
+  flyStep(dt) {
+    const f = this.flight, h = f.h;
+    if (!f.step(dt, this.gas, () => { Sound.tone('sine', 130, 60, 0, 0.16, 0.22); Sound.rush(0.35); })) { this.motor(false); return; }
+    // the higher, the more level the view: then the sun and the clouds are behind the plane
+    this.goal.el = Math.max(4, this.goal.el - (f.h - h) / CEILING * 5);
+    this.engine?.jet?.(Math.min(1, f.v / 25) * (this.gas ? 1 : 0.55));
+    this.dirty = true;
+  }
+
   draw() {
     const r = this.renderer, b = this.box;
     r.setScissorTest(false); r.setViewport(0, 0, b.W, b.H);
@@ -810,32 +839,33 @@ class Builder {
 
 /* ---------- the garage ---------- */
 
-function makeGarage(T, { box, mesh, group, std, merge }) {
+/* big: the hangar of the airplane. */
+function makeGarage(T, { box, mesh, group, std, merge }, big = false) {
+  const W = big ? 14 : 10, H = big ? 8 : 6, DW = big ? 5.4 : 2.2, DH = big ? 5 : 3.3, S = 2 * W + 2;      // the walls, half of the door, its height, the floor
   const root = group(), lift = group(), door = group();
   const c = { floor: std('#c9d3dc', 0.55), wall: std('#ffe3b0', 0.9, 0, { emissive: '#ffdca0', emissiveIntensity: 0.42 }), low: std('#4aa3d8', 0.8, 0, { emissive: '#4aa3d8', emissiveIntensity: 0.4 }), line: std('#fff', 0.8), wood: std('#c98d52', 0.8), red: std('#e9483f', 0.5), blue: std('#3b7fd9', 0.5), green: std('#4db35e', 0.6), yellow: std('#ffc928', 0.5), dark: std('#3a3f4d', 0.8), steel: std('#b9c2cd', 0.4, 0.7) };
   const add = (g, m, x, y, z, to = root) => { const o = mesh(g, m, x, y, z); to.add(o); return o; };
   const flat = (w, h, m, x, y, z) => { const o = mesh(new T.PlaneGeometry(w, h), m, x, y, z); o.rotation.x = -Math.PI / 2; o.castShadow = false; root.add(o); return o; };
-  flat(22, 22, c.floor, 0, 0, 0);
+  flat(S, S, c.floor, 0, 0, 0);
   // a painted ring under the car, and tiles
-  const ring = mesh(new T.RingGeometry(3.05, 3.2, 64), c.yellow, 0, 0.006, 0); ring.rotation.x = -Math.PI / 2; ring.castShadow = false; root.add(ring);
-  for (let i = -5; i <= 5; i++) { const m = std('#b6c2cd', 0.7); flat(0.03, 22, m, i * 2, 0.003, 0); flat(22, 0.03, m, 0, 0.003, i * 2); }
+  const ring = mesh(new T.RingGeometry(big ? 5.1 : 3.05, big ? 5.3 : 3.2, 64), c.yellow, 0, 0.006, 0); ring.rotation.x = -Math.PI / 2; ring.castShadow = false; root.add(ring);
+  for (let i = -W / 2; i <= W / 2; i++) { const m = std('#b6c2cd', 0.7); flat(0.03, S, m, i * 2, 0.003, 0); flat(S, 0.03, m, 0, 0.003, i * 2); }
 
   // four walls seen only from inside; the front one has the door opening
-  const W = 10, H = 6;
   const wall = (ry, hole) => {
     const g = group();
     const face = (x0, x1, y0, y1, m) => { const o = mesh(new T.PlaneGeometry(x1 - x0, y1 - y0), m, (x0 + x1) / 2, (y0 + y1) / 2, -W); o.castShadow = false; g.add(o); };
-    for (const [a, b] of hole ? [[-W, -2.2], [2.2, W]] : [[-W, W]]) { face(a, b, 1.5, H, c.wall); face(a, b, 0, 1.4, c.low); face(a, b, 1.4, 1.5, c.line); }
-    if (hole) face(-2.2, 2.2, 3.3, H, c.wall);
+    for (const [a, b] of hole ? [[-W, -DW], [DW, W]] : [[-W, W]]) { face(a, b, 1.5, H, c.wall); face(a, b, 0, 1.4, c.low); face(a, b, 1.4, 1.5, c.line); }
+    if (hole) face(-DW, DW, DH, H, c.wall);
     g.rotation.y = ry; root.add(g);
     return g;
   };
   const front = wall(-Math.PI / 2, true), back = wall(Math.PI / 2), right = wall(Math.PI), left = wall(0);
   // the roller door and the light behind it
-  for (let i = 0; i < 6; i++) add(box(4.4, 0.52, 0.08, 0.03), i % 2 ? c.red : c.line, 0, 0.27 + i * 0.55, -W - 0.08, door);
+  for (let i = 0; i < DH / 0.55 - 0.01; i++) add(box(2 * DW, 0.52, 0.08, 0.03), i % 2 ? c.red : c.line, 0, 0.27 + i * 0.55, -W - 0.08, door);
   front.add(door);
-  const sky = mesh(new T.PlaneGeometry(9, 5), new T.MeshBasicMaterial({ color: '#a5e0ff' }), 0, 1.8, -W - 2); sky.castShadow = false; front.add(sky);
-  const grass = mesh(new T.PlaneGeometry(9, 1.6), new T.MeshBasicMaterial({ color: '#79c75a' }), 0, 0.5, -W - 1.9); grass.castShadow = false; front.add(grass);
+  const sky = mesh(new T.PlaneGeometry(4 * DW, DH + 1.7), new T.MeshBasicMaterial({ color: '#a5e0ff' }), 0, DH / 2 + 0.15, -W - 2); sky.castShadow = false; front.add(sky);
+  const grass = mesh(new T.PlaneGeometry(4 * DW, 1.6), new T.MeshBasicMaterial({ color: '#79c75a' }), 0, 0.5, -W - 1.9); grass.castShadow = false; front.add(grass);
 
   // shelves with boxes, a tool board, tires, a cabinet, windows
   for (const y of [1.9, 2.9]) {
@@ -849,7 +879,7 @@ function makeGarage(T, { box, mesh, group, std, merge }) {
     add(i % 2 ? new T.TorusGeometry(0.13, 0.05, 10, 20) : box(0.4, 0.17, 0.12, 0.04), c.steel, 2.6 + x, 2.95, -W + 0.16, left);
   });
   const tire = new T.TorusGeometry(0.42, 0.19, 14, 32);
-  for (const [x, y, z] of [[6.5, 0.2, -8.6], [6.5, 0.56, -8.6], [6.5, 0.92, -8.6], [7.9, 0.2, -8.2]]) { const o = add(tire, c.dark, x, y, z); o.rotation.x = Math.PI / 2; }
+  for (const [x, y, z] of [[6.5, 0.2, -8.6], [6.5, 0.56, -8.6], [6.5, 0.92, -8.6], [7.9, 0.2, -8.2]]) { const o = add(tire, c.dark, x, y, z + 10 - W); o.rotation.x = Math.PI / 2; }
   for (const [g, xs] of [[right, [-4.5, 0, 4.5]], [back, [-4, 4]]]) for (const x of xs) {
     add(box(2.6, 1.9, 0.12, 0.08), c.line, x, 3.2, -W + 0.05, g);
     const p = mesh(new T.PlaneGeometry(2.25, 1.55), new T.MeshBasicMaterial({ color: '#a5e0ff' }), x, 3.2, -W + 0.14); p.castShadow = false; g.add(p);
@@ -858,8 +888,12 @@ function makeGarage(T, { box, mesh, group, std, merge }) {
   add(box(1.7, 1.3, 0.8, 0.06), c.red, 0, 0.72, -W + 0.6, back);
   for (let i = 0; i < 3; i++) add(box(1.4, 0.3, 0.05, 0.03), c.steel, 0, 0.34 + i * 0.38, -W + 1.03, back);
 
-  // the lift: four pads on two rails
-  for (const s of [1, -1]) {
+  // the lift: four pads on two rails; for the airplane higher, under its belly
+  if (big) for (const s of [1, -1]) {
+    add(box(1.5, 0.12, 0.2, 0.04), c.yellow, 0.35, 0.715, s * 0.24, lift);
+    add(box(2, 0.06, 0.36, 0.02), c.dark, 0.35, 0.03, s * 0.24);
+    for (const x of [0.9, -0.05]) add(new T.CylinderGeometry(0.08, 0.08, 1.2, 20), c.steel, x, 0.06, s * 0.24, lift);
+  } else for (const s of [1, -1]) {
     add(box(2.0, 0.1, 0.26, 0.04), c.yellow, 0, 0.215, s * 0.42, lift);
     add(box(2.6, 0.05, 0.4, 0.02), c.dark, 0, 0.03, s * 0.42);
     for (const x of [0.6, -0.6]) add(new T.CylinderGeometry(0.07, 0.07, 1.2, 20), c.steel, x, -0.4, s * 0.42, lift);

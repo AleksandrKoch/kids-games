@@ -57,8 +57,10 @@ a.tile:active { transform: translateY(5px); }
 .home .vol { position: absolute; top: max(20px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); }
 .home h1 { font-size: clamp(38px, 7vw, 68px); color: #fff; text-shadow: 0 4px 0 var(--deep); text-align: center; margin-bottom: 28px; }
 .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 26px; }
+.modes.four { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 780px; margin-inline: auto; }
 .modes .tile { font-size: 32px; padding: 22px; border-radius: 36px; }
 .modes .tile svg { max-height: 230px; }
+.modes.four .tile svg { max-height: min(24vh, 190px); }
 .modes .tile:first-child { background: var(--sun); }
 .modes .tile:nth-child(2) { background: #ffc9de; }
 .modes .tile:nth-child(3) { background: #c5efb4; }
