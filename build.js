@@ -12,6 +12,8 @@ const BUILD_LEVELS = [
 ];
 
 const VIEW = { rest: [42, 20, 7.8], paint: [48, 16, 7.4], drive: [118, 16, 9.4] };
+const ON_SHELF = 12;                // so many kinds of parts lie on the shelf; the next ones come as they go
+const SLIDE_IN = 0.42;                // a part waits this far outside its place, then slides in
 const LIFT = 0.42;               // the car is up on the lift while it is being built
 const RAD = Math.PI / 180;
 const ease = t => t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
@@ -225,7 +227,7 @@ class Builder {
   fillShelf() {
     if (this.phase !== 'build') return;
     const ready = BUILD_LEVELS[this.level].ready;
-    this.el.shelf.innerHTML = CAR_PARTS.filter(p => this.left(p).length).map(p => {
+    this.el.shelf.innerHTML = CAR_PARTS.filter(p => this.left(p).length).slice(0, ON_SHELF).map(p => {
       const n = this.left(p).length;
       return `<div class="part${ready && this.missing(p).length ? ' notyet' : ''}" data-part="${p.id}" role="img" aria-label="${p.name}">` +
         `<img src="${this.thumbs[p.id]}" alt="" draggable="false">${n > 1 ? `<span>${'<i></i>'.repeat(n)}</span>` : ''}</div>`;
@@ -261,6 +263,7 @@ class Builder {
     return this.ray.ray.origin.clone().addScaledVector(this.ray.ray.direction, k);
   }
   world(slot) { return slot.pos.clone().add(this.chassis.position); }
+  outside(slot) { return this.world(slot).addScaledVector(slot.n, SLIDE_IN); }
 
   seen(slot) {
     const az = this.goal.az * RAD, el = this.goal.el * RAD, b = this.box;
@@ -329,7 +332,7 @@ class Builder {
       slot.root.scale.setScalar(1);
       this.top.add(slot.root);
     }
-    const at = this.world(slot), pos = this.toWorld(h.x, h.y - h.lift, at), near = this.reach(slot);
+    const at = this.outside(slot), pos = this.toWorld(h.x, h.y - h.lift, at), near = this.reach(slot);
     h.near = dist < near;
     if (h.near && !this.missing(h.part).length && (BUILD_LEVELS[this.level].light || h.auto)) pos.lerp(at, 0.75 * (1 - dist / near));
     slot.root.position.copy(pos);
@@ -374,21 +377,22 @@ class Builder {
 
   /* On the car: the part slides in, clicks, and a ring of sparks says yes. */
   put(slot) {
-    const from = slot.root.position.clone().sub(this.chassis.position), auto = this.held.auto;
+    const from = slot.root.position.clone(), auto = this.held.auto;
     this.endHold();
     this.fails = 0;
     slot.on = true;
-    this.chassis.add(slot.root);
-    slot.root.position.copy(from);
     this.fillShelf();
     const last = this.car.slots.every(s => s.on);
     if (last) this.busy = true;
-    this.tween(0.2, t => slot.root.position.lerpVectors(from, slot.pos, ease(t)), () => {
+    // first in front of its place, still over everything, then straight in: never through the body
+    const wait = this.outside(slot), out = slot.pos.clone().addScaledVector(slot.n, SLIDE_IN);
+    const slide = () => this.tween(0.24, t => slot.root.position.lerpVectors(out, slot.pos, ease(t)), () => {
       Sound.snap();
       if (!auto) this.on.said(slot.part.name);
       this.sparks(this.world(slot));
       this.tween(0.24, t => slot.root.scale.setScalar(1 + 0.09 * Math.sin(Math.PI * t)), () => { slot.root.scale.setScalar(1); if (last) this.finish(); });
     });
+    this.tween(0.05 + 0.2 * Math.min(1, from.distanceTo(wait)), t => slot.root.position.lerpVectors(from, wait, ease(t)), () => { this.chassis.add(slot.root); slide(); });
     this.save();
   }
 
@@ -473,15 +477,17 @@ class Builder {
     if (id === 'lamp') { this.setNight(!this.night); Sound.click(); return; }
     if (id === 'steer') { this.horn(); return; }
     if (id === 'radio') { this.music(!this.playing); return; }
-    if (this.phase !== 'paint' || (id !== 'door' && id !== 'hood')) return;
-    this.swing(slot, !slot.opened);
+    const flap = slot.part.swings ? this.car.slots.find(s => s.id === slot.part.swings + slot.index) : slot;
+    if (this.phase !== 'paint' || !['door', 'hood', 'trunk'].includes(flap.part.id)) return;
+    this.swing(flap, !flap.opened);
   }
   swing(slot, open) {
     if (slot.opened === open) return;
     slot.opened = open;
-    const axis = slot.part.id === 'hood' ? 'z' : 'y', a = slot.pivot.rotation[axis], b = !open ? 0 : slot.part.id === 'hood' ? 0.95 : 1.05 * (slot.index ? -1 : 1);
+    const id = slot.part.id, axis = id === 'door' ? 'y' : 'z', a = slot.pivot.rotation[axis], b = !open ? 0 : { hood: 0.95, trunk: -1, door: 1.05 * (slot.index ? -1 : 1) }[id];
+    const all = this.car.slots.filter(s => s === slot || (s.part.swings === id && s.index === slot.index));
     if (open) Sound.pick(); else Sound.snap();
-    this.tween(0.5, t => { slot.pivot.rotation[axis] = a + (b - a) * ease(t); });
+    this.tween(0.5, t => { for (const s of all) s.pivot.rotation[axis] = a + (b - a) * ease(t); });
   }
 
   /* ---------- finished, paint, drive ---------- */

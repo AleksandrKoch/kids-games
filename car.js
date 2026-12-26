@@ -5,10 +5,13 @@
    parts keep fitting each other. */
 
 /* What the child puts on the car, in the order the hint shows it. `needs`: what must be on before.
-   Each slot: view = where the camera looks from [degrees around, degrees up, distance], n = the side it is seen from. */
+   A part always comes after what it needs. Each slot: view = where the camera looks from [degrees around,
+   degrees up, distance], n = the side it is seen from, and the way it slides in. */
 const CAR_PARTS = [
   { id: 'engine', name: 'Engine', needs: [], thumb: [40, 28], slots: [{ view: [38, 42, 5.6], n: [0.3, 0.95, 0] }] },
   { id: 'hood', name: 'Hood', needs: ['engine'], thumb: [40, 35], slots: [{ view: [38, 32, 6.4], n: [0.5, 0.85, 0] }] },
+  { id: 'grille', name: 'Grille', needs: [], thumb: [30, 14], slots: [{ view: [20, 14, 5.6], n: [1, 0, 0] }] },
+  { id: 'lamp', name: 'Headlight', needs: [], thumb: [35, 12], slots: [{ view: [22, 14, 5.6], n: [1, 0, 0] }, { view: [-22, 14, 5.6], n: [1, 0, 0] }] },
   { id: 'steer', name: 'Steering wheel', needs: [], thumb: [155, 25], slots: [{ view: [150, 44, 5.6], n: [-0.6, 0.8, 0] }] },
   { id: 'radio', name: 'Radio', needs: [], thumb: [155, 18], slots: [{ view: [155, 44, 5.2], n: [-0.6, 0.8, 0] }] },
   { id: 'seat', name: 'Seat', needs: [], thumb: [45, 25], slots: [{ view: [55, 46, 5.8], n: [0, 1, 0] }, { view: [55, 46, 5.8], n: [0, 1, 0] }] },
@@ -16,8 +19,16 @@ const CAR_PARTS = [
   { id: 'roof', name: 'Roof', needs: ['steer', 'radio', 'seat', 'bench'], thumb: [50, 22], slots: [{ view: [52, 24, 7.2], n: [0, 1, 0] }] },
   { id: 'glassF', name: 'Front window', needs: ['roof'], thumb: [35, 25], slots: [{ view: [30, 26, 6.4], n: [0.75, 0.65, 0] }] },
   { id: 'glassR', name: 'Back window', needs: ['roof'], thumb: [145, 25], slots: [{ view: [150, 26, 6.4], n: [-0.75, 0.65, 0] }] },
+  { id: 'glassQ', name: 'Side window', needs: ['roof'], thumb: [80, 8], slots: [{ view: [98, 18, 5.8], n: [0, 0, 1] }, { view: [-98, 18, 5.8], n: [0, 0, -1] }] },
   { id: 'door', name: 'Door', needs: ['roof'], thumb: [65, 12], slots: [{ view: [68, 16, 6.4], n: [0, 0, 1] }, { view: [-68, 16, 6.4], n: [0, 0, -1] }] },
-  { id: 'lamp', name: 'Headlight', needs: [], thumb: [35, 12], slots: [{ view: [22, 14, 5.6], n: [1, 0, 0] }, { view: [-22, 14, 5.6], n: [1, 0, 0] }] },
+  // these two are on the door and swing with it
+  { id: 'glassS', name: 'Side window', needs: ['door'], swings: 'door', thumb: [80, 8], slots: [{ view: [72, 18, 5.8], n: [0, 0, 1] }, { view: [-72, 18, 5.8], n: [0, 0, -1] }] },
+  { id: 'mirror', name: 'Mirror', needs: ['door'], swings: 'door', thumb: [140, 12], slots: [{ view: [66, 18, 5.4], n: [0, 0.3, 0.95] }, { view: [-66, 18, 5.4], n: [0, 0.3, -0.95] }] },
+  { id: 'toolbox', name: 'Toolbox', needs: [], thumb: [140, 25], slots: [{ view: [150, 44, 5.6], n: [-0.3, 0.95, 0] }] },
+  { id: 'trunk', name: 'Trunk', needs: ['toolbox'], thumb: [145, 30], slots: [{ view: [148, 32, 6], n: [-0.6, 0.8, 0] }] },
+  { id: 'tail', name: 'Tail light', needs: [], thumb: [140, 15], slots: [{ view: [158, 14, 5.6], n: [-1, 0, 0] }, { view: [-158, 14, 5.6], n: [-1, 0, 0] }] },
+  { id: 'plate', name: 'License plate', needs: [], thumb: [160, 10], slots: [{ view: [165, 14, 5.4], n: [-1, 0, 0] }] },
+  { id: 'bumper', name: 'Bumper', needs: [], thumb: [40, 25], slots: [{ view: [28, 14, 6], n: [1, 0, 0] }, { view: [152, 14, 6], n: [-1, 0, 0] }] },
   { id: 'wheel', name: 'Wheel', needs: [], thumb: [65, 12], slots: [
     { view: [62, 10, 6.6], n: [0, 0, 1] }, { view: [62, 10, 6.6], n: [0, 0, 1] },
     { view: [-62, 10, 6.6], n: [0, 0, -1] }, { view: [-62, 10, 6.6], n: [0, 0, -1] }] },
@@ -117,7 +128,7 @@ function modelKit(T) {
   return { slab, box, refine, smooth, mesh, group, std, merge };
 }
 
-const WHEEL_R = 0.42;
+const WHEEL_R = 0.4;
 
 /* The round shape of the whole car: narrower at the top and at both ends, bulging hood and roof. */
 function sculpt([x, y, z]) {
@@ -156,7 +167,7 @@ function makeCar(T, kit) {
     return mesh(g, m, x, y, z);
   };
   const block = (w, h, d, m, x, y, z, r) => mesh(box(w, h, d, r), m, x, y, z);
-  const arch = (cx, from, to) => Array.from({ length: 15 }, (_, i) => { const a = from + (to - from) * i / 14; return [cx + 0.48 * Math.cos(a), 0.4 + 0.47 * Math.sin(a)]; });
+  const arch = (cx, from, to) => Array.from({ length: 15 }, (_, i) => { const a = from + (to - from) * i / 14; return [cx + 0.5 * Math.cos(a), 0.4 + 0.49 * Math.sin(a)]; });
 
   /* ---------- the bare body ---------- */
 
@@ -165,28 +176,31 @@ function makeCar(T, kit) {
     body.add(sided(s, [
       [-1.9, 0.3, 0.05], [-1.98, 0.42, 0.06], [-1.98, 0.86, 0.1], [-1.9, 0.98, 0.08], [-0.49, 0.98, 0.02], [-0.49, 0.41, 0.05], [0.67, 0.41, 0.05],
       [0.67, 1, 0.02], [1.25, 0.985, 0.3], [1.74, 0.88, 0.12], [1.98, 0.72, 0.14], [1.98, 0.42, 0.08], [1.9, 0.3, 0.05],
-      [1.74, 0.3], ...arch(1.25, 0, Math.PI), [0.76, 0.3], [-0.76, 0.3], ...arch(-1.25, 0, Math.PI), [-1.74, 0.3]], 0.79, 0.98, mat.paint, 0.025));
+      [1.75, 0.3], ...arch(1.25, 0, Math.PI), [0.75, 0.3], [-0.75, 0.3], ...arch(-1.25, 0, Math.PI), [-1.75, 0.3]], 0.79, 0.98, mat.paint, 0.025));
     // dark lips around the wheels, and the stubs the wheels go on
     for (const cx of [1.25, -1.25]) {
       body.add(tube(arch(cx, -0.1, Math.PI + 0.1).map(([x, y]) => { const p = sculpt([x, y, 0.965]); return [p[0], p[1], p[2] * s]; }), 0.028, mat.dark, false));
       body.add(rod('z', 0.2, 0.05, mat.steel, cx, WHEEL_R, s * 0.62), rod('z', 0.09, 0.14, mat.chrome, cx, WHEEL_R, s * 0.68));
       for (let k = 0; k < 5; k++) body.add(rod('z', 0.018, 0.08, mat.chrome, cx + 0.14 * Math.cos(k * 1.257), WHEEL_R + 0.14 * Math.sin(k * 1.257), s * 0.66));
     }
-    body.add(block(0.9, 0.52, 0.05, mat.dark, 1.2, 0.57, s * 0.58), block(0.84, 0.03, 0.22, mat.dark, 1.17, 0.825, s * 0.69));
-    body.add(block(0.8, 0.6, 0.05, mat.dark, -1.38, 0.6, s * 0.58));
-    // lamp sockets and tail lights
-    const L = sculpt([1.95, 0.64, s * 0.6]), R = sculpt([-1.975, 0.74, s * 0.62]);
+    body.add(block(0.9, 0.52, 0.05, mat.dark, 1.2, 0.57, s * 0.58), block(0.84, 0.03, 0.22, mat.dark, 1.17, 0.868, s * 0.69));
+    body.add(block(1.02, 0.56, 0.05, mat.dark, -1.23, 0.6, s * 0.58), block(0.98, 0.03, 0.2, mat.dark, -1.21, 0.868, s * 0.68));
+    // sockets of the lights
+    const L = sculpt([1.95, 0.64, s * 0.6]), R = sculpt([-1.975, 0.6, s * 0.6]);
     body.add(rod('x', 0.15, 0.05, mat.dark, L[0] + 0.005, L[1], L[2]), rod('x', 0.05, 0.07, mat.yellow, L[0] + 0.01, L[1], L[2]));
-    body.add(block(0.07, 0.19, 0.27, mat.tail, R[0], R[1], R[2], 0.03));
+    body.add(block(0.05, 0.15, 0.23, mat.dark, R[0] + 0.012, R[1], R[2], 0.02), rod('x', 0.035, 0.06, mat.yellow, R[0] - 0.005, R[1], R[2]));
+    // studs for the bumpers
+    for (const e of [1, -1]) body.add(rod('x', 0.05, 0.1, mat.yellow, e * 1.96, 0.4, s * 0.45));
   }
   body.add(
     bent([[1.72, 0.3], [1.9, 0.3, 0.05], [1.98, 0.42, 0.06], [1.98, 0.72, 0.14], [1.74, 0.865, 0.1], [1.68, 0.87], [1.68, 0.7], [1.72, 0.65]], -0.795, 0.795, mat.paint, 0.015),
-    bent([[-1.72, 0.3], [-1.9, 0.3, 0.05], [-1.98, 0.42, 0.06], [-1.98, 0.86, 0.1], [-1.9, 0.98, 0.08], [-1.02, 0.98], [-1.02, 0.92], [-1.72, 0.92]], -0.795, 0.795, mat.paint, 0.015),
-    bent([[1.92, 0.33, 0.05], [2.08, 0.33, 0.06], [2.08, 0.47, 0.06], [1.92, 0.47, 0.05]], -0.93, 0.93, mat.chrome, 0.05),
-    bent([[-1.92, 0.33, 0.05], [-2.08, 0.33, 0.06], [-2.08, 0.47, 0.06], [-1.92, 0.47, 0.05]], -0.93, 0.93, mat.chrome, 0.05),
-    bent([[1.9, 0.55, 0.03], [2.0, 0.55, 0.03], [1.995, 0.74, 0.03], [1.9, 0.74, 0.03]], -0.36, 0.36, mat.dark, 0.03),
-    ...[0.6, 0.645, 0.69].map(y => bent([[1.95, y - 0.009], [2.012, y - 0.009], [2.012, y + 0.009], [1.95, y + 0.009]], -0.33, 0.33, mat.chrome, 0.006)),
-    block(0.03, 0.13, 0.4, mat.yellow, -2.0, 0.6, 0, 0.02),
+    bent([[-1.72, 0.3], [-1.9, 0.3, 0.05], [-1.98, 0.42, 0.06], [-1.98, 0.725, 0.01], [-1.9, 0.725, 0.01], [-1.9, 0.38], [-1.72, 0.38]], -0.795, 0.795, mat.paint, 0.015),
+    bent([[-1.02, 0.92], [-1.02, 0.98], [-1.43, 0.98, 0.01], [-1.43, 0.92]], -0.795, 0.795, mat.paint, 0.015),
+    // the radiator, behind the grille; the place of the license plate; the trunk floor
+    bent([[1.9, 0.56, 0.02], [1.988, 0.56, 0.02], [1.986, 0.73, 0.02], [1.9, 0.73, 0.02]], -0.34, 0.34, mat.dark, 0.01),
+    ...Array.from({ length: 9 }, (_, k) => block(0.012, 0.14, 0.02, mat.steel, 1.986, 0.645, -0.28 + k * 0.07, 0)),
+    block(0.012, 0.15, 0.42, mat.dark, -1.984, 0.6, 0, 0.005), ...[-0.15, 0.15].map(z => rod('x', 0.018, 0.02, mat.yellow, -1.992, 0.6, z)),
+    block(0.8, 0.04, 1.14, mat.dark, -1.44, 0.4, 0),
     // floor, wall behind the engine, wall behind the back seat
     block(3.5, 0.06, 1.2, mat.dark, 0, 0.32, 0), block(1.45, 0.06, 1.66, mat.dark, 0, 0.33, 0),
     block(0.05, 0.6, 1.5, mat.dark, 0.74, 0.62, 0), block(0.05, 0.6, 1.5, mat.dark, -1.03, 0.62, 0),
@@ -258,10 +272,9 @@ function makeCar(T, kit) {
     roof() {
       const g = group();
       for (const s of [1, -1]) {
-        g.add(sided(s, [[0.77, 0.985, 0.02], [0.23, 1.55, 0.14], [-0.8, 1.56, 0.2], [-1.46, 0.985, 0.02]], 0.82, 0.915, mat.paint, 0.02, [
-          [[0.57, 1.035, 0.03], [-0.45, 1.035, 0.03], [-0.45, 1.475, 0.04], [0.17, 1.47, 0.06]],
-          [[-0.55, 1.035, 0.03], [-1.24, 1.035, 0.04], [-0.76, 1.47, 0.08], [-0.55, 1.475, 0.04]]]));
-        g.add(sided(s, [[-0.54, 1.02], [-1.27, 1.02], [-0.76, 1.485], [-0.54, 1.485]], 0.86, 0.872, mat.glass, 0.002));
+        // the front edge runs down to the body and stops there: the doorway is open from sill to roof
+        g.add(sided(s, [[0.77, 0.985, 0.02], [0.23, 1.55, 0.14], [-0.8, 1.56, 0.2], [-1.46, 0.985, 0.02], [-0.48, 0.985, 0.01], [-0.48, 1.475, 0.05], [0.17, 1.47, 0.07], [0.635, 0.985, 0.01]], 0.82, 0.915, mat.paint, 0.02, [
+          [[-0.57, 1.035, 0.03], [-1.24, 1.035, 0.04], [-0.76, 1.47, 0.08], [-0.57, 1.475, 0.04]]]));
       }
       g.add(bent([[0.3, 1.47, 0.02], [0.22, 1.555, 0.05], [-0.3, 1.59, 0.5], [-0.8, 1.56, 0.08], [-0.89, 1.475, 0.02], [-0.8, 1.49, 0.05], [-0.3, 1.53, 0.5], [0.2, 1.495, 0.05]], -0.905, 0.905, mat.paint, 0.022));
       return g;
@@ -277,17 +290,64 @@ function makeCar(T, kit) {
     },
     glassF: () => build.glass([0.735, 1.02], [0.29, 1.5]),
     glassR: () => build.glass([-1.41, 1.02], [-0.87, 1.5]),
-    door(i) {
-      const s = i ? -1 : 1, H = sculpt([-0.33, 0.82, 0.985]), M = sculpt([0.5, 1.03, 1.02]);
+    /* A flat side window with a rubber edge. */
+    pane(i, pts, z) {
+      const s = i ? -1 : 1, rim = [];
+      pts.forEach((a, k) => { const b = pts[(k + 1) % pts.length]; for (let t = 0; t < 5; t++) { const p = sculpt([a[0] + (b[0] - a[0]) * t / 5, a[1] + (b[1] - a[1]) * t / 5, z]); rim.push([p[0], p[1], p[2] * s]); } });
+      return group(sided(s, pts, z - 0.006, z + 0.006, mat.glass, 0.002), tube(rim, 0.014, mat.rubber));
+    },
+    glassQ: i => build.pane(i, [[-0.565, 1.03], [-1.25, 1.03], [-0.765, 1.478], [-0.565, 1.48]], 0.872),
+    glassS: i => build.pane(i, [[0.585, 0.995], [-0.465, 0.995], [-0.465, 1.46], [0.165, 1.455]], 0.872),
+    mirror(i) {
+      const s = i ? -1 : 1, M = sculpt([0.47, 1.0, 1.02]);
       const mirror = mesh(new T.SphereGeometry(0.095, 24, 16), mat.paint, M[0], M[1] + 0.05, (M[2] + 0.04) * s);
       mirror.scale.set(0.6, 0.8, 1);
       const face = rod('x', 0.066, 0.012, mat.chrome, M[0] - 0.052, M[1] + 0.05, (M[2] + 0.04) * s);
       face.scale.set(1, 0.85, 1.05);
+      const arm = rod('z', 0.022, 0.16, mat.dark, M[0], M[1] + 0.01, (M[2] - 0.05) * s);
+      return group(mirror, face, arm);
+    },
+    door(i) {
+      const s = i ? -1 : 1, H = sculpt([-0.33, 0.82, 0.985]);
       return group(
         sided(s, [[-0.475, 0.425, 0.05], [0.655, 0.425, 0.05], [0.655, 0.978, 0.03], [-0.475, 0.978, 0.03]], 0.8, 0.982, mat.paint, 0.03),
         sided(s, [[-0.42, 0.48, 0.05], [0.6, 0.48, 0.05], [0.6, 0.92, 0.05], [-0.42, 0.92, 0.05]], 0.775, 0.82, mat.seat, 0.015),
-        sided(s, [[0.6, 1.0], [-0.46, 1.0], [-0.46, 1.485], [0.165, 1.48]], 0.862, 0.874, mat.glass, 0.002),
-        block(0.2, 0.045, 0.035, mat.chrome, H[0], H[1], (H[2] + 0.012) * s, 0.015), mirror, face);
+        block(0.2, 0.045, 0.035, mat.chrome, H[0], H[1], (H[2] + 0.012) * s, 0.015));
+    },
+    grille() {
+      const g = group();      // a frame with bars, open to the radiator
+      const bar = (y0, y1, z0, z1, m) => g.add(bent([[1.965, y0, 0.01], [2.022, y0, 0.012], [2.02, y1, 0.012], [1.965, y1, 0.01]], z0, z1, m, 0.01));
+      bar(0.535, 0.57, -0.39, 0.39, mat.chrome); bar(0.725, 0.76, -0.39, 0.39, mat.chrome);
+      bar(0.56, 0.735, -0.39, -0.35, mat.chrome); bar(0.56, 0.735, 0.35, 0.39, mat.chrome);
+      for (const y of [0.598, 0.636, 0.674]) bar(y, y + 0.02, -0.36, 0.36, mat.chrome);
+      g.add(rod('x', 0.055, 0.03, mat.red, 2.025, 0.65, 0));
+      return g;
+    },
+    bumper(i) {
+      const e = i ? -1 : 1, pts = [[1.94, 0.33, 0.05], [2.09, 0.33, 0.06], [2.09, 0.47, 0.06], [1.94, 0.47, 0.05]].map(([x, y, r]) => [x * e, y, r]);
+      return group(bent(e > 0 ? pts : pts.reverse(), -0.93, 0.93, mat.chrome, 0.05));
+    },
+    tail(i) {
+      const R = sculpt([-1.975, 0.6, 0.6 * (i ? -1 : 1)]);
+      return group(block(0.07, 0.18, 0.27, mat.tail, R[0] - 0.03, R[1], R[2], 0.03), block(0.02, 0.05, 0.2, mat.white, R[0] - 0.062, R[1] - 0.045, R[2], 0.008));
+    },
+    plate() {
+      const g = group(block(0.022, 0.15, 0.44, mat.white, -2.004, 0.6, 0, 0.012), block(0.01, 0.02, 0.4, mat.blue, -2.013, 0.655, 0, 0));
+      // a small car and three dots instead of letters
+      g.add(block(0.01, 0.03, 0.11, mat.red, -2.014, 0.583, -0.1, 0), block(0.01, 0.028, 0.06, mat.red, -2.014, 0.61, -0.1, 0));
+      for (const z of [-0.133, -0.067]) g.add(rod('x', 0.014, 0.012, mat.dark, -2.015, 0.566, z));
+      [mat.yellow, mat.blue, mat.red].forEach((m, k) => g.add(rod('x', 0.022, 0.01, m, -2.014, 0.59, 0.02 + k * 0.065)));
+      return g;
+    },
+    toolbox() {
+      const x = -1.5, g = group(block(0.36, 0.2, 0.7, mat.red, x, 0.53, 0, 0.03), block(0.37, 0.07, 0.71, mat.yellow, x, 0.655, 0, 0.03));
+      g.add(tube([[x, 0.68, -0.17], [x, 0.77, -0.14], [x, 0.77, 0.14], [x, 0.68, 0.17]], 0.02, mat.dark, false));
+      for (const z of [-0.22, 0.22]) g.add(block(0.03, 0.09, 0.07, mat.chrome, x - 0.185, 0.625, z, 0.01));
+      return g;
+    },
+    trunk() {
+      return group(bent([[-1.445, 0.925], [-1.445, 0.98, 0.01], [-1.9, 0.98, 0.08], [-1.98, 0.86, 0.1], [-1.98, 0.738, 0.01], [-1.925, 0.738, 0.01], [-1.925, 0.85, 0.08], [-1.87, 0.925, 0.06]], -0.785, 0.785, mat.paint, 0.016),
+        block(0.03, 0.03, 0.26, mat.chrome, -1.995, 0.78, 0, 0.01));
     },
     lamp(i) {
       const L = sculpt([1.95, 0.64, 0.6 * (i ? -1 : 1)]), g = group(rod('x', 0.165, 0.09, mat.chrome, 0, 0, 0, 0.155));
@@ -307,20 +367,21 @@ function makeCar(T, kit) {
       g.add(rod('z', 0.065, 0.06, mat.red, 0, 0, s * 0.09));
       // tread
       for (let k = 0; k < 30; k++) { const o = block(0.03, 0.045, 0.21, mat.rubber, 0.412 * Math.cos(k * Math.PI / 15), 0.412 * Math.sin(k * Math.PI / 15), 0, 0); o.rotation.z = k * Math.PI / 15; g.add(o); }
-      g.position.set(i % 2 ? -1.25 : 1.25, WHEEL_R, s * 0.81);
+      g.scale.set(0.935, 0.935, 1);      // a finger of air between the tire and the fender
+      g.position.set(i % 2 ? -1.25 : 1.25, WHEEL_R, s * 0.8);
       return group(g);
     },
   };
 
   /* One object per slot. root stands in the middle of the part; pivot turns it: a wheel around
      its axle, a door around its hinge. */
-  const HINGE = { door: s => [0.65, 0.7, 0.88 * s], hood: () => [0.785, 0.96, 0] };
+  const HINGE = { door: s => [0.65, 0.7, 0.88 * s], hood: () => [0.785, 0.96, 0], trunk: () => [-1.445, 0.95, 0] };
   const slots = [];
   for (const part of CAR_PARTS) part.slots.forEach((o, i) => {
-    const axle = part.id === 'wheel' && new T.Vector3(i % 2 ? -1.25 : 1.25, WHEEL_R, i < 2 ? 0.81 : -0.81);
+    const axle = part.id === 'wheel' && new T.Vector3(i % 2 ? -1.25 : 1.25, WHEEL_R, i < 2 ? 0.8 : -0.8);
     const made = merge(build[part.id](i)), c = new T.Box3().setFromObject(made, true).getCenter(new T.Vector3());
     if (axle) c.copy(axle);
-    const h = HINGE[part.id] ? new T.Vector3(...HINGE[part.id](i ? -1 : 1)) : c, root = new T.Group(), pivot = new T.Group();
+    const hinge = HINGE[part.swings || part.id], h = hinge ? new T.Vector3(...hinge(i ? -1 : 1)) : c, root = new T.Group(), pivot = new T.Group();
     made.position.copy(h).negate();
     pivot.position.copy(h).sub(c);
     pivot.add(made); root.add(pivot); root.position.copy(c);
