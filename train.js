@@ -239,7 +239,7 @@ class Railway {
   }
   close() {
     this.turn = (this.turn || 0) + 1; this.isOpen = false;
-    this.letGo(); this.stopAsking(); this.tweens.clear(); this.v = 0;
+    this.letGo(); this.stopAsking(); this.tweens.clear(); this.v = 0; Steam.stop();
     cancelAnimationFrame(this.loop); this.loop = 0;
   }
 
@@ -261,7 +261,7 @@ class Railway {
     this.frame = this.K.mesh(kit.slab([[-0.78, -0.78, 0.16], [0.78, -0.78, 0.16], [0.78, 0.78, 0.16], [-0.78, 0.78, 0.16]], 0, 0.03, 0).rotateX(-Math.PI / 2), this.K.M.glow, 0, 0.02, 0);
     this.frame.castShadow = this.frame.receiveShadow = false;
     this.puffs = Array.from({ length: 12 }, () => { const o = this.K.mesh(new T.IcosahedronGeometry(1, 2), this.K.M.smoke); o.castShadow = o.receiveShadow = false; o.visible = false; s.add(o); return { o, age: 9 }; });
-    this.thumbs = this.takeThumbs();
+    this.thumbs = this.takeThumbs(); Steam.make();
   }
 
   /* From the same side as the board is seen, so the shelf shows a piece as it will lie. */
@@ -402,7 +402,7 @@ class Railway {
   /* Drives to s = to; the speed rises and falls softly. */
   drive(to, end, top = 3.6) { this.trip = { to, end, top }; this.v = 0; }
   whistle() {
-    for (const [at, len] of [[0, 0.22], [0.3, 0.5]]) for (const f of [523, 622, 784]) Sound.tone('triangle', f * 0.98, f, at, len, 0.07);
+    Steam.stop('whistle'); Steam.play('whistle');
     this.puff(); this.dirty = true;
   }
   puff() {
@@ -444,7 +444,7 @@ class Railway {
     this.home = old.reduce((n, p) => n + p.len, 0) + (now.plan.free ? 2.5 : 1.45) * RC;
     this.s = this.home; this.placeTrain();
     this.setPhase('build');
-    this.idle = 0; this.said = new Set();
+    this.idle = 0;
   }
   setPhase(p) {
     this.phase = p; this.el.root.dataset.phase = p;
@@ -569,7 +569,6 @@ class Railway {
     this.endHold();
     if (!to) { if (over) Sound.bump(); this.fillShelf(); this.save(); return; }
     const p = this.lay(h.type, to.rot ?? h.rot, to.c, to.r);
-    if (h.to && !this.said.has(h.type)) { this.said.add(h.type); this.on.say(PIECE_NAME[h.type]); }
     this.tween(0.16, t => { p.o.position.y = 0.35 * (1 - t); }, () => Sound.snap());
     this.fillShelf(); this.save();
   }
@@ -629,6 +628,7 @@ class Railway {
   arrive() {
     const b = this.boards.now, st = this.state;
     this.setPhase('station');
+    Steam.play('release');
     Sound.snap(); this.on.joy();
     // some get off, by chance how many, but at least so many that everybody who waits finds a place
     const seats = this.seats, taken = [0, 1, 2].filter(k => seats[k]), least = Math.max(0, b.people.length - (3 - taken.length)), off = [];
@@ -759,7 +759,13 @@ class Railway {
       const ds = Math.min(Math.abs(way), this.v * dt) * dir;
       this.s += ds; this.placeTrain(ds);
       this.chuff = (this.chuff || 0) + Math.abs(ds);
-      if (this.chuff > 0.62) { this.chuff = 0; this.beat = !this.beat; Sound.tone('triangle', this.beat ? 150 : 120, 60, 0, 0.09, 0.13); if (this.beat) this.puff(); }
+      if (this.chuff > 0.62) {      // it works hard when it starts, and runs lightly later
+        this.chuff = 0; this.beat = ((this.beat || 0) + 1) % 4;
+        Steam.play('chuff' + this.beat, (1 - 0.4 * this.v / p.top) * (0.9 + 0.2 * Math.random()), 0.96 + 0.08 * Math.random());
+        if (this.beat % 2) this.puff();
+      }
+      this.joint = (this.joint || 0) + Math.abs(ds);
+      if (this.joint > RC) { this.joint -= RC; Steam.play('clack', 0.5 + 0.5 * this.v / p.top, 0.95 + 0.1 * Math.random()); }
       if (Math.abs(p.to - this.s) < 0.002) { this.trip = null; this.v = 0; p.end(); }
       this.dirty = true;
     }

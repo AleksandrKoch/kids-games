@@ -541,7 +541,7 @@ const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshe
 });
 async function openTrain() {
   trains = true;
-  for (const w of ['Play more', 'Stop', ...Object.values(PIECE_NAME)]) Sound.voice(voiceFile(w)).catch(() => {});
+  for (const w of ['Play more', 'Stop']) Sound.voice(voiceFile(w)).catch(() => {});
   const rec = await Store.get('railway');
   if (!trains) return;
   try { await railway.open(rec?.state); } catch (e) {
