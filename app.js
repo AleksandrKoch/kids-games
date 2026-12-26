@@ -1,6 +1,7 @@
 /* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
+   #city: the city game, saved as city; #city-full: a full district by chance, to try the speed, not saved.
    #railway: the train game, saved as railway (train is a picture).
    #build: which model to build; #build-car, #build-truck and #build-house: the building game, saved under these names. */
 
@@ -148,6 +149,10 @@ addEventListener('click', e => {
 /* ---------- menus ---------- */
 
 const homeArt = {
+  city: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M10 188h280" stroke="#6abf4b" stroke-width="14"/><path d="M42 180V34M66 180V34M42 60l24 24-24 24 24 24-24 24 24 24" fill="none" stroke="#e59a00"/><path d="M14 46h232M14 46L54 12l150 34" fill="none" stroke="#e59a00" stroke-width="7"/><path d="M10 46h28v22H10z" fill="#aeb8c4"/><path d="M44 34h28v24H44z" fill="#ffd23f"/>
+    <path d="M196 46v26M196 72l-20 16M196 72l20 16" fill="none"/><path d="M172 88h48v40h-48z" fill="#4fb3a5"/><path d="M186 98h20v20h-20z" fill="#c9ecff"/>
+    <path d="M118 140h48v42h-48z" fill="#ef6a4c"/><path d="M166 140h48v42h-48z" fill="#ef6a4c"/><path d="M214 140h48v42h-48z" fill="#ef6a4c"/><path d="M118 98h48v42h-48z" fill="#ffd23f"/><path d="M132 109h20v20h-20zM132 151h20v20h-20zM228 151h20v20h-20z" fill="#c9ecff"/><path d="M180 152h20v30h-20z" fill="#7a4a2b"/></g></svg>`,
   train: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M10 176h280" stroke="#9a6238" stroke-width="12" stroke-dasharray="16 14" stroke-linecap="butt"/><path d="M8 166h284" stroke="#7d8794" stroke-width="6"/>
     <circle cx="236" cy="34" r="13" fill="#fff"/><circle cx="206" cy="20" r="17" fill="#fff"/><path d="M20 98h84v42H20z" fill="#2f7de0"/><path d="M34 98q8-24 22 0q10-26 24 0" fill="#ffd23f"/>
@@ -177,7 +182,8 @@ function showHome() {
     <a class="tile" href="#coloring">${homeArt.coloring}Coloring</a>
     <a class="tile" href="#puzzle">${homeArt.puzzle}Puzzle</a>
     <a class="tile" href="#build">${homeArt.build}Build</a>
-    <a class="tile" href="#railway">${homeArt.train}Train</a></div></div>`;
+    <a class="tile" href="#railway">${homeArt.train}Train</a>
+    <a class="tile" href="#city">${homeArt.city}City</a></div></div>`;
 }
 
 const TRUCK_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
@@ -575,6 +581,48 @@ $('tlevel').onclick = () => {
 $('tlevelback').onclick = () => $('tlevels').close();
 $('tlevellist').onclick = e => { const b = e.target.closest('button'); if (b) { $('tlevels').close(); railway.start(+b.dataset.level); } };
 
+/* ---------- the city ---------- */
+
+let cities = null;
+const city = new City({ root: $('city'), desk: $('cdesk'), shelf: $('cshelf'), colors: $('ccolors'), canvas: $('ccanvas'), card: $('ccard'), hand: $('chand'), wait: $('cwait'), go: $('cgo'), more: $('cmore'), drag: $('cdrag'), prev: $('cprev'), next: $('cnext'), fps: $('cfps') }, {
+  save: state => Store.put({ id: 'city', state }),
+  say: word => say(word, true),
+  joy: () => confetti(document.body),
+  home: () => { location.hash = ''; },
+});
+async function openCity(name) {
+  cities = name; $('cfps').textContent = '';
+  for (const w of ['Play more', 'Stop']) Sound.voice(voiceFile(w)).catch(() => {});
+  const demo = name === 'city-full', rec = demo ? { state: cityDemo() } : await Store.get('city');
+  if (cities !== name) return;
+  try { await city.open(rec?.state, demo); } catch (e) {
+    console.error(e);
+    $('cwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
+  }
+}
+$('cback').innerHTML = ICON.back; $('clevel').innerHTML = ICON.turn; $('chint').innerHTML = ICON.hintbtn; $('chand').innerHTML = BUILD_ICON.hand; $('cprev').innerHTML = ICON.prev; $('cnext').innerHTML = ICON.next; $('cgo').innerHTML = ICON.done;
+$('clook').innerHTML = line('<path d="M3 20.500h18M5 20V9l5-4 5 4v11M15 12h5v8M8.500 11h3M8.500 15h3"/>');
+$('cbuild').innerHTML = art('<path d="M12 43V9M20 43V9M12 16l8 7-8 7 8 7M4 13h40M4 13l12-8 20 8M36 13v9" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 23h14v13H29z" fill="#fff"/>');
+[...$('cmore').children].forEach((b, i) => { b.innerHTML = $('tmore').children[i].innerHTML; b.onclick = () => city.answer(!i); });
+{
+  const cell = (x, y, c, win = true) => `<path d="M${x} ${y}h24v22h-24z" fill="${c}" stroke="#22223b" stroke-width="3"/>${win ? `<path d="M${x + 7} ${y + 6}h10v10h-10z" fill="#c9ecff"/>` : ''}`, glow = (x, y) => `<path d="M${x} ${y}h24v22h-24z" fill="#ffd23f" stroke="#ff9d00" stroke-width="3" stroke-dasharray="5 4"/>`;
+  const pic = inner => `<svg viewBox="0 0 200 110" aria-hidden="true"><rect x="3" y="3" width="194" height="104" rx="14" fill="#8fd46a"/>${inner}</svg>`, R = '#ef6a4c', Y = '#ffd98a', G = '#4fb3a5';
+  const PICS = [pic(cell(64, 74, R) + cell(88, 74, R) + cell(64, 52, Y) + glow(88, 52) + cell(130, 22, Y)), pic(cell(52, 74, R) + cell(76, 74, R) + cell(100, 74, R) + cell(52, 52, Y) + cell(130, 22, Y)), pic([0, 1, 2, 3].map(y => [0, 1, 2].map(x => cell(64 + x * 24, 80 - y * 22, [R, Y, G][(x + y) % 3])).join('')).join('')),
+    pic(['#ef3e36', '#ff8c1a', '#ffd23f', '#35a853', '#2f7de0', '#8e6fd1'].map((c, i) => cell(28 + i * 24, [74, 74, 52, 74, 52, 74][i], c)).join('') + cell(76, 74, G) + cell(124, 74, Y))];
+  $('clevellist').innerHTML = CITY_LEVELS.map((l, i) => `<button data-level="${i}">${PICS[i]}<span>${l.name}</span></button>`).join('');
+}
+$('clook').onclick = () => city.look(); $('cbuild').onclick = () => city.next(); $('cprev').onclick = () => city.visit(-1); $('cnext').onclick = () => city.visit(1); $('cgo').onclick = () => city.go();
+$('chint').onclick = () => city.hint(); $('ccard').onclick = () => $('ccard').classList.toggle('large');
+$('ccolors').onclick = e => { const b = e.target.closest('button'); if (b) city.paint(b.dataset.color); };
+$('clevel').onclick = () => {
+  if (city.phase !== 'build') return;
+  city.letGo();
+  document.querySelectorAll('#clevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === city.state.level));
+  $('clevels').showModal();
+};
+$('clevelback').onclick = () => $('clevels').close();
+$('clevellist').onclick = e => { const b = e.target.closest('button'); if (b) { $('clevels').close(); city.start(+b.dataset.level); } };
+
 function confetti(where) {
   where.append($('confetti'));
   $('confetti').innerHTML = Array.from({ length: 60 }, () => {
@@ -604,7 +652,7 @@ function go() {
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
   const make = /^build-(car|truck|house)$/.exec(r)?.[1];
-  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; $('menu').hidden = !!p || !!make || r === 'railway';
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; $('menu').hidden = !!p || !!make || r === 'railway' || town;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
@@ -613,7 +661,9 @@ function go() {
   if (pic) { pic = null; paint.close(); }
   if (trains && r !== 'railway') { trains = false; railway.close(); }
   if (make) { if (!building) openBuild(make); return; }
+  if (cities && cities !== r) { cities = null; city.close(); }
   if (r === 'railway') { if (!trains) openTrain(); return; }
+  if (town) { if (!cities) openCity(r); return; }
   $('menu').classList.toggle('jig', jig);
   $('menu').scrollTop = 0; $('menu').onclick = null;
   if (c) (jig ? showPuzzles : showPictures)(c);

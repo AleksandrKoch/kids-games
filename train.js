@@ -211,6 +211,16 @@ function trainModels(T, kit) {
   return { M, B, ball, ground, tracks, engine, wagon, passenger, make, station, auto, barrier, merge, group, mesh };
 }
 
+/* The two buttons Play more and Stop: they sway and say their words in turn. Gives back what ends it. */
+function swayInTurn(panel, say) {
+  const [more, stop] = panel.querySelectorAll('button'), show = (b, word) => { more.classList.remove('sway'); stop.classList.remove('sway'); void b.offsetWidth; b.classList.add('sway'); if (word) say(word); };
+  let timers;
+  // three times aloud; after that the buttons go on swaying in turn without a sound
+  const round = n => { timers = [setTimeout(() => show(more, n <= 3 && 'Play more'), 700), setTimeout(() => show(stop, n <= 3 && 'Stop'), 3000), setTimeout(() => round(n + 1), 5200)]; };
+  panel.hidden = false; round(1);
+  return () => { timers.forEach(clearTimeout); panel.hidden = true; more.classList.remove('sway'); stop.classList.remove('sway'); };
+}
+
 /* ---------- the game ---------- */
 
 class Railway {
@@ -697,13 +707,9 @@ class Railway {
 
   ask() {
     this.setPhase('ask');
-    this.el.more.hidden = false;
-    const [more, stop] = this.el.more.querySelectorAll('button'), show = (b, word) => { more.classList.remove('sway'); stop.classList.remove('sway'); void b.offsetWidth; b.classList.add('sway'); if (word) this.on.say(word); };
-    // three times aloud; after that the buttons go on swaying in turn without a sound
-    const round = n => { this.askTimers = [setTimeout(() => show(more, n <= 3 && 'Play more'), 700), setTimeout(() => show(stop, n <= 3 && 'Stop'), 3000), setTimeout(() => round(n + 1), 5200)]; };
-    round(1);
+    this.stopSway = swayInTurn(this.el.more, this.on.say);
   }
-  stopAsking() { for (const t of this.askTimers || []) clearTimeout(t); this.askTimers = null; this.el.more.hidden = true; this.el.more.querySelectorAll('button').forEach(b => b.classList.remove('sway')); }
+  stopAsking() { this.stopSway?.(); this.stopSway = null; }
   answer(more) {
     if (this.phase !== 'ask') return;
     this.stopAsking();
