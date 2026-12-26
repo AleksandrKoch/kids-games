@@ -214,7 +214,7 @@ function trainModels(T, kit) {
 /* ---------- the game ---------- */
 
 class Railway {
-  /* el: { root, desk, shelf, canvas, hand, wait, go, more, drag }; on: { save, say, home, joy } */
+  /* el: { root, desk, shelf, canvas, hand, wait, go, more, knobs, drag }; on: { save, say, home, joy } */
   constructor(el, on) {
     this.el = el; this.on = on; this.phase = null; this.finger = null; this.tweens = new Set();
     el.shelf.addEventListener('pointerdown', e => this.shelfDown(e));
@@ -447,7 +447,7 @@ class Railway {
     this.idle = 0;
   }
   setPhase(p) {
-    this.phase = p; this.el.root.dataset.phase = p;
+    this.phase = p; this.el.root.dataset.phase = p; this.choose(null);
     this.el.go.classList.toggle('ring', p === 'ride' && this.ring && this.boards.now.plan.free);      // a round track: the button stops the train
     this.fillShelf(); this.dirty = true;
   }
@@ -507,7 +507,7 @@ class Railway {
   }
   take(type, rot, e, from = null) {
     const o = this.track({ type, rot });
-    o.visible = false; this.scene.add(o);
+    o.visible = false; this.scene.add(o); this.choose(null);
     this.held = { type, rot, o, from, lift: e.pointerType === 'touch' ? 46 : 0, ...this.point(e) };
     this.el.drag.src = this.thumbs[type];
     Sound.pick(); this.fillShelf(); this.hover();
@@ -515,6 +515,8 @@ class Railway {
   deskDown(e) {
     this.idle = 0; this.endHint();
     if (this.finger !== null || e.button || !this.phase) return;
+    const knob = this.el.knobs.indexOf(e.target.closest('.knob'));
+    if (knob >= 0) { if (this.sel) this.turnPiece(this.sel, knob ? 1 : -1); return; }
     this.finger = e.pointerId;
     this.press = { ...this.point(e), key: null };
     if (this.phase !== 'build') return;
@@ -570,7 +572,7 @@ class Railway {
     if (!to) { if (over) Sound.bump(); this.fillShelf(); this.save(); return; }
     const p = this.lay(h.type, to.rot ?? h.rot, to.c, to.r);
     this.tween(0.16, t => { p.o.position.y = 0.35 * (1 - t); }, () => Sound.snap());
-    this.fillShelf(); this.save();
+    this.choose(p); this.fillShelf(); this.save();
   }
   endHold() { this.held.o.removeFromParent(); this.held = null; this.frame.removeFromParent(); this.el.drag.hidden = true; this.dirty = true; }
   letGo() {
@@ -581,6 +583,29 @@ class Railway {
     if (f) this.lay(f.type, f.rot, f.c, f.r);
   }
 
+  /* Two round buttons beside the last piece, as in the puzzle: left turns it counterclockwise, right clockwise.
+     A bridge has only one way to lie, and with light a piece turns by itself. */
+  choose(p) { this.sel = p && p.type !== 'b' && !TRAIN_LEVELS[this.boards.now.plan.level].light ? p : null; this.showKnobs(); }
+  showKnobs() {
+    for (const k of this.el.knobs) k.hidden = !this.sel;
+    if (!this.sel) return;
+    const { c, r } = this.sel, m = this.spot(c, r), { x, y } = this.toScreen(m), edge = this.toScreen(m.clone().setX(m.x + RC / 2)), far = Math.abs(edge.x - x) + 38;
+    let l = x - far, q = x + far, h = y;
+    if (l < 32 || q > this.w - 32) {      // no room beside it: both go under or over the piece
+      h = y + far < this.h - 32 ? y + far : y - far;
+      l = Math.max(32, Math.min(this.w - 100, x - 34)); q = l + 68;
+    }
+    [l, q].forEach((at, i) => { this.el.knobs[i].style.transform = `translate(${at - 26}px, ${h - 26}px)`; });
+  }
+  turnPiece(p, way) {
+    const full = 2 * Math.PI, from = p.o.rotation.y;
+    p.rot = (p.rot + way + 4) % 4;
+    const to = -p.rot * Math.PI / 2, turn = from - way * (((from - to) * way % full + full) % full);
+    Sound.pick(); p.spin && this.tweens.delete(p.spin);
+    p.spin = this.tween(0.18, t => { p.o.rotation.y = from + (turn - from) * t; }, () => { p.o.rotation.y = to; });
+    this.fillShelf(); this.save();
+  }
+
   /* A touch: the train whistles, a piece turns, everything else says its name. */
   tap(p) {
     const T = this.T, a = this.aimRay(p.x, p.y), hit = new T.Vector3();
@@ -588,12 +613,9 @@ class Railway {
     const b = this.boards.now, q = p.key && b.pieces.get(p.key);
     if (q && this.phase === 'build') {
       if (q.type === 'b' || TRAIN_LEVELS[b.plan.level].light) { this.tween(0.25, t => { q.o.position.y = 0.12 * Math.sin(Math.PI * t); }); Sound.click(); return; }
-      const from = q.o.rotation.y; q.rot = (q.rot + 1) % 4;
-      const to = -q.rot * Math.PI / 2, turn = from - ((from - to) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
-      Sound.pick(); q.spin && this.tweens.delete(q.spin);
-      q.spin = this.tween(0.18, t => { q.o.rotation.y = from + (turn - from) * t; }, () => { q.o.rotation.y = to; });
-      this.fillShelf(); this.save(); return;
+      this.choose(q); this.turnPiece(q, 1); return;
     }
+    this.choose(null);
     let best = null, near = 1e9;
     for (const t of b.things) if (t.h && a.intersectSphere(new T.Sphere(t.at.clone().setY(t.h / 2).add(b.root.position), Math.max(0.5, t.h * 0.5)), hit)) { const d = hit.distanceTo(a.origin); if (d < near) { near = d; best = t; } }
     const v = this.toGround(p.x, p.y), k = v && this.cellAt(v);
@@ -781,7 +803,7 @@ class Railway {
     if (this.held || (this.phase === 'build' && this.boards.now.marks.children.length)) { this.K.M.glow.opacity = 0.6 + 0.2 * Math.sin(now / 320); this.dirty = true; }
     if (!this.dirty) return;
     this.dirty = false;
-    this.look(this.cam);
+    this.look(this.cam); if (this.sel) this.showKnobs();
     this.sun.position.set(this.cam.x - 7, 15, this.cam.z + 9); this.sun.target.position.set(this.cam.x, 0, 0);
     this.renderer.render(this.scene, this.camera);
   }

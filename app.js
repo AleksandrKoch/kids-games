@@ -533,7 +533,7 @@ function party(text, image, more, moreFn, pick, pickFn) {
 /* ---------- the train ---------- */
 
 let trains = false;
-const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), drag: $('tdrag') }, {
+const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), knobs: [$('tleft'), $('tright')], drag: $('tdrag') }, {
   save: state => Store.put({ id: 'railway', state }),
   say: word => say(word, true),
   joy: () => confetti(document.body),
@@ -549,6 +549,7 @@ async function openTrain() {
     $('twait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
 }
+$('tleft').innerHTML = $('pleft').innerHTML; $('tright').innerHTML = $('pright').innerHTML;
 $('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.turn; $('thint').innerHTML = ICON.hintbtn; $('thand').innerHTML = BUILD_ICON.hand;
 $('tgo').innerHTML = BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_ICON.horn.replace('<svg', '<svg class="toot"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"');
 {

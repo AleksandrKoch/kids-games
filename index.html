@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. A newer one on the site: fetch the page
        past the browser's memory and open it again. Only in the menus, never during a game. */
-    const VERSION = 'f3a24c9';
+    const VERSION = 'd9b729e';
     async function update() {
       if (VERSION === 'dev' || document.hidden || !/^#?$|^#(coloring|puzzle|build)$/.test(location.hash)) return;
       try {
@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
-  <link rel="stylesheet" href="app.css?v=f3a24c9">
+  <link rel="stylesheet" href="app.css?v=d9b729e">
 </head>
 <body>
   <main id="menu"></main>
@@ -120,6 +120,7 @@
     <div id="tdesk">
       <canvas id="tcanvas"></canvas>
       <div id="twait" class="wait"><i></i></div>
+      <div class="knob" id="tleft" hidden></div><div class="knob" id="tright" hidden></div>
       <div id="tmore" hidden>
         <button data-more="1"></button>
         <button data-more=""></button>
@@ -161,23 +162,23 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=f3a24c9"></script>
-  <script src="art-vehicles.js?v=f3a24c9"></script>
-  <script src="art-animals.js?v=f3a24c9"></script>
-  <script src="art-people.js?v=f3a24c9"></script>
-  <script src="art-food.js?v=f3a24c9"></script>
-  <script src="art-plants.js?v=f3a24c9"></script>
-  <script src="art-buildings.js?v=f3a24c9"></script>
-  <script src="art-places.js?v=f3a24c9"></script>
-  <script src="sound.js?v=f3a24c9"></script>
-  <script src="paint.js?v=f3a24c9"></script>
-  <script src="puzzle.js?v=f3a24c9"></script>
-  <script src="car.js?v=f3a24c9"></script>
-  <script src="truck.js?v=f3a24c9"></script>
-  <script src="house.js?v=f3a24c9"></script>
-  <script src="steam.js?v=f3a24c9"></script>
-  <script src="train.js?v=f3a24c9"></script>
-  <script src="build.js?v=f3a24c9"></script>
-  <script src="app.js?v=f3a24c9"></script>
+  <script src="pictures.js?v=d9b729e"></script>
+  <script src="art-vehicles.js?v=d9b729e"></script>
+  <script src="art-animals.js?v=d9b729e"></script>
+  <script src="art-people.js?v=d9b729e"></script>
+  <script src="art-food.js?v=d9b729e"></script>
+  <script src="art-plants.js?v=d9b729e"></script>
+  <script src="art-buildings.js?v=d9b729e"></script>
+  <script src="art-places.js?v=d9b729e"></script>
+  <script src="sound.js?v=d9b729e"></script>
+  <script src="paint.js?v=d9b729e"></script>
+  <script src="puzzle.js?v=d9b729e"></script>
+  <script src="car.js?v=d9b729e"></script>
+  <script src="truck.js?v=d9b729e"></script>
+  <script src="house.js?v=d9b729e"></script>
+  <script src="steam.js?v=d9b729e"></script>
+  <script src="train.js?v=d9b729e"></script>
+  <script src="build.js?v=d9b729e"></script>
+  <script src="app.js?v=d9b729e"></script>
 </body>
 </html>

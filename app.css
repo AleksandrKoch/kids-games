@@ -163,7 +163,7 @@ a.tile:active { transform: translateY(5px); }
 #pfull { position: absolute; z-index: 900; opacity: 0; transition: opacity .25s; border-radius: 6px; }
 #pfull.show { opacity: 1; }
 .knob { position: absolute; left: 0; top: 0; z-index: 850; width: 52px; height: 52px; padding: 11px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 4px #fff, 0 5px 10px #0d2a4680; pointer-events: auto; cursor: grab; }
-#pleft svg { transform: scaleX(-1); }
+#pleft svg, #tleft svg { transform: scaleX(-1); }
 .knob svg { width: 30px; height: 30px; pointer-events: none; display: block; }
 @media (orientation: portrait), (max-width: 760px) {
   #puzzle { grid-template: "top" auto "desk" minmax(0, 1fr) "tray" 220px / minmax(0, 1fr); }
@@ -259,6 +259,7 @@ a.tile:active { transform: translateY(5px); }
 #train header { grid-area: top; display: flex; align-items: center; gap: 10px; }
 #tname { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
 #tdesk { grid-area: desk; position: relative; background: #a9dcf7; border-radius: 24px; overflow: hidden; display: grid; place-items: center; }
+#tdesk .knob { z-index: 2; cursor: pointer; } #tdesk .knob:active { filter: brightness(1.15); }
 #tcanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wait { position: relative; max-width: 460px; padding: 20px; text-align: center; font-size: 19px; }
 .wait i { display: block; width: 72px; height: 72px; border-radius: 50%; border: 12px solid #fff; border-top-color: var(--sun); animation: spin 1s linear infinite; }
