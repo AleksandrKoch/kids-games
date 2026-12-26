@@ -53,7 +53,7 @@ class Builder {
     this.turn = (this.turn || 0) + 1;
     this.isOpen = false;
     this.letGo();
-    this.pedal(false); this.music(false);
+    this.pedal(false); this.motor(false); this.music(false);      // the drive itself can no longer stop the motor
     cancelAnimationFrame(this.loop); this.loop = 0;
   }
 
@@ -196,7 +196,8 @@ class Builder {
 
   stopAll() {
     this.letGo();
-    this.tweens.clear(); this.pedal(false); this.music(false);
+    this.tweens.clear(); this.pedal(false); this.motor(false); this.music(false);
+    this.el.root.style.setProperty('--veil', 0);
     this.night = false; this.busy = false; this.speed = 0; this.nightK = 0;
   }
 
@@ -519,7 +520,7 @@ class Builder {
   }
   home() {
     if (this.busy || this.phase !== 'drive') return;
-    this.busy = true; this.pedal(false); this.music(false);
+    this.busy = true; this.pedal(false); this.motor(false); this.music(false);
     this.tween(0.4, t => this.el.root.style.setProperty('--veil', t), () => {
       this.busy = false; this.speed = 0; this.setPhase('paint'); Object.assign(this.cam, this.goal);
       this.tween(0.4, t => this.el.root.style.setProperty('--veil', 1 - t));
