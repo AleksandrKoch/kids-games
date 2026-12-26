@@ -1,7 +1,7 @@
 /* The car of the building game, modelled in code: no model files.
    Car space: +x is the front, +y is up, +z is the car's right side; the wheels stand on y = 0.
    Almost everything is a side view (a rounded polygon in x, y) stretched along z. The painted
-   parts and the glass then go through sculpt(), which rounds the whole car in one go, so the
+   parts and the glass then go through sculptCar(), which rounds the whole car in one go, so the
    parts keep fitting each other. */
 
 /* What the child puts on the car, in the order the hint shows it. `needs`: what must be on before.
@@ -131,7 +131,7 @@ function modelKit(T) {
 const WHEEL_R = 0.4, AXLE = 1.21, ARCH_R = 0.47;
 
 /* The round shape of the whole car: narrower at the top and at both ends, bulging hood and roof. */
-function sculpt([x, y, z]) {
+function sculptCar([x, y, z]) {
   const e = Math.max(0, (Math.abs(x) - 1.1) / 0.9);
   const crown = Math.max(0, Math.min(1, (y - 0.72) / 0.25)) * 0.055 * (1 - Math.min(1, (z / 0.9) ** 2));
   let w = (1 - 0.1 * e * e) * (1 - 0.35 * (Math.min(y, 0.98) - 0.7) ** 2);
@@ -145,7 +145,9 @@ function randomPlate() {
   return pick(abc) + pick(abc) + pick(abc) + ' ' + pick('123456789') + pick('0123456789') + pick('0123456789');
 }
 
-function makeCar(T, kit) {
+/* Puts a model together: the car, or the dump truck of truck.js. */
+function makeCar(T, kit, model) {
+  const sculpt = model === 'truck' ? sculptTruck : sculptCar;
   const { slab, box, refine, smooth, mesh, group, std, merge } = kit;
   const mat = {
     paint: new T.MeshPhysicalMaterial({ color: '#dfe5ec', roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.07 }),
@@ -196,6 +198,8 @@ function makeCar(T, kit) {
 
   /* ---------- the bare body ---------- */
 
+  const slant = (o, a) => { o.rotation.z = a; return o; };
+  const carBody = () => {
   const body = new T.Group();
   for (const s of [1, -1]) {
     body.add(sided(s, [
@@ -239,9 +243,10 @@ function makeCar(T, kit) {
     bent([[0.76, 0.6], [0.52, 0.62, 0.05], [0.44, 0.78, 0.05], [0.5, 0.96, 0.08], [0.6, 0.99, 0.04], [0.76, 0.99]], -0.78, 0.78, mat.dark, 0.03),
     bent([[0.6, 0.94], [0.6, 0.995], [0.78, 0.998], [0.78, 0.94]], -0.785, 0.785, mat.paint, 0.01),
   );
-  const slant = (o, a) => { o.rotation.z = a; return o; };
   body.add(slant(block(0.02, 0.17, 0.4, mat.steel, 0.449, 0.845, 0.02, 0.02), -0.3), slant(rod('x', 0.045, 0.14, mat.yellow, 0.42, 0.86, -0.4), -0.45));
   for (const z of [-0.52, -0.28]) body.add(slant(rod('x', 0.055, 0.02, mat.white, 0.476, 0.925, z), -0.3));
+  return body;
+  };
 
   /* ---------- the parts ---------- */
 
@@ -383,7 +388,7 @@ function makeCar(T, kit) {
       return group(g);
     },
     wheel(i) {
-      const s = i < 2 ? 1 : -1, g = group(), turn = o => o.rotateX(s * Math.PI / 2);
+      const [x, y, z] = own.wheels[i], s = Math.sign(z), g = group(), turn = o => o.rotateX(s * Math.PI / 2);
       const lathe = pts => turn(new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 48));
       g.add(mesh(lathe([[0.26, -0.13], [0.34, -0.15], [0.39, -0.135], [0.415, -0.1], [0.42, -0.05], [0.42, 0.05], [0.415, 0.1], [0.39, 0.135], [0.34, 0.15], [0.26, 0.13]]), mat.rubber));
       g.add(mesh(lathe([[0.001, -0.02], [0.2, -0.02], [0.262, -0.13], [0.275, -0.13], [0.275, 0.13], [0.262, 0.14], [0.238, 0.11], [0.225, 0.03], [0.001, 0.03]]), mat.chrome));
@@ -392,8 +397,8 @@ function makeCar(T, kit) {
       g.add(rod('z', 0.065, 0.06, mat.red, 0, 0, s * 0.09));
       // tread
       for (let k = 0; k < 30; k++) { const o = block(0.03, 0.045, 0.21, mat.rubber, 0.412 * Math.cos(k * Math.PI / 15), 0.412 * Math.sin(k * Math.PI / 15), 0, 0); o.rotation.z = k * Math.PI / 15; g.add(o); }
-      g.scale.set(0.935, 0.935, 1);      // a finger of air between the tire and the fender
-      g.position.set(i % 2 ? -AXLE : AXLE, WHEEL_R, s * 0.8);
+      g.scale.set(own.tire[0], own.tire[0], own.tire[1]);      // a finger of air between the tire and the fender
+      g.position.set(x, y, z);
       return group(g);
     },
   };
@@ -401,18 +406,31 @@ function makeCar(T, kit) {
   /* One object per slot. root stands in the middle of the part; pivot turns it: a wheel around
      its axle, a door around its hinge. */
   const HINGE = { door: s => [0.65, 0.7, 0.88 * s], hood: () => [0.785, 0.96, 0], trunk: () => [-1.445, 0.95, 0] };
+  const own = model === 'truck' ? truckModel(T, kit, { mat, bent, sided, tube, rod, block, slant, sculpt, seat, build }) : {
+    parts: CAR_PARTS, body: carBody, hinge: HINGE, radius: WHEEL_R, tire: [0.935, 1],
+    wheels: [[AXLE, WHEEL_R, 0.8], [-AXLE, WHEEL_R, 0.8], [AXLE, WHEEL_R, -0.8], [-AXLE, WHEEL_R, -0.8]],
+  };
+  Object.assign(build, own.build);
   const slots = [];
-  for (const part of CAR_PARTS) part.slots.forEach((o, i) => {
-    const axle = part.id === 'wheel' && new T.Vector3(i % 2 ? -AXLE : AXLE, WHEEL_R, i < 2 ? 0.8 : -0.8);
-    const made = merge(build[part.id](i)), c = new T.Box3().setFromObject(made, true).getCenter(new T.Vector3());
-    if (axle) c.copy(axle);
-    const hinge = HINGE[part.swings || part.id], h = hinge ? new T.Vector3(...hinge(i ? -1 : 1)) : c, root = new T.Group(), pivot = new T.Group();
+  for (const part of own.parts) part.slots.forEach((o, i) => {
+    // deep: a piece of the part that also moves by itself, around its own point
+    const deep = build[part.id + 'Inner'] && merge(build[part.id + 'Inner'](i));
+    const made = merge(build[part.id](i)), c = new T.Box3().setFromObject(deep ? new T.Group().add(made, deep) : made, true).getCenter(new T.Vector3());
+    if (part.id === 'wheel') c.set(...own.wheels[i]);
+    const hinge = own.hinge[part.swings || part.id], h = hinge ? new T.Vector3(...hinge(i ? -1 : 1)) : c, root = new T.Group(), pivot = new T.Group();
     made.position.copy(h).negate();
     pivot.position.copy(h).sub(c);
-    pivot.add(made); root.add(pivot); root.position.copy(c);
-    const slot = { ...o, id: part.id + i, part, index: i, pos: c, root, pivot, n: new T.Vector3(...o.n).normalize(), on: false };
+    pivot.add(made);
+    let inner = null;
+    if (deep) {
+      const at = new T.Vector3(...own.inner[part.id]);
+      inner = new T.Group(); inner.position.copy(at).sub(h); deep.position.copy(at).negate();
+      inner.add(deep); pivot.add(inner);
+    }
+    root.add(pivot); root.position.copy(c);
+    const slot = { ...o, id: part.id + i, part, index: i, pos: c, root, pivot, inner, innerAt: inner?.position.clone(), n: new T.Vector3(...o.n).normalize(), on: false };
     root.traverse(m => { m.userData.slot = slot.id; });
     slots.push(slot);
   });
-  return { body: merge(body), slots, mat, setPlate };
+  return { body: merge(own.body()), slots, mat, setPlate, radius: own.radius, tilt: own.tilt && (a => own.tilt(slots, a)) };
 }

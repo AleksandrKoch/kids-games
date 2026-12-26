@@ -1,7 +1,7 @@
 /* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
-   #build: the building game, saved as build-car. */
+   #build: which model to build; #build-car and #build-truck: the building game, saved under these names. */
 
 const $ = id => document.getElementById(id);
 
@@ -141,7 +141,7 @@ const toggleMute = () => setVolume(volume.value || 0.5, !!Sound.volume);
 
 /* Every button and tile clicks. */
 addEventListener('click', e => {
-  if (!paint.cur && e.target.closest('button:not(.vol), a[href], #pthumb')) Sound.click();
+  if (!paint.cur && e.target.closest('button:not(.vol, #bhorn, #bpedal), a[href], #pthumb')) Sound.click();
 }, true);
 
 /* ---------- menus ---------- */
@@ -170,6 +170,19 @@ function showHome() {
     <a class="tile" href="#coloring">${homeArt.coloring}Coloring</a>
     <a class="tile" href="#puzzle">${homeArt.puzzle}Puzzle</a>
     <a class="tile" href="#build">${homeArt.build}Build</a></div></div>`;
+}
+
+const TRUCK_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M24 146h236v12H24z" fill="#3a3f4d"/><path d="M58 66q12-22 30-14 14-20 34-6 22-10 28 16z" fill="#a69a89"/><path d="M14 66h152l22-26h18v10h-10l-8 90H34z" fill="#ffb703"/><path d="M58 70l10 66M96 70l5 66M134 70v66" fill="none"/>
+    <path d="M196 148V76q0-10 10-10h30l18 34 24 6q10 3 10 13v29z" fill="#ef3e36"/><path d="M206 100V77h25l12 23z" fill="#c9ecff"/><path d="M222 100v44M210 114h6" fill="none"/>
+    <circle cx="66" cy="160" r="22" fill="#3a3f4d"/><circle cx="66" cy="160" r="9" fill="#e8edf3"/><circle cx="118" cy="160" r="22" fill="#3a3f4d"/><circle cx="118" cy="160" r="9" fill="#e8edf3"/><circle cx="250" cy="160" r="22" fill="#3a3f4d"/><circle cx="250" cy="160" r="9" fill="#e8edf3"/></g></svg>`;
+const CAR_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M22 150v-30q0-15 18-17l36-6 30-38q7-9 19-9h56q11 0 19 8l37 38 36 6q19 3 19 21v27z" fill="#4fc3f7"/><path d="M96 97l21-27q3-5 10-5h20v32zM160 65h18q7 0 11 4l27 28h-56z" fill="#fff"/><path d="M153 97v50M166 112h12" fill="none"/>
+    <circle cx="80" cy="152" r="27" fill="#3a3f4d"/><circle cx="80" cy="152" r="11" fill="#e8edf3"/><circle cx="230" cy="152" r="27" fill="#3a3f4d"/><circle cx="230" cy="152" r="11" fill="#e8edf3"/></g></svg>`;
+
+function showModels() {
+  $('menu').innerHTML = top_('#', 'What will you build?') + `<div class="modes two">
+    <a class="tile" href="#build-car">${CAR_ART}Car</a><a class="tile" href="#build-truck">${TRUCK_ART}Dump truck</a></div>`;
 }
 
 const top_ = (href, title) => `<div class="top"><a class="btn" href="${href}" aria-label="Back">${ICON.prev}</a><h1>${title}</h1>${volButton()}</div>`;
@@ -320,20 +333,21 @@ const LEVEL_ART = [
   '<svg viewBox="0 0 160 110" aria-hidden="true"><g stroke="#22223b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><rect x="12" y="42" width="46" height="38" rx="6" fill="#aab3bf"/><path d="M16 42l5-13h28l5 13z" fill="#ef3e36"/><path d="M12 55H4v14h8M24 80v7M46 80v7" fill="none"/><path d="M72 58h18m-8-9l9 9-9 9" fill="none" stroke="#2f9e44" stroke-width="7"/><path d="M102 72q6-26 50-28v14q-32 0-38 20z" fill="#ef3e36"/></g></svg>',
 ];
 
-let building = false;
+let building = null;      // 'car' or 'truck'
 const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait') }, {
-  save: state => Store.put({ id: 'build-car', state }),
+  save: state => Store.put({ id: 'build-' + builder.id, state }),
   said: name => say(name, true),
   built: () => { say('Great job!', true); confetti(document.body); },
   phase: p => { $('bhint').hidden = p !== 'build'; markColor(); },
 });
 
-async function openBuild() {
-  building = true;
-  for (const p of CAR_PARTS) Sound.voice(voiceFile(p.name)).catch(() => {});      // so a part is named at once
-  const rec = await Store.get('build-car');
-  if (!building) return;
-  try { await builder.open(rec?.state); } catch (e) {      // say what is wrong instead of jumping back to the menu
+async function openBuild(id) {
+  building = id;
+  $('bname').textContent = BUILD_MODELS[id].title;
+  for (const p of BUILD_MODELS[id].parts) Sound.voice(voiceFile(p.name)).catch(() => {});      // so a part is named at once
+  const rec = await Store.get('build-' + id);
+  if (building !== id) return;
+  try { await builder.open(rec?.state, id); } catch (e) {      // say what is wrong instead of jumping back to the menu
     console.error(e);
     $('bwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
@@ -347,20 +361,21 @@ for (const k of ['horn', 'lights', 'radio', 'home', 'go', 'pedal', 'hand']) $('b
 $('bhint').onclick = () => builder.hint();
 $('bgo').onclick = () => builder.drive();
 $('bhome').onclick = () => builder.home();
-$('bhorn').onclick = () => builder.horn();
 $('blights').onclick = () => builder.setNight(!builder.night);
 $('bradio').onclick = () => builder.music(!builder.playing);
-{
-  const p = $('bpedal');
+/* A button that works as long as it is held. */
+function hold(p, set) {
   let finger = null;
-  const off = e => { if (e.pointerId === finger) { finger = null; p.classList.remove('held'); builder.pedal(false); } };
+  const off = e => { if (e.pointerId === finger) { finger = null; p.classList.remove('held'); set(false); } };
   p.addEventListener('pointerdown', e => {
     if (finger !== null || e.button) return;
-    finger = e.pointerId; p.classList.add('held'); Sound.unlock(); builder.pedal(true);
+    finger = e.pointerId; p.classList.add('held'); Sound.unlock(); set(true);
     try { p.setPointerCapture(finger); } catch (err) { /* synthetic event */ }
   });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) p.addEventListener(t, off);
 }
+hold($('bpedal'), on => builder.pedal(on));
+hold($('bhorn'), on => builder.horn(on));
 $('blevellist').innerHTML = BUILD_LEVELS.map((l, i) => `<button data-level="${i}">${LEVEL_ART[i]}<span>${l.name}</span></button>`).join('');
 $('blevel').onclick = () => {
   if (!builder.phase || builder.busy) return;
@@ -373,7 +388,7 @@ $('blevellist').onclick = e => {
   const b = e.target.closest('button');
   if (b) { $('blevels').close(); builder.start(+b.dataset.level); }
 };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { builder.pedal(false); builder.music(false); builder.motor(false); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { builder.pedal(false); builder.horn(false); builder.music(false); builder.motor(false); } });
 
 /* ---------- coloring, one picture ---------- */
 
@@ -526,19 +541,20 @@ function go() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
-  const make = r === 'build';
+  const make = /^build-(car|truck)$/.exec(r)?.[1];
   $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('menu').hidden = !!p || make;
-  if (building && !make) { building = false; builder.close(); }
+  if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
   if (p && jig) { openPuzzle(p); return; }
   if (p) { openPicture(p); return; }
   if (pic) { pic = null; paint.close(); }
-  if (make) { if (!building) openBuild(); return; }
+  if (make) { if (!building) openBuild(make); return; }
   $('menu').classList.toggle('jig', jig);
   $('menu').scrollTop = 0; $('menu').onclick = null;
   if (c) (jig ? showPuzzles : showPictures)(c);
   else if (jig || r === 'coloring') showCategories(jig);
+  else if (r === 'build') showModels();
   else showHome();
 }
 addEventListener('hashchange', go);

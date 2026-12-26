@@ -27,7 +27,7 @@ class Builder {
     el.desk.addEventListener('pointerdown', e => this.deskDown(e));
     addEventListener('pointermove', e => this.move(e));
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => this.up(e));
-    addEventListener('blur', () => { if (this.gas) this.pedal(false); });
+    addEventListener('blur', () => { if (this.gas) this.pedal(false); this.horn(false); });
     new ResizeObserver(() => this.resize()).observe(el.root);
     // iPadOS may take the graphics memory of a page in the background: build everything again
     el.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
@@ -36,16 +36,18 @@ class Builder {
 
   /* ---------- opening ---------- */
 
-  async open(state) {
+  async open(state, id) {
     const turn = this.turn = (this.turn || 0) + 1;
     this.isOpen = true;
     this.el.wait.hidden = false;
+    if (id !== this.id) { this.phase = null; this.el.shelf.innerHTML = ''; this.el.canvas.style.visibility = 'hidden'; }
     this.T ||= await import('./lib/three.module.js');
     await new Promise(r => setTimeout(r, 30));          // lets the waiting sign appear
     if (turn !== this.turn) return false;
-    if (!this.car) this.make();
+    if (!this.renderer) this.make();
+    this.use(id);
     this.load(state);
-    this.el.wait.hidden = true;
+    this.el.wait.hidden = true; this.el.canvas.style.visibility = '';
     this.last = 0;
     this.loop ||= requestAnimationFrame(t => this.tick(t));
     return true;
@@ -55,15 +57,15 @@ class Builder {
     this.turn = (this.turn || 0) + 1;
     this.isOpen = false;
     this.letGo();
-    this.pedal(false); this.motor(false); this.music(false);      // the drive itself can no longer stop the motor
+    this.pedal(false); this.motor(false); this.horn(false); this.music(false);      // the drive itself can no longer stop the motor
     cancelAnimationFrame(this.loop); this.loop = 0;
   }
 
   rebuild() {
     const s = this.state();
     this.renderer.dispose();
-    this.car = null; this.tweens.clear(); this.held = null; this.finger = null;
-    this.make(); this.load(s);
+    this.tweens.clear(); this.held = null; this.finger = null;
+    this.make(); this.use(this.id); this.load(s);
   }
 
   make() {
@@ -102,22 +104,32 @@ class Builder {
     this.camera = new T.PerspectiveCamera(35, 1, 0.3, 120);
     this.cam = { az: 42, el: 20, r: 7.8, y: 0.75, x: 0 }; this.goal = { ...this.cam };
 
-    const car = this.car = makeCar(T, kit);
-    this.chassis = new T.Group();
-    this.chassis.add(car.body);
-    this.scene.add(this.chassis);
     this.glowMat = new T.MeshBasicMaterial({ color: '#ffc400', transparent: true, opacity: 0.5, depthTest: false, depthWrite: false });
-    for (const s of car.slots) {
-      s.ghost = s.root.clone();
-      s.ghost.traverse(o => { if (o.isMesh) { o.material = this.glowMat; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
-    }
     this.garage = makeGarage(T, kit); this.road = makeRoad(T, kit);
     this.scene.add(this.garage.root, this.road.root);
-    this.beams = this.makeBeams();
-    this.thumbs = this.takeThumbs();
     this.ray = new T.Raycaster();
-    this.w = 0;
-    this.resize();
+    this.made = {};
+  }
+
+  /* Takes the car or the truck into the garage; each is made once. */
+  use(id) {
+    this.chassis?.removeFromParent();
+    this.id = id; this.model = BUILD_MODELS[id];
+    let m = this.made[id];
+    if (!m) {
+      m = this.made[id] = { car: makeCar(this.T, this.kit, id), chassis: new this.T.Group() };
+      m.chassis.add(m.car.body);
+      for (const s of m.car.slots) {
+        s.ghost = s.root.clone();
+        s.ghost.traverse(o => { if (o.isMesh) { o.material = this.glowMat; o.renderOrder = 5; o.castShadow = o.receiveShadow = false; } });
+      }
+      if (m.car.tilt) { m.rocks = makeRocks(this.T, this.kit); m.chassis.add(m.rocks.root); }
+    }
+    Object.assign(this, { car: m.car, chassis: m.chassis, rocks: m.rocks || null });
+    m.beams ||= this.makeBeams();
+    m.thumbs ||= this.takeThumbs();
+    this.beams = m.beams; this.thumbs = m.thumbs;
+    this.scene.add(this.chassis);
   }
 
   makeBeams() {
@@ -130,12 +142,13 @@ class Builder {
       c.position.set(2.0, 0.67, z); g.add(c);
     }
     g.visible = false;
+    g.position.set(...this.model.beam, 0);
     this.chassis.add(g);
     return g;
   }
 
   /* Pictures of the parts for the shelf, taken with the same renderer. */
-  takeThumbs(parts = CAR_PARTS) {
+  takeThumbs(parts = this.model.parts) {
     const T = this.T, r = this.renderer, size = 256, out = {}, cam = new T.PerspectiveCamera(20, 1, 0.1, 50);
     r.setPixelRatio(1); r.setSize(size, size, false); r.setScissorTest(false); r.setViewport(0, 0, size, size);
     for (const part of parts) {
@@ -203,7 +216,7 @@ class Builder {
 
   stopAll() {
     this.letGo();
-    this.tweens.clear(); this.pedal(false); this.motor(false); this.music(false);
+    this.tweens.clear(); this.pedal(false); this.motor(false); this.horn(false); this.music(false);
     this.el.root.style.setProperty('--veil', 0);
     this.night = false; this.busy = false; this.speed = 0; this.nightK = 0;
   }
@@ -213,9 +226,10 @@ class Builder {
     const drive = p === 'drive';
     this.garage.root.visible = !drive; this.road.root.visible = drive;
     this.chassis.position.set(0, p === 'build' ? LIFT : 0, 0); this.chassis.rotation.set(0, 0, 0);
-    this.garage.lift.position.y = p === 'build' ? LIFT : 0;
+    this.garage.lift.position.y = this.model.pad + (p === 'build' ? LIFT : 0);
+    this.bedDown();
     this.garage.door.position.y = 0;
-    this.look(p === 'build' ? VIEW.rest : VIEW[p]);
+    this.look(this.far(p === 'build' ? VIEW.rest : VIEW[p]));
     if (!drive) this.setNight(false, true);
     this.fillShelf();
     this.el.root.dataset.phase = p;
@@ -225,14 +239,14 @@ class Builder {
   }
 
   left(part) { return this.car.slots.filter(s => s.part === part && !s.on); }
-  part(id) { return CAR_PARTS.find(p => p.id === id); }
+  part(id) { return this.model.parts.find(p => p.id === id); }
   missing(part) { return part.needs.map(id => this.part(id)).filter(p => this.left(p).length); }
   tile(part) { return this.el.shelf.querySelector(`[data-part="${part.id}"]`); }
 
   fillShelf() {
     if (this.phase !== 'build') return;
     const ready = BUILD_LEVELS[this.level].ready;
-    this.el.shelf.innerHTML = CAR_PARTS.filter(p => this.left(p).length).slice(0, ON_SHELF).map(p => {
+    this.el.shelf.innerHTML = this.model.parts.filter(p => this.left(p).length).slice(0, ON_SHELF).map(p => {
       const n = this.left(p).length;
       return `<div class="part${ready && this.missing(p).length ? ' notyet' : ''}" data-part="${p.id}" role="img" aria-label="${p.name}">` +
         `<img src="${this.thumbs[p.id]}" alt="" draggable="false">${n > 1 ? `<span>${'<i></i>'.repeat(n)}</span>` : ''}</div>`;
@@ -245,9 +259,11 @@ class Builder {
     const g = this.goal;
     g.az = this.cam.az + ((az - this.cam.az + 540) % 360 + 360) % 360 - 180;      // the short way round
     g.el = el; g.r = r;
-    g.y = this.phase === 'build' ? 0.72 + LIFT : 0.72;
+    g.y = this.model.eye + (this.phase === 'build' ? LIFT : 0);
     this.dirty = true;
   }
+
+  far([az, el, r]) { return [az, el, r * this.model.zoom]; }
 
   placeCamera() {
     const c = this.cam, r = c.r * Math.max(1, 1.22 / this.camera.aspect), az = c.az * RAD, el = c.el * RAD;
@@ -360,6 +376,7 @@ class Builder {
   up(e) {
     if (e.pointerId !== this.finger) return;
     this.finger = null;
+    if (this.onWheel) { this.onWheel = false; this.horn(false); return; }
     if (this.held) { if (e.type === 'pointerup') Object.assign(this.held, this.point(e)); this.drop(); return; }
     const o = this.orbit;
     this.orbit = null;
@@ -418,6 +435,7 @@ class Builder {
   endHold() { this.held = null; this.el.hand.hidden = true; this.hideGhosts(); this.el.shelf.querySelectorAll('.taken').forEach(t => t.classList.remove('taken')); }
   letGo() {      // at once: the game is closed, or a finger interrupts the hint
     this.finger = null; this.orbit = null;
+    if (this.onWheel) { this.onWheel = false; this.horn(false); }
     if (!this.held) return;
     if (this.held.tween) this.tweens.delete(this.held.tween);
     this.held.slot?.root.removeFromParent();
@@ -442,7 +460,7 @@ class Builder {
   /* The light bulb, or a long rest: a hand shows one move, but leaves it to the child. */
   hint() {
     if (this.phase !== 'build' || this.held || this.busy || this.finger !== null) return;
-    const part = CAR_PARTS.find(p => this.left(p).length && !this.missing(p).length);
+    const part = this.model.parts.find(p => this.left(p).length && !this.missing(p).length);
     if (!part) return;
     this.idle = 0;
     const tile = this.tile(part);
@@ -468,25 +486,50 @@ class Builder {
     if (this.finger !== null || e.button || !this.phase) return;
     this.finger = e.pointerId;
     const p = this.point(e);
+    if (this.touched(p)?.part.id === 'steer') { this.horn(true); this.onWheel = true; return; }      // honks as long as it is held
     this.orbit = { x: p.x, y: p.y, x0: p.x, y0: p.y, moved: false };
   }
 
   /* The finished car: doors and hood open, headlights go on. */
-  tap(p) {
-    if (this.phase === 'build' || this.busy) return;
+  /* The part of the finished car under the finger; the front and back windows let it through. */
+  touched(p) {
+    if (this.phase === 'build' || this.busy) return null;
     this.toWorld(p.x, p.y, new this.T.Vector3());      // aims this.ray
-    const hit = this.ray.intersectObject(this.chassis, true).find(h => h.object.isMesh && !this.beams.getObjectById(h.object.id));
-    const slot = this.car.slots.find(s => s.id === hit?.object.userData.slot);
+    const hit = this.ray.intersectObject(this.chassis, true).find(h => h.object.isMesh && !/^glass[FR]/.test(h.object.userData.slot) && !this.beams.getObjectById(h.object.id));
+    return this.car.slots.find(s => s.id === hit?.object.userData.slot) || null;
+  }
+  tap(p) {
+    const slot = this.touched(p);
     if (!slot) return;
     const id = slot.part.id;
     if (id === 'lamp') { this.setNight(!this.night); Sound.click(); return; }
-    if (id === 'steer') { this.horn(); return; }
     if (id === 'radio') { this.music(!this.playing); return; }
     const flap = slot.part.swings ? this.car.slots.find(s => s.id === slot.part.swings + slot.index) : slot;
+    if (flap.part.id === 'bed') { this.tip(flap, !flap.opened); return; }
     if (this.phase !== 'paint' || !['door', 'hood', 'trunk'].includes(flap.part.id)) return;
     this.swing(flap, !flap.opened);
   }
+  /* The dump bed: slowly up, with the hum of the pump, and down again. Turns around half way too. */
+  tip(slot, open) {
+    if (slot.opened === open) return;
+    slot.opened = open;
+    if (this.bedTween) this.tweens.delete(this.bedTween);
+    const a = this.bed || 0, b = open ? BED_UP : 0, sec = 0.2 + 1.7 * Math.abs(b - a) / BED_UP;
+    Sound.tone('triangle', open ? 110 : 190, open ? 190 : 110, 0, sec, 0.2);
+    if (open && this.phase === 'paint') this.look([125, 15, 10.4]);
+    this.bedTween = this.tween(sec, t => { this.bed = a + (b - a) * ease(t); this.car.tilt(this.bed); }, () => { this.bedTween = null; if (!open) Sound.bump(); });
+  }
+  bedDown() {
+    if (!this.rocks) return;
+    if (this.bedTween) this.tweens.delete(this.bedTween);
+    this.bedTween = null; this.bed = 0;
+    this.car.tilt(0); this.rocks.reset();
+    this.rocks.root.visible = this.phase !== 'build';
+    for (const s of this.car.slots) if (s.part.id === 'bed') s.opened = false;
+  }
+
   swing(slot, open) {
+    if (slot.part.id === 'bed') { this.tip(slot, open); return; }
     if (slot.opened === open) return;
     slot.opened = open;
     const id = slot.part.id, axis = id === 'door' ? 'y' : 'z', a = slot.pivot.rotation[axis], b = !open ? 0 : { hood: 0.95, trunk: -1, door: 1.05 * (slot.index ? -1 : 1) }[id];
@@ -498,10 +541,9 @@ class Builder {
   /* ---------- finished, paint, drive ---------- */
 
   finish() {
-    const l = this.garage.lift.position.y;
     this.on.built();
-    this.look([this.goal.az, 18, 7.8]);
-    this.tween(1.1, t => { const y = l * (1 - ease(t)); this.chassis.position.y = y; this.garage.lift.position.y = y; }, () => { this.busy = false; this.setPhase('paint'); });
+    this.look(this.far([this.goal.az, 18, 7.8]));
+    this.tween(1.1, t => { const y = LIFT * (1 - ease(t)); this.chassis.position.y = y; this.garage.lift.position.y = y + this.model.pad; }, () => { this.busy = false; this.setPhase('paint'); });
   }
 
   setColor(c) {
@@ -516,7 +558,7 @@ class Builder {
     if (this.busy || this.phase !== 'paint') return;
     this.busy = true;
     for (const s of this.car.slots) if (s.opened) this.swing(s, false);
-    this.look([128, 16, 8.6]);
+    this.look(this.far([128, 16, 8.6]));
     Sound.pick();
     this.tween(1, t => { this.garage.door.position.y = 3.3 * ease(t); }, () => {
       this.motor(true);
@@ -538,7 +580,7 @@ class Builder {
     });
   }
 
-  roll(x) { for (const s of this.car.slots) if (s.part.id === 'wheel') s.pivot.rotation.z = -x / WHEEL_R; }
+  roll(x) { for (const s of this.car.slots) if (s.part.id === 'wheel') s.pivot.rotation.z = -x / this.car.radius; }
 
   pedal(on) {
     this.gas = on;
@@ -568,8 +610,23 @@ class Builder {
 
   /* ---------- sounds of the car ---------- */
 
-  horn() {
-    for (const [f, at] of [[392, 0], [494, 0], [392, 0.26], [494, 0.26]]) Sound.tone('square', f, f, at, at ? 0.34 : 0.2, 0.09);
+  /* Sounds as long as it is held; a quick tap is still a real beep. */
+  horn(on) {
+    if (!on) {
+      const h = this.honk;
+      if (!h) return;
+      this.honk = null;
+      const t = Math.max(Sound.ctx.currentTime, h.from + 0.22);
+      h.g.gain.setTargetAtTime(0, t, 0.035);
+      for (const o of h.list) o.stop(t + 0.3);
+      return;
+    }
+    if (this.honk || !Sound.ready()) return;
+    const c = Sound.ctx, { notes, type, gain, tone } = this.model.horn, g = c.createGain(), f = c.createBiquadFilter(), from = c.currentTime;
+    f.type = 'lowpass'; f.frequency.value = tone;
+    g.gain.setValueAtTime(0, from); g.gain.linearRampToValueAtTime(gain, from + 0.03);
+    f.connect(g).connect(Sound.out);
+    this.honk = { g, from, list: notes.map(n => { const o = c.createOscillator(); o.type = type; o.frequency.value = n; o.connect(f); o.start(); return o; }) };
   }
   motor(on) {
     if (!on) {
@@ -582,7 +639,7 @@ class Builder {
     }
     if (this.engine || !Sound.ready()) return;
     const c = Sound.ctx, g = c.createGain(), f = c.createBiquadFilter(), a = c.createOscillator(), b = c.createOscillator();
-    a.type = 'sawtooth'; b.type = 'triangle'; a.frequency.value = 42; b.frequency.value = 63;
+    a.type = 'sawtooth'; b.type = 'triangle'; a.frequency.value = 42 * this.model.motor; b.frequency.value = 63 * this.model.motor;
     f.type = 'lowpass'; f.frequency.value = 240; g.gain.value = 0;
     a.connect(f); b.connect(f); f.connect(g).connect(Sound.out); a.start(); b.start();
     g.gain.setTargetAtTime(0.22, c.currentTime, 0.15);
@@ -644,6 +701,7 @@ class Builder {
       if (Math.abs(d) > 1e-3) { this.cam[q] += d * k; this.dirty = true; } else this.cam[q] = this.goal[q];
     }
     if (this.phase === 'drive') this.driveStep(dt);
+    if (this.rocks?.root.visible && this.rocks.step(dt, this.bed || 0, this.phase === 'drive' ? this.speed * dt : 0, () => Sound.tone('sine', 90 + 70 * Math.random(), 50, 0, 0.09, 0.16))) this.dirty = true;
     if (this.phase === 'build' && !this.held && !this.busy && !document.querySelector('dialog[open]')) {
       this.idle += dt;
       if (this.idle > (this.level ? 40 : 18)) this.hint();
@@ -661,7 +719,7 @@ class Builder {
     this.speed += (want - this.speed) * (1 - Math.exp(-dt * (this.gas ? 1.1 : 0.9)));
     if (!this.gas && this.speed < 0.08) { this.speed = 0; this.motor(false); }
     if (this.engine) {
-      const t = Sound.ctx.currentTime, f = 40 + this.speed * 6;
+      const t = Sound.ctx.currentTime, f = (40 + this.speed * 6) * this.model.motor;
       this.engine.a.frequency.setTargetAtTime(f, t, 0.08); this.engine.b.frequency.setTargetAtTime(f * 1.5, t, 0.08); this.engine.f.frequency.setTargetAtTime(220 + this.speed * 45, t, 0.08);
     }
     if (!this.speed && !this.playing) return;
@@ -739,7 +797,7 @@ function makeGarage(T, { box, mesh, group, std, merge }) {
   for (const s of [1, -1]) {
     add(box(2.0, 0.1, 0.26, 0.04), c.yellow, 0, 0.215, s * 0.42, lift);
     add(box(2.6, 0.05, 0.4, 0.02), c.dark, 0, 0.03, s * 0.42);
-    for (const x of [0.6, -0.6]) add(new T.CylinderGeometry(0.07, 0.07, 0.6, 20), c.steel, x, -0.1, s * 0.42, lift);
+    for (const x of [0.6, -0.6]) add(new T.CylinderGeometry(0.07, 0.07, 1.2, 20), c.steel, x, -0.4, s * 0.42, lift);
   }
   merge(door); merge(lift);
   front.remove(door);

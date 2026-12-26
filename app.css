@@ -60,6 +60,8 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:first-child { background: var(--sun); }
 .modes .tile:nth-child(2) { background: #ffc9de; }
 .modes .tile:nth-child(3) { background: #c5efb4; }
+.modes.two { max-width: 860px; margin: 6vh auto 0; }
+.modes.two .tile:nth-child(2) { background: #c5efb4; }
 .modes small { font-size: 18px; }
 
 /* ---------- coloring screen ---------- */
@@ -218,7 +220,7 @@ a.tile:active { transform: translateY(5px); }
 #bgo:active, #bpedal.held { transform: translateY(5px); box-shadow: 0 1px 0 #1c6b2c; }
 #bdash { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #bdash button { border-radius: 20px; background: #dcebf6; display: grid; place-items: center; }
-#bdash button:active, .night #blights, .playing #bradio { background: var(--sun); }
+#bdash button:active, #bdash .held, .night #blights, .playing #bradio { background: var(--sun); }
 #bdash svg { width: 68px; height: 68px; }
 #bhand { position: absolute; left: -17px; top: -4px; z-index: 7; width: 76px; pointer-events: none; }
 #bhand svg { display: block; filter: drop-shadow(0 5px 5px #0d2a4680); }

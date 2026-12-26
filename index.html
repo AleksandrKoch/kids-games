@@ -13,15 +13,15 @@
   <script>
     /* publish.sh puts the version here and into version.txt. A newer one on the site: fetch the page
        past the browser's memory and open it again. Only in the menus, never during a game. */
-    const VERSION = '127335c';
+    const VERSION = '0675884';
     async function update() {
-      if (VERSION === 'dev' || document.hidden || !/^#?$|^#(coloring|puzzle)$/.test(location.hash)) return;
+      if (VERSION === 'dev' || document.hidden || !/^#?$|^#(coloring|puzzle|build)$/.test(location.hash)) return;
       try {
         const r = await fetch('version.txt', { cache: 'no-store' }), v = r.ok && (await r.text()).trim();
         if (!v || v === VERSION || sessionStorage.updated === v) return;
         sessionStorage.updated = v;      // one try for each version
         await fetch(location.pathname, { cache: 'reload' });
-        if (/^#?$|^#(coloring|puzzle)$/.test(location.hash)) location.reload();
+        if (/^#?$|^#(coloring|puzzle|build)$/.test(location.hash)) location.reload();
       } catch (e) { /* no network: play on */ }
     }
     update();
@@ -31,7 +31,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
-  <link rel="stylesheet" href="app.css?v=127335c">
+  <link rel="stylesheet" href="app.css?v=0675884">
 </head>
 <body>
   <main id="menu"></main>
@@ -73,7 +73,7 @@
 
   <main id="build" hidden>
     <header>
-      <a class="btn" id="bback" href="#" aria-label="Back to the games"></a>
+      <a class="btn" id="bback" href="#build" aria-label="Back: car or truck"></a>
       <h1 id="bname">Build a car</h1>
       <button class="btn" id="blevel" aria-label="Choose how hard, start again"></button>
       <button class="btn" id="bhint" aria-label="Show me one step"></button>
@@ -129,19 +129,20 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=127335c"></script>
-  <script src="art-vehicles.js?v=127335c"></script>
-  <script src="art-animals.js?v=127335c"></script>
-  <script src="art-people.js?v=127335c"></script>
-  <script src="art-food.js?v=127335c"></script>
-  <script src="art-plants.js?v=127335c"></script>
-  <script src="art-buildings.js?v=127335c"></script>
-  <script src="art-places.js?v=127335c"></script>
-  <script src="sound.js?v=127335c"></script>
-  <script src="paint.js?v=127335c"></script>
-  <script src="puzzle.js?v=127335c"></script>
-  <script src="car.js?v=127335c"></script>
-  <script src="build.js?v=127335c"></script>
-  <script src="app.js?v=127335c"></script>
+  <script src="pictures.js?v=0675884"></script>
+  <script src="art-vehicles.js?v=0675884"></script>
+  <script src="art-animals.js?v=0675884"></script>
+  <script src="art-people.js?v=0675884"></script>
+  <script src="art-food.js?v=0675884"></script>
+  <script src="art-plants.js?v=0675884"></script>
+  <script src="art-buildings.js?v=0675884"></script>
+  <script src="art-places.js?v=0675884"></script>
+  <script src="sound.js?v=0675884"></script>
+  <script src="paint.js?v=0675884"></script>
+  <script src="puzzle.js?v=0675884"></script>
+  <script src="car.js?v=0675884"></script>
+  <script src="truck.js?v=0675884"></script>
+  <script src="build.js?v=0675884"></script>
+  <script src="app.js?v=0675884"></script>
 </body>
 </html>
