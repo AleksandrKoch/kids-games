@@ -7,6 +7,7 @@ const DRIVE_VIEW = { up: 10, back: 15.5, ahead: 7, lens: 43, far: 87, speed: 9 }
 const TILE = 12, ROAD = 3.5, LANE_X = 1.7;          // the world is laid in tiles; half the width of the road; the middle of a lane
 const LINE = 6, NOSE = 2, HALF_W = 0.95;             // the stop line is so far before the middle of the crossing; the own car: half its length and width
 const DRIVE_STOP = 180;                              // after so many seconds the game asks: more, or stop?
+const GREEN = 30, YELLOW = 2.5;                      // seconds; the green light does not wait for ever
 const SAME_PLACE = 3;                                // so many crossings in one place
 /* near: low things beside the road; mid: along the road; back: behind them. */
 const DRIVE_PLACES = [
@@ -187,11 +188,14 @@ class Drive {
     while (!this.ways.length || this.ways[this.ways.length - 1].X < this.s + 150) {
       const last = this.ways[this.ways.length - 1], n = last ? last.n + 1 : this.n0, i = last ? last.i + 5 + Math.floor(Math.random() * 2) : 5;
       const two = this.ways.slice(-2), kind = this.ways.length === 1 ? 'stop' : !last ? 'light' : two.length > 1 && two[0].kind === two[1].kind ? (last.kind === 'stop' ? 'light' : 'stop') : Math.random() < 0.5 ? 'stop' : 'light';
-      this.ways.push(this.fresh({ n, i, X: i * TILE, kind, green: kind === 'light' && !!last && !(last.kind === 'light' && last.green) && Math.random() < 0.35 }));
+      // red or green, half and half, but never more than three times the same
+      const old = this.colors ||= [], same = old.length > 2 && old.every(g => g === old[0]), green = kind === 'light' && (same ? !old[0] : Math.random() < 0.5);
+      if (kind === 'light') { old.push(green); if (old.length > 3) old.shift(); }
+      this.ways.push(this.fresh({ n, i, X: i * TILE, kind, green }));
     }
     while (this.ways.length && this.ways[0].X < this.s - 30) { const c = this.ways.shift(); for (const o of c.cars) o.o.removeFromParent(); }
   }
-  fresh(c) { for (const o of c.cars || []) o.o.removeFromParent(); return Object.assign(c, { cars: [], light: c.kind === 'light' ? (c.green ? 'g' : 'r') : '', clear: false, waiting: false, seen: 0, t: 0, awake: false, passed: false, hunter: null }); }
+  fresh(c) { for (const o of c.cars || []) o.o.removeFromParent(); return Object.assign(c, { cars: [], light: c.kind === 'light' ? (c.green ? 'g' : 'r') : '', clear: false, waiting: false, seen: 0, lit: 0, hold: 0, t: 0, awake: false, passed: false, hunter: null }); }
   next() { return this.ways.find(c => !c.passed); }
   strip(place, k, low) {
     const key = place.id + k + low;
@@ -244,7 +248,7 @@ class Drive {
 
   /* ---------- the crossings ---------- */
 
-  legal(c) { return c.light === 'g' || c.clear; }
+  legal(c) { return c.light === 'g' || c.light === 'y' || c.clear; }
   /* So far from the middle of a crossing a car is out of the picture: there it comes and goes. */
   edge(c) { return Math.min(110, Math.max(0, c.X - this.s + this.view.back) * Math.tan(this.camera.fov / 2 * RAD) * this.camera.aspect + 6); }
   newCar(c, dir, q) {
@@ -281,10 +285,17 @@ class Drive {
     const V = this.view.speed, ahead = c.X - this.s, front = ahead - LINE - NOSE, still = this.v < 0.05 && !this.go, free = this.legal(c);
     if (!c.awake && ahead < this.view.far + 20) { c.awake = true; if (free) for (const d of [1, -1]) this.newCar(c, d, -LINE - 2.4 - 1); else for (const [d, q] of [[1, -34], [-1, -20], [1, -6], [-1, 14]]) this.newCar(c, d, q); }
     if (!c.awake) return;
+    // green ends after half a minute, but not right before a car that is coming, nor when it is past the line
+    if (this.phase === 'drive' && !c.passed && !c.clear && ahead < this.view.far && (c.light === 'g' || c.light === 'y')) {
+      c.lit += dt;
+      if (c.light === 'g' && c.lit > GREEN && front > 0 && !(this.go && front < 45)) { c.light = 'y'; c.lit = 0; this.el.go.classList.remove('ready'); }
+      else if (c.light === 'y' && c.lit > YELLOW) { if (front <= 0) c.clear = true; else Object.assign(c, { green: false, waiting: false, seen: 0, pause: 0, t: 0.5, hold: 5 }); c.light = 'r'; c.lit = 0; }
+    }
     // the child has stopped: two more pass, then it is free
     if (!c.passed && !free && this.phase === 'drive' && still && (c.kind === 'light' ? front < 45 : front < 22)) c.waiting = true;
     const coming = c.cars.filter(o => o.q < 5).length;
-    if (c.waiting && !free && still && c.seen > 1 && !coming) { c.pause = (c.pause || 0) + dt; if (c.pause > 0.5) { c.pause = 0; if (c.kind === 'light') { c.light = 'g'; Sound.tone('sine', 660, 660, 0, 0.25, 0.08); Sound.tone('sine', 880, 880, 0.14, 0.35, 0.08); } else c.clear = true; } }
+    if (!free) c.hold -= dt;      // red again: at least five seconds
+    if (c.waiting && !free && still && c.seen > 1 && !coming && c.hold <= 0) { c.pause = (c.pause || 0) + dt; if (c.pause > 0.5) { c.pause = 0; if (c.kind === 'light') { c.light = 'g'; c.lit = 0; Sound.tone('sine', 660, 660, 0, 0.25, 0.08); Sound.tone('sine', 880, 880, 0.14, 0.35, 0.08); } else c.clear = true; } }
     if (!free && this.phase === 'drive' && (c.t -= dt) <= 0 && !(c.waiting && c.seen + coming > 1)) { const d = Math.random() < 0.5 ? 1 : -1, from = -Math.max(40, this.edge(c)); if (!c.cars.some(o => o.dir === d && o.q < from + 10)) this.newCar(c, d, from); c.t = 1.5 + Math.random() * 2; }
     if (c.passed && ahead < -LINE - NOSE - 2) c.open = true;
     const plot = this.hunt(c);
@@ -295,7 +306,7 @@ class Drive {
         if (o === c.hunter) want = o.want; else if (c.hunter && c.hunter.dir === dir && o.q > c.hunter.q) want = Math.max(V, c.hunter.v);
         else {
           let room = 1e9;
-          if (c.light === 'g' && !c.open && o.q + o.half < -LINE + 0.3) room = -LINE - 0.4 - o.half - o.q;
+          if (c.light && free && !c.open && o.q + o.half < -LINE + 0.3) room = -LINE - 0.4 - o.half - o.q;
           if (this.phase !== 'drive' && this.phase !== 'ask' && c === this.at && o.q < 0) room = o.q < -9 ? Math.min(room, -9 - o.q) : 0;
           if (i) room = Math.min(room, list[i - 1].q - list[i - 1].half - o.half - 1.4 - o.q);
           want = Math.min(want, Math.sqrt(2 * 7 * Math.max(0, room)));
@@ -412,7 +423,7 @@ class Drive {
     if (this.phase === 'drive') {
       this.time += dt; this.idle += dt;
       // it may go, but has been standing for a while: the button moves
-      if (!this.go && this.v === 0 && !this.el.go.classList.contains('ready') && this.idle > (this.legal(c) ? 7 : this.time < 12 ? 1.5 : 1e9) && (this.legal(c) || !c.waiting)) this.el.go.classList.add('ready');
+      if (!this.go && this.v === 0 && !this.el.go.classList.contains('ready') && this.idle > (this.legal(c) ? 7 : this.time < 12 ? 1.5 : 1e9) && c.light !== 'y' && (this.legal(c) || !c.waiting)) this.el.go.classList.add('ready');
       const last = this.ways.filter(w => w.passed).pop();
       if (this.time > DRIVE_STOP && this.v > 1 && c.X - this.s > 34 && (!last || this.s - last.X > 10)) this.ask();
     }
