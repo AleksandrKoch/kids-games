@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = '7e471f5', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = '92b283b', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=7e471f5">
+  <link rel="stylesheet" href="app.css?v=92b283b">
 </head>
 <body>
   <main id="menu"></main>
@@ -262,31 +262,31 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=7e471f5"></script>
-  <script src="art-vehicles.js?v=7e471f5"></script>
-  <script src="art-animals.js?v=7e471f5"></script>
-  <script src="art-people.js?v=7e471f5"></script>
-  <script src="art-food.js?v=7e471f5"></script>
-  <script src="art-plants.js?v=7e471f5"></script>
-  <script src="art-buildings.js?v=7e471f5"></script>
-  <script src="art-places.js?v=7e471f5"></script>
-  <script src="sound.js?v=7e471f5"></script>
-  <script src="paint.js?v=7e471f5"></script>
-  <script src="puzzle.js?v=7e471f5"></script>
-  <script src="car.js?v=7e471f5"></script>
-  <script src="truck.js?v=7e471f5"></script>
-  <script src="plane.js?v=7e471f5"></script>
-  <script src="house.js?v=7e471f5"></script>
-  <script src="steam.js?v=7e471f5"></script>
-  <script src="train.js?v=7e471f5"></script>
-  <script src="city.js?v=7e471f5"></script>
-  <script src="build.js?v=7e471f5"></script>
-  <script src="drive.js?v=7e471f5"></script>
-  <script src="words.js?v=7e471f5"></script>
-  <script src="words-more.js?v=7e471f5"></script>
-  <script src="write.js?v=7e471f5"></script>
-  <script src="photos.js?v=7e471f5"></script>
-  <script src="stickers.js?v=7e471f5"></script>
-  <script src="app.js?v=7e471f5"></script>
+  <script src="pictures.js?v=92b283b"></script>
+  <script src="art-vehicles.js?v=92b283b"></script>
+  <script src="art-animals.js?v=92b283b"></script>
+  <script src="art-people.js?v=92b283b"></script>
+  <script src="art-food.js?v=92b283b"></script>
+  <script src="art-plants.js?v=92b283b"></script>
+  <script src="art-buildings.js?v=92b283b"></script>
+  <script src="art-places.js?v=92b283b"></script>
+  <script src="sound.js?v=92b283b"></script>
+  <script src="paint.js?v=92b283b"></script>
+  <script src="puzzle.js?v=92b283b"></script>
+  <script src="car.js?v=92b283b"></script>
+  <script src="truck.js?v=92b283b"></script>
+  <script src="plane.js?v=92b283b"></script>
+  <script src="house.js?v=92b283b"></script>
+  <script src="steam.js?v=92b283b"></script>
+  <script src="train.js?v=92b283b"></script>
+  <script src="city.js?v=92b283b"></script>
+  <script src="build.js?v=92b283b"></script>
+  <script src="drive.js?v=92b283b"></script>
+  <script src="words.js?v=92b283b"></script>
+  <script src="words-more.js?v=92b283b"></script>
+  <script src="write.js?v=92b283b"></script>
+  <script src="photos.js?v=92b283b"></script>
+  <script src="stickers.js?v=92b283b"></script>
+  <script src="app.js?v=92b283b"></script>
 </body>
 </html>

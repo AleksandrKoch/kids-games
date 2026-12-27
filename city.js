@@ -52,8 +52,9 @@ function districtPlots(n) {
 
 /* Streets lie between the plots; crossings i = 0..6, j = 0..5. Directions: 0 right, 1 near, 2 left, 3 far. Cars keep to the
    right side. A car turns left only where nobody can come towards it, so with the lights no two ways ever cross.
-   Every street goes on out of the city. A car that leaves drives on until nobody sees it, then it comes in on another road. */
+   Every street leads to the edge of the board. A car that leaves drives over the edge, then it comes in on another road. */
 const LANE = 0.42, BOX = 1.25, EDGE = CP - 2 * BOX, CAR_V = 2, HALT = 0.5;
+const BOARD_RIM = 5.5, B_X = C_COLS * CP / 2 + BOARD_RIM, B_Z = C_ROWS * CP / 2 + BOARD_RIM;      // the board: how far it goes on around the outer streets, and its edges
 const inTown = (i, j) => i >= 0 && j >= 0 && i <= C_COLS && j <= C_ROWS;
 const LIGHT = { green: 5, yellow: 1.3, red: 1.2 };      // red: both ways wait until the crossing is empty
 class Traffic {
@@ -245,6 +246,8 @@ class City {
     studio.add(new T.Mesh(new T.SphereGeometry(20, 24, 16), flat('#b4c8da', 0.8)));
     for (const [x, y, z, k] of [[0, 14, 0, 4.5], [13, 7, 6, 3], [-13, 7, -6, 2.5]]) { const m = new T.Mesh(new T.PlaneGeometry(11, 7), flat('#fff', k)); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); }
     const pm = new T.PMREMGenerator(r), env = pm.fromScene(studio, 0.03).texture; pm.dispose();
+    // whatever drives over the edge of the board is cut off there: it disappears bit by bit
+    r.clippingPlanes = [[1, 0, B_X], [-1, 0, B_X], [0, 1, B_Z], [0, -1, B_Z]].map(([x, z, far]) => new T.Plane(new T.Vector3(x, 0, z), far + 0.01));
     const s = this.scene = new T.Scene(), sun = this.sun = new T.DirectionalLight('#fff4e2', 2.1);
     s.background = new T.Color('#a9dcf7'); s.environment = env; s.environmentIntensity = 0.6;
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.05;
@@ -308,13 +311,13 @@ class City {
     const T = this.T, K = this.K, { M, B, group } = K, look = DISTRICTS[n % DISTRICTS.length], houses = this.state.towns[n], rnd = trainRandom(n * 31 + 7), still = group(), root = new T.Group(), W = C_COLS * CP, D = C_ROWS * CP, things = [];
     this.dispose(this.town?.root);
     const thing = (kind, x, z, s) => { const [name, h, o] = K.make[kind](trainRandom(rnd.int(1, 1e6))); o.position.set(x, 0.03, z); o.scale.setScalar(s); still.add(o); things.push({ name, at: new T.Vector3(x, 0, z), h: h * s }); };
-    // the land and the roads go on in all directions, farther than anybody sees
-    const FAR = 150, dash = (x, z, turned) => still.add(K.mesh(new T.PlaneGeometry(turned ? 0.07 : 0.5, turned ? 0.5 : 0.07).rotateX(-Math.PI / 2), M.line, x, 0.038, z));
-    still.add(B(W + 2 * FAR, 0.5, D + 2 * FAR, K.ground(look.ground), 0, -0.25, 0, 0));
-    for (let j = 0; j <= C_ROWS; j++) for (let k = 2; k < 80; k++) for (const e of [-1, 1]) dash(e * (W / 2 + k), (j - C_ROWS / 2) * CP, false);
-    for (let i = 0; i <= C_COLS; i++) for (let k = 2; k < 80; k++) for (const e of [-1, 1]) dash((i - C_COLS / 2) * CP, e * (D / 2 + k), true);
-    for (let j = 0; j <= C_ROWS; j++) still.add(B(W + 2 * FAR, 0.03, 1.9, M.asphalt, 0, 0.012, (j - C_ROWS / 2) * CP, 0));
-    for (let i = 0; i <= C_COLS; i++) still.add(B(1.9, 0.03, D + 2 * FAR, M.asphalt, (i - C_COLS / 2) * CP, 0.014, 0, 0));
+    // the board; the roads lead to its very edge
+    const dash = (x, z, turned) => still.add(K.mesh(new T.PlaneGeometry(turned ? 0.07 : 0.5, turned ? 0.5 : 0.07).rotateX(-Math.PI / 2), M.line, x, 0.038, z));
+    still.add(B(2 * B_X, 0.5, 2 * B_Z, K.ground(look.ground), 0, -0.25, 0, 0));
+    for (let j = 0; j <= C_ROWS; j++) for (let k = 2; k < BOARD_RIM; k++) for (const e of [-1, 1]) dash(e * (W / 2 + k), (j - C_ROWS / 2) * CP, false);
+    for (let i = 0; i <= C_COLS; i++) for (let k = 2; k < BOARD_RIM; k++) for (const e of [-1, 1]) dash((i - C_COLS / 2) * CP, e * (D / 2 + k), true);
+    for (let j = 0; j <= C_ROWS; j++) still.add(B(2 * B_X, 0.03, 1.9, M.asphalt, 0, 0.012, (j - C_ROWS / 2) * CP, 0));
+    for (let i = 0; i <= C_COLS; i++) still.add(B(1.9, 0.03, 2 * B_Z, M.asphalt, (i - C_COLS / 2) * CP, 0.014, 0, 0));
     const T0 = new Traffic(n + 5, 12, this.streets(n)), at = (i, j) => [(i - C_COLS / 2) * CP, (j - C_ROWS / 2) * CP];
     for (let i = 0; i <= C_COLS; i++) for (let j = 0; j <= C_ROWS; j++) {
       const [x, z] = at(i, j);
@@ -335,10 +338,10 @@ class City {
       const pond = K.make.pond()[2]; pond.position.set(p.x, 0.05, p.z); pond.scale.setScalar(1.9); still.add(pond); things.push({ name: 'Park', at: new T.Vector3(p.x, 0, p.z), h: 1.2 });
       for (const [a, b] of [[-1.7, -1.7], [1.7, -1.6], [-1.7, 1.6], [1.75, 1.7]]) thing(rnd.pick(look.trees), p.x + a, p.z + b, 1.15);
     });
-    // trees around the city, many at its edge and fewer farther out, never on a road
-    for (let k = 0, left = 48; k < 900 && left; k++) {
-      const x = (rnd() - 0.5) * (W + 90), z = (rnd() - 0.5) * (D + 90), out = Math.max(Math.abs(x) - W / 2, Math.abs(z) - D / 2), near = (v, size) => Math.abs(v) < size / 2 + 1.8 && Math.abs(((v + size / 2) % CP + CP) % CP - CP / 2) > CP / 2 - 1.8;
-      if (out < 2 || rnd() > Math.exp(-out / 18) || near(x, W) || near(z, D)) continue;
+    // trees around the city, never on a road
+    for (let k = 0, left = 30; k < 900 && left; k++) {
+      const x = (rnd() - 0.5) * 2 * (B_X - 0.8), z = (rnd() - 0.5) * 2 * (B_Z - 0.8), out = Math.max(Math.abs(x) - W / 2, Math.abs(z) - D / 2), near = (v, size) => Math.abs(v) < size / 2 + 1.8 && Math.abs(((v + size / 2) % CP + CP) % CP - CP / 2) > CP / 2 - 1.8;
+      if (out < 2 || near(x, W) || near(z, D)) continue;
       thing(rnd.pick(look.trees), x, z, 1 + 0.25 * rnd()); left--;
     }
     root.add(K.merge(still));
@@ -443,8 +446,9 @@ class City {
     const d = t.bay.d;
     t.o.position.set(t.bay.x + SIDE_C[d] * t.s, 0.03, t.bay.z + SIDE_R[d] * t.s); t.o.updateMatrixWorld(true);
   }
-  /* Is anything of a car or a truck at this place on the screen? */
+  /* Is anything of a car or a truck at this place on the board and on the screen? */
   seen(x, z) {
+    if (Math.abs(x) > B_X + 1.7 || Math.abs(z) > B_Z + 1.7) return false;
     const V = this.T.Vector3, c = this.camera;
     for (const a of [-1.7, 0, 1.7]) for (const b of [-1.7, 0, 1.7]) for (const y of [0, 1.4]) {
       const p = new V(x + a, y, z + b).applyMatrix4(c.matrixWorldInverse);
@@ -452,7 +456,7 @@ class City {
     }
     return false;
   }
-  /* A truck comes from outside the picture, but not from farther than needed: the child waits for it. */
+  /* A truck comes over the edge of the board or from outside the picture, but not from farther than needed: the child waits for it. */
   comeFrom(bay) {
     if (!this.goal || !this.cam) return -9;
     let s = -8;
@@ -917,7 +921,7 @@ class City {
   /* Where the camera should be: as near as the site, or the whole city, fits. */
   aim() {
     if (!this.site || !this.w) return;
-    const V = (x, y, z) => new this.T.Vector3(x, y, z), near = this.phase === 'build' || this.phase === 'done', { p, top } = this.site, W = C_COLS * CP / 2 + 2.4, D = C_ROWS * CP / 2 + 2.4;
+    const V = (x, y, z) => new this.T.Vector3(x, y, z), near = this.phase === 'build' || this.phase === 'done', { p, top } = this.site, W = B_X, D = B_Z;
     const g = near ? { x: p.x + 0.1, y: (top + 1.4) * 0.5, z: p.z + 1, side: 0.1, up: 0.62 } : { x: 0, y: 0, z: 1.2, side: 0.16, up: 0.76 };
     const at = near ? [V(p.x - 2.5, 0, p.z + 4.5), V(p.x + 2.5, 0, p.z + 4.5), V(p.x - (this.bays.length > 3 ? 3.7 : 2.9), 0, p.z + 1), V(p.x + 4.4, 0, p.z + 1), V(p.x - 1.7, top + 3.3, p.z - 1.5), V(p.x + 2.6, top + 2.2, p.z)] : [V(-W, 0, D), V(W, 0, D), V(-W, 2, -D), V(W, 2, -D)], was = this.cam;
     let hi = 60;
