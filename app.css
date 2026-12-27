@@ -67,8 +67,10 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:nth-child(4) { background: #cfe3ff; }
 .modes .tile:nth-child(5) { background: #ffd9a8; }
 .modes .tile:nth-child(6) { background: #d9d2f7; }
+.modes .tile:nth-child(7) { background: #c3f0ea; }
 .home .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1040px; margin-inline: auto; }
-.home .modes .tile { width: min(320px, calc(50% - 10px)); }
+.home .modes .tile { width: min(245px, calc(33.3% - 14px)); }
+@media (max-width: 600px) { .home .modes .tile { width: calc(50% - 10px); } }
 .home .modes .tile { padding: 14px; font-size: 28px; }
 .home .modes .tile svg { max-height: min(24vh, 190px); }
 .modes small { font-size: 18px; }
@@ -289,7 +291,7 @@ a.tile:active { transform: translateY(5px); }
 #tdrag { position: absolute; left: 0; top: 0; width: 120px; height: 120px; z-index: 6; pointer-events: none; }
 #thand { position: absolute; left: -17px; top: -4px; z-index: 7; width: 76px; pointer-events: none; transform-origin: 25% 5%; }
 #thand svg { display: block; filter: drop-shadow(0 5px 5px #0d2a4680); }
-.help { height: 72px; width: 78px; padding: 3px; margin-block: -9px; } .help svg { height: 64px; display: block; }
+.help { height: 72px; width: 78px; padding: 3px; margin-block: -9px; } .help svg { width: 66px; height: 64px; display: block; }
 .help[aria-pressed=true] { background: var(--sun); } .help.wave { animation: sway 1.7s; }
 [data-free="1"] .help, main:not([data-phase=build]) > header > .help { visibility: hidden; }
 .step { position: absolute; right: 14px; top: 14px; z-index: 3; width: 104px; height: 104px; padding: 12px; border-radius: 30px; background: var(--sun); box-shadow: 0 6px 0 #d99a00, 0 10px 18px #0d2a4666; display: none; }
@@ -397,6 +399,41 @@ dialog div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
 #dtune { position: absolute; left: 12px; top: 12px; z-index: 4; width: 250px; padding: 10px 14px; border-radius: 18px; background: #ffffffe0; font-size: 15px; }
 #dtune label { display: block; } #dtune b { float: right; } #dtune input { width: 100%; height: 26px; margin: 0; touch-action: pan-x; } #dtune p { display: flex; justify-content: space-between; margin: 4px 0 0; } #dtune p button { padding: 6px 16px; border-radius: 12px; background: var(--sun); }
 @media (orientation: portrait), (max-width: 760px) { .pedal { width: 138px; height: 138px; } }
+
+/* ---------- writing game ---------- */
+#write {
+  position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden; grid-template: "top" auto "desk" minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+#write header { display: flex; align-items: center; gap: 10px; }
+#write h1 { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
+#write:not([data-phase=write]) > header > .help { visibility: hidden; } #write[data-phase=write] > header > .help { visibility: visible; }
+#wdesk { position: relative; background: #fff; border-radius: 24px; overflow: hidden; touch-action: none; }
+#wword { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transition: height .6s cubic-bezier(.3, .9, .4, 1); fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+[data-phase=done] #wword { height: 30%; }
+#wword .lines { stroke: #cfe3f3; stroke-width: 1.6; } #wword .rim { stroke: #b4cde2; } #wword .rim.now { stroke: #1f6fb0; } #wword .track { stroke: #f3f9fe; }
+#wword .trail { stroke: #22223b; stroke-width: 3; opacity: .4; } #wword .trail.gone { opacity: 0; transition: opacity .6s; }
+#wword .arrow { stroke: #1f6fb0; stroke-width: 3.6; } #wword .dot { fill: var(--sun); stroke: #22223b; stroke-width: 1.8; } #wword .ghost { fill: var(--sun); fill-opacity: .8; stroke: #22223b; stroke-width: 1.8; }
+#wword .ink.ready path { animation: wink .5s; } @keyframes wink { 40% { stroke-width: 20; } }
+[data-phase=done] #wword :is(.rim, .track, .lines) { opacity: 0; transition: opacity .3s; }
+#wart { position: absolute; left: 50%; top: 31%; height: 66%; aspect-ratio: 1; translate: -50% 0; padding: 0; border-radius: 30px; overflow: hidden; background: #eaf6ff; animation: wpop .6s cubic-bezier(.2, 1.5, .4, 1); }
+#wart svg { display: block; width: 100%; height: 100%; } @keyframes wpop { from { transform: scale(0); } }
+#wnext { position: absolute; right: 26px; bottom: 26px; width: 128px; height: 128px; padding: 0; border-radius: 50%; background: var(--green); color: #fff; box-shadow: 0 7px 0 #1c6b2c; place-items: center; animation: rise .5s, ready 1.3s .8s infinite; }
+#wnext:not([hidden]) { display: grid; } #wnext svg { width: 76px; height: 76px; }
+@media (max-aspect-ratio: 1/1) { #wart { top: 32%; height: auto; width: min(74%, 520px); } #wnext { right: 50%; margin-right: -64px; } }
+.on [class^="w-"] { animation: 1s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+.on .w-hop { animation-name: whop; } @keyframes whop { 45% { transform: translateY(-9%); } }
+.on .w-wag { animation-name: wwag; transform-origin: 50% 100%; } @keyframes wwag { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+.on .w-sway { animation-name: wsway; animation-duration: 1.6s; } @keyframes wsway { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+.on .w-swing { animation-name: wswing; transform-origin: 50% 0; } @keyframes wswing { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+.on .w-spin { animation: wspin 3s ease-in-out; } @keyframes wspin { to { transform: rotate(360deg); } }
+.on .w-slide { animation-name: wslide; } @keyframes wslide { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+.on .w-fall { animation-name: wfall; } @keyframes wfall { 0% { transform: translateY(-14px); opacity: .2; } 60% { transform: none; opacity: 1; } }
+.on .w-up { animation-name: wup; } @keyframes wup { 0% { transform: translateY(14px); opacity: .3; } 60% { transform: none; opacity: 1; } }
+.on .w-beat { animation-name: wbeat; } @keyframes wbeat { 45% { transform: scale(1.09); } }
+.on .w-shake { animation: wshake .5s ease-in-out 6; } @keyframes wshake { 25% { transform: translateX(-2.5px); } 75% { transform: translateX(2.5px); } }
+.on .w-zz { animation-name: wup; animation-duration: 1.6s; }
+@media (prefers-reduced-motion: reduce) { .on [class^="w-"] { animation: none; } }
 
 /* The whole game is on the device: it opens without internet. */
 .kept-mark { display: none; position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); align-items: center; gap: 8px; color: #fff; font-size: 15px; opacity: .9; } .kept .kept-mark { display: flex; } .kept-mark svg { width: 34px; height: 34px; }

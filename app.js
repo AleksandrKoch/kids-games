@@ -1,6 +1,7 @@
 /* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
+   #write: the writing game: words in a new random order every time, nothing is saved.
    #drive: the driving game, saved as drive; #drive-tune: the same with sliders for the camera.
    #city: the city game, saved as city; #city-full: a full district by chance, to try the speed, not saved.
    #railway: the train game, saved as railway (train is a picture).
@@ -158,6 +159,10 @@ addEventListener('click', e => {
 /* ---------- menus ---------- */
 
 const homeArt = {
+  write: `<svg viewBox="0 0 300 200" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M14 154h272" stroke="#9cc4e4" stroke-width="5"/><path d="M14 90h272" stroke="#9cc4e4" stroke-width="5" stroke-dasharray="10 12"/>
+    <g stroke="#22223b" stroke-width="30"><path d="M94 104a30 32 0 10 0 36M96 90v64M134 26v128M134 122a30 32 0 1060 0 30 32 0 10-60 0M276 100a30 32 0 100 44"/></g>
+    <g stroke="#fff" stroke-width="20"><path d="M276 100a30 32 0 100 44M134 122a30 32 0 1060 0 30 32 0 10-60 0M134 26v128"/></g><path d="M94 104a30 32 0 10 0 36M96 90v64" stroke="#ef3e36" stroke-width="20"/><path d="M134 26v84" stroke="#2f7de0" stroke-width="20"/></g>
+    <g transform="translate(134 110) rotate(38)" stroke="#22223b" stroke-width="5" stroke-linejoin="round"><path d="M0 0l-13-30h26z" fill="#ffd2ad"/><path d="M-13-30v-66h26v66z" fill="#ffd23f"/><path d="M-13-96v-14h26v14z" fill="#ff9db5"/></g></svg>`,
   drive: `<svg viewBox="0 0 300 200" aria-hidden="true"><path d="M112 12h76l92 178H20z" fill="#5d6470" stroke="#22223b" stroke-width="5" stroke-linejoin="round"/><path d="M150 24v16M150 56v20" stroke="#ffd23f" stroke-width="7" stroke-linecap="round"/><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
     <path d="M102 128l10-30q3-8 12-8h52q9 0 12 8l10 30q8 3 8 12v32H94v-32q0-9 8-12z" fill="#ef3e36"/><path d="M116 124l8-22h52l8 22z" fill="#c9ecff"/><path d="M100 172h22v14h-22zM178 172h22v14h-22z" fill="#3a3f4d"/><path d="M102 142h20v12h-20zM178 142h20v12h-20z" fill="#ffd23f"/><path d="M134 146h32v14h-32z" fill="#fff"/>
     <path d="M250 74v100" /><path d="M236 22h28l20 20v28l-20 20h-28l-20-20V42z" fill="#d6202a"/><path d="M50 84v90"/><path d="M34 14h32v72H34z" fill="#3a3f4d"/></g><circle cx="50" cy="28" r="8.500" fill="#ff4a3a"/><circle cx="50" cy="50" r="8.500" fill="#7a6420"/><circle cx="50" cy="72" r="8.500" fill="#1f6b34"/><path d="M233 56h34" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>`,
@@ -196,7 +201,8 @@ function showHome() {
     <a class="tile" href="#build">${homeArt.build}Build</a>
     <a class="tile" href="#railway">${homeArt.train}Train</a>
     <a class="tile" href="#city">${homeArt.city}City</a>
-    <a class="tile" href="#drive">${homeArt.drive}Drive</a></div>
+    <a class="tile" href="#drive">${homeArt.drive}Drive</a>
+    <a class="tile" href="#write">${homeArt.write}Write</a></div>
     <div class="kept-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="4" width="30" height="40" rx="6"/><path d="M16 24l6 6 11-12"/></svg>Works without internet</div></div>`;
 }
 
@@ -704,6 +710,16 @@ $('dagain').onclick = () => driving.again();
   show();
 }
 
+/* ---------- writing ---------- */
+
+let words = false;
+const writing = new Write({ root: $('write'), desk: $('wdesk'), svg: $('wword'), art: $('wart'), next: $('wnext'), help: $('whelp') }, {
+  say: text => say(text, true),
+  load: text => Sound.voice(voiceFile(text)).catch(() => {}),
+  done: () => Sound.snap(),
+});
+$('wback').innerHTML = ICON.back; $('whelp').innerHTML = ICON.help; $('wnext').innerHTML = ICON.next;
+
 /* ---------- router ---------- */
 
 const route = () => location.hash.slice(1);
@@ -714,7 +730,7 @@ function go() {
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
   const make = /^build-(car|truck|house|plane)$/.exec(r)?.[1];
-  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune)?$/.test(r); $('drive').hidden = !road; $('menu').hidden = !!p || !!make || r === 'railway' || town || road;
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune)?$/.test(r); $('drive').hidden = !road; $('write').hidden = r !== 'write'; $('menu').hidden = r === 'write' || !!p || !!make || r === 'railway' || town || road;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
@@ -725,6 +741,8 @@ function go() {
   if (make) { if (!building) openBuild(make); return; }
   if (cities && cities !== r) { cities = null; city.close(); }
   if (roads && roads !== r) { roads = null; driving.close(); }
+  if (words && r !== 'write') { words = false; writing.close(); Sound.hush(); }
+  if (r === 'write') { if (!words) { words = true; writing.open(); } return; }
   if (road) { if (!roads) openDrive(r); return; }
   if (r === 'railway') { if (!trains) openTrain(); return; }
   if (town) { if (!cities) openCity(r); return; }
