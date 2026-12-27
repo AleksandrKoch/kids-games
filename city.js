@@ -3,8 +3,8 @@
 
 const CITY_LEVELS = [
   { count: [4, 6] },      // not offered any more: only small houses of #city-full
-  { name: 'House', count: [8, 12] },
-  { name: 'Tall house', count: [13, 18], front: true },     // the picture shows only the front
+  { name: 'House', count: [8, 12], deep: 0.4 },
+  { name: 'Tall house', count: [13, 18], deep: 0.6 },     // deep: how often a house is two rows thick
   { name: 'Free play', free: true },
 ];
 const CP = 7, C_COLS = 6, C_ROWS = 5;            // the size of a plot with its streets, and the plots of a district
@@ -23,9 +23,9 @@ const DISTRICTS = [
 /* A house by chance: { w, d, cells: [[x, y, z, 'w|b|d|r|f', colour]] } in the order in which it can be built.
    The back row has the colours of the front row, so the picture tells everything. */
 function planHouse(seed, level) {
-  const rnd = trainRandom(seed), { count: [min, max], front } = CITY_LEVELS[level];
+  const rnd = trainRandom(seed), { count: [min, max], deep } = CITY_LEVELS[level];
   for (;;) {
-    const w = level === 2 ? 3 : rnd.int(2, 3), d = level && rnd() < (front ? 0.6 : 0.4) ? 2 : 1, top = level ? rnd.int(2, 5) : rnd.int(1, 2);
+    const w = level === 2 ? 3 : rnd.int(2, 3), d = level && rnd() < deep ? 2 : 1, top = level ? rnd.int(2, 5) : rnd.int(1, 2);
     const heights = Array.from({ length: w }, () => level && rnd() < 0.45 ? rnd.int(1, top) : top), n = heights.reduce((s, h) => s + (h + 1) * d, 0);
     if (n < min || n > max) continue;
     const bag = [...WALLS], cs = Array.from({ length: level === 2 ? 3 : level ? 2 : rnd.int(1, 2) }, () => bag.splice(rnd.int(0, bag.length - 1), 1)[0]), pattern = rnd.int(0, 4), k = cs.length;
@@ -330,7 +330,8 @@ class City {
     this.rest = new T.Vector3(p.x + 1.6, s.top + 0.9, p.z + 1.3); this.hook = this.rest.clone(); this.speed = new T.Vector3(); this.job = null; this.setCrane();
     for (const cell of st.put) this.set(cell);
     this.el.card.hidden = s.free;
-    if (!s.free) { const o = K.house(s.goal, false), h = s.top, front = CITY_LEVELS[st.level].front; this.el.card.firstElementChild.src = this.shot(o, 300, 320, front ? [0, h * 0.5 + 0.6, 30] : [6, h * 0.5 + 6.5, 13], [0, h * 0.46, 0], front ? 2.2 * Math.max(h, 3.6) : 3.9 * Math.max(h, 3.2) + 3); this.dispose(o); }
+    /* the picture is always a little from the side, so it shows whether the house is one or two rows thick */
+    if (!s.free) { const o = K.house(s.goal, false), h = s.top; this.el.card.firstElementChild.src = this.shot(o, 300, 320, [6, h * 0.5 + 6.5, 13], [0, h * 0.46, 0], 3.9 * Math.max(h, 3.2) + 3); this.dispose(o); }
     // each in the lane of its way, and never with the cab towards the viewer: it would hide the blocks
     const all = [{ x: 1.6, z: 3.92, d: 0 }, { x: -1.5, z: 3.08, d: 2 }, { x: 3.92, z: 0.2, d: 3 }, { x: -3.08, z: 0.4, d: 3 }];
     for (const t of this.fleet || []) this.dispose(t.o);
