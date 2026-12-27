@@ -51,8 +51,10 @@ function districtPlots(n) {
 /* ---------- traffic ---------- */
 
 /* Streets lie between the plots; crossings i = 0..6, j = 0..5. Directions: 0 right, 1 near, 2 left, 3 far. Cars keep to the
-   right side. A car turns left only where nobody can come towards it, so with the lights no two ways ever cross. */
+   right side. A car turns left only where nobody can come towards it, so with the lights no two ways ever cross.
+   Every street goes on out of the city. A car that leaves drives on until nobody sees it, then it comes in on another road. */
 const LANE = 0.42, BOX = 1.25, EDGE = CP - 2 * BOX, CAR_V = 2, HALT = 0.5;
+const inTown = (i, j) => i >= 0 && j >= 0 && i <= C_COLS && j <= C_ROWS;
 const LIGHT = { green: 5, yellow: 1.3, red: 1.2 };      // red: both ways wait until the crossing is empty
 class Traffic {
   constructor(seed, cars, shut = []) {
@@ -79,7 +81,7 @@ class Traffic {
   /* Is no car left on the closed streets? */
   empty() { return !this.cars.some(c => this.closed.get(this.name(c.i, c.j, c.d)) === 2 || (c.turning && this.closed.get(this.name(c.ci, c.cj, c.to)) === 2)); }
   open(i, j, d) { return this.street(i, j, d) && !this.closed.has(this.name(i, j, d)); }
-  street(i, j, d) { const a = i + SIDE_C[d], b = j + SIDE_R[d]; return i >= 0 && j >= 0 && i <= C_COLS && j <= C_ROWS && a >= 0 && b >= 0 && a <= C_COLS && b <= C_ROWS; }
+  street(i, j, d) { const a = i + SIDE_C[d], b = j + SIDE_R[d]; return inTown(i, j) || inTown(a, b); }
   /* A light stands where at least three streets meet. */
   hasLight(i, j) { return [0, 1, 2, 3].filter(d => this.street(i, j, d)).length > 2; }
   /* 'g', 'y' or 'r' for cars that come in direction d. Neighbouring crossings change by turns. */
@@ -90,15 +92,28 @@ class Traffic {
   /* A car is on the street from crossing i, j in direction d, or turning from it into direction to at the crossing ci, cj. */
   choose(c) {
     c.ci = c.i + SIDE_C[c.d]; c.cj = c.j + SIDE_R[c.d];
-    const right = (c.d + 1) % 4, left = (c.d + 3) % 4, ways = [c.d, c.d, right].filter(d => this.open(c.ci, c.cj, d));
+    if (!inTown(c.ci, c.cj)) { c.to = c.d; return; }      // out of the city
+    const right = (c.d + 1) % 4, left = (c.d + 3) % 4, ways = [c.d, inTown(c.ci + SIDE_C[c.d], c.cj + SIDE_R[c.d]) ? c.d : right, right].filter(d => this.open(c.ci, c.cj, d));
     if (this.open(c.ci, c.cj, left) && !this.open(c.ci, c.cj, c.d)) ways.push(left, left);      // no street ahead: nobody comes from there
     for (const k of [1, 2]) if (!ways.length) ways.push(...[c.d, right, left].filter(d => this.closed.get(this.name(c.ci, c.cj, d)) === k));      // out of a street that has just been closed
     c.to = this.rnd.pick(ways);
     c.len = c.to === c.d ? 2 * BOX : Math.PI / 2 * (c.to === right ? BOX - LANE : BOX + LANE);
   }
+  /* seen(x, z): can the child see this place? Until the game says so, a road ends after 30 units. */
+  far(c) { const p = this.where(c); return this.seen ? c.s > 4 && (c.s > 90 || !this.seen(p.x, p.z)) : c.s > 30; }
+  /* A car that is out of sight comes in on another road, from where nobody sees it either. */
+  comeIn(c) {
+    const d = this.rnd.int(0, 3), i = d === 0 ? -1 : d === 2 ? C_COLS + 1 : this.rnd.int(0, C_COLS), j = d === 1 ? -1 : d === 3 ? C_ROWS + 1 : this.rnd.int(0, C_ROWS), n = { ...c, i, j, d, s: EDGE - 4, turning: false };
+    while (n.s > -90) { const p = this.where(n); if (this.seen ? !this.seen(p.x, p.z) : n.s < -20) break; n.s -= 2; }
+    const p = this.where(n);
+    if (this.cars.some(o => o !== c && o.i === i && o.j === j && o.d === d && Math.abs(o.s - n.s) < 4) || this.trucks.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 5)) return;      // later
+    Object.assign(c, n); this.choose(c);
+  }
   step(dt) {
     this.t += dt;
     for (const c of this.cars) {
+      const out = !c.turning && !inTown(c.ci, c.cj);
+      if (out && this.far(c)) { this.comeIn(c); continue; }
       let free = 1e9;
       const gap = 1.75;
       for (const o of this.cars) {
@@ -112,19 +127,23 @@ class Traffic {
           if (same && o.turning && o.s > c.s) free = Math.min(free, o.s - c.s - gap);
         }
       }
-      if (!c.turning) {
-        const stop = EDGE - HALT - c.s, busy = this.cars.some(o => o !== c && ((o.turning && o.ci === c.ci && o.cj === c.cj && o.to === c.to && o.d !== c.d) || (!o.turning && o.i === c.ci && o.j === c.cj && o.d === c.to && o.s < 1.9)));
+      if (!c.turning && !out) {
+        const stop = EDGE - HALT - c.s, busy = this.cars.some(o => o !== c && ((o.turning && o.ci === c.ci && o.cj === c.cj && o.to === c.to && o.d !== c.d) || (!o.turning && o.i === c.ci && o.j === c.cj && o.d === c.to && o.s < 1.9)))
+          || this.trucks.some(o => {      // a truck that crosses here, or will at once
+            const x = (c.ci - C_COLS / 2) * CP - o.x, z = (c.cj - C_ROWS / 2) * CP - o.z, a = x * SIDE_C[o.d] + z * SIDE_R[o.d];
+            return o.d !== c.d && Math.abs(x * SIDE_R[o.d] - z * SIDE_C[o.d]) < 1 && a > -2.6 && a < (o.v > 0.5 ? 5 : 2.4);
+          });
         const l = this.hasLight(c.ci, c.cj) ? this.light(c.ci, c.cj, c.d) : 'g';
         if (c.v < 0.8 && stop <= -0.05 && l === 'r') free = 0;      // stopped a little too far on: it waits all the same
         if (stop > -0.05 && (busy || l === 'r' || (l === 'y' && (c.v < 1.2 || stop > c.v * c.v / 7)))) free = Math.min(free, stop);
       }
       if (this.trucks.length) {      // a truck on its way to the building site goes first
         const p = this.where(c);
-        for (const o of this.trucks) { const x = o.x - p.x, z = o.z - p.z, ahead = x * p.dx + z * p.dz; if (ahead > 0 && ahead < 4 && Math.abs(x * p.dz - z * p.dx) < 0.62) free = Math.min(free, ahead - 2.3); }
+        for (const o of this.trucks) { if (c.turning && o.d !== c.to) continue; const x = o.x - p.x, z = o.z - p.z, ahead = x * p.dx + z * p.dz; if (ahead > 0 && ahead < 4 && Math.abs(x * p.dz - z * p.dx) < 0.62) free = Math.min(free, ahead - 2.3); }
       }
       c.v = Math.max(0, Math.min(c.v + 2.2 * dt, c.turning && c.to !== c.d ? 1.5 : CAR_V, Math.sqrt(2 * 3 * Math.max(0, free))));
       c.s += Math.min(c.v * dt, Math.max(0, free));
-      if (!c.turning && c.s >= EDGE) { c.s -= EDGE; c.turning = true; }
+      if (!c.turning && !out && c.s >= EDGE) { c.s -= EDGE; c.turning = true; }
       else if (c.turning && c.s >= c.len) { c.s -= c.len; c.turning = false; c.i = c.ci; c.j = c.cj; c.d = c.to; this.choose(c); }
     }
   }
@@ -289,9 +308,13 @@ class City {
     const T = this.T, K = this.K, { M, B, group } = K, look = DISTRICTS[n % DISTRICTS.length], houses = this.state.towns[n], rnd = trainRandom(n * 31 + 7), still = group(), root = new T.Group(), W = C_COLS * CP, D = C_ROWS * CP, things = [];
     this.dispose(this.town?.root);
     const thing = (kind, x, z, s) => { const [name, h, o] = K.make[kind](trainRandom(rnd.int(1, 1e6))); o.position.set(x, 0.03, z); o.scale.setScalar(s); still.add(o); things.push({ name, at: new T.Vector3(x, 0, z), h: h * s }); };
-    still.add(B(W + 7, 0.5, D + 7, K.ground(look.ground), 0, -0.25, 0, 0));
-    for (let j = 0; j <= C_ROWS; j++) still.add(B(W + 1.9, 0.03, 1.9, M.asphalt, 0, 0.012, (j - C_ROWS / 2) * CP, 0));
-    for (let i = 0; i <= C_COLS; i++) still.add(B(1.9, 0.03, D + 1.9, M.asphalt, (i - C_COLS / 2) * CP, 0.014, 0, 0));
+    // the land and the roads go on in all directions, farther than anybody sees
+    const FAR = 150, dash = (x, z, turned) => still.add(K.mesh(new T.PlaneGeometry(turned ? 0.07 : 0.5, turned ? 0.5 : 0.07).rotateX(-Math.PI / 2), M.line, x, 0.038, z));
+    still.add(B(W + 2 * FAR, 0.5, D + 2 * FAR, K.ground(look.ground), 0, -0.25, 0, 0));
+    for (let j = 0; j <= C_ROWS; j++) for (let k = 2; k < 80; k++) for (const e of [-1, 1]) dash(e * (W / 2 + k), (j - C_ROWS / 2) * CP, false);
+    for (let i = 0; i <= C_COLS; i++) for (let k = 2; k < 80; k++) for (const e of [-1, 1]) dash((i - C_COLS / 2) * CP, e * (D / 2 + k), true);
+    for (let j = 0; j <= C_ROWS; j++) still.add(B(W + 2 * FAR, 0.03, 1.9, M.asphalt, 0, 0.012, (j - C_ROWS / 2) * CP, 0));
+    for (let i = 0; i <= C_COLS; i++) still.add(B(1.9, 0.03, D + 2 * FAR, M.asphalt, (i - C_COLS / 2) * CP, 0.014, 0, 0));
     const T0 = new Traffic(n + 5, 12, this.streets(n)), at = (i, j) => [(i - C_COLS / 2) * CP, (j - C_ROWS / 2) * CP];
     for (let i = 0; i <= C_COLS; i++) for (let j = 0; j <= C_ROWS; j++) {
       const [x, z] = at(i, j);
@@ -312,9 +335,15 @@ class City {
       const pond = K.make.pond()[2]; pond.position.set(p.x, 0.05, p.z); pond.scale.setScalar(1.9); still.add(pond); things.push({ name: 'Park', at: new T.Vector3(p.x, 0, p.z), h: 1.2 });
       for (const [a, b] of [[-1.7, -1.7], [1.7, -1.6], [-1.7, 1.6], [1.75, 1.7]]) thing(rnd.pick(look.trees), p.x + a, p.z + b, 1.15);
     });
-    for (let k = 0; k < 26; k++) { const side = k % 4, u = (rnd() - 0.5) * (side % 2 ? D : W); thing(rnd.pick(look.trees), side === 0 ? u : side === 1 ? W / 2 + 2.3 : side === 2 ? u : -W / 2 - 2.3, side === 0 ? -D / 2 - 2.3 : side === 2 ? D / 2 + 2.3 : u, 1); }
+    // trees around the city, many at its edge and fewer farther out, never on a road
+    for (let k = 0, left = 48; k < 900 && left; k++) {
+      const x = (rnd() - 0.5) * (W + 90), z = (rnd() - 0.5) * (D + 90), out = Math.max(Math.abs(x) - W / 2, Math.abs(z) - D / 2), near = (v, size) => Math.abs(v) < size / 2 + 1.8 && Math.abs(((v + size / 2) % CP + CP) % CP - CP / 2) > CP / 2 - 1.8;
+      if (out < 2 || rnd() > Math.exp(-out / 18) || near(x, W) || near(z, D)) continue;
+      thing(rnd.pick(look.trees), x, z, 1 + 0.25 * rnd()); left--;
+    }
     root.add(K.merge(still));
     this.town = { n, root, things, plots: plots.filter(p => !p.park), look, traffic: T0, houses: [] };
+    T0.seen = (x, z) => this.seen(x, z);
     const all = group();
     houses.forEach((h, i) => { const p = this.town.plots[i]; all.add(this.finished(h, p)); });
     root.add(K.merge(all));
@@ -372,11 +401,12 @@ class City {
     if (!s.free) { const o = K.house(s.goal, false), h = s.top; this.el.card.firstElementChild.src = this.shot(o, 300, 320, [6, h * 0.5 + 6.5, 13], [0, h * 0.46, 0], 3.9 * Math.max(h, 3.2) + 3); this.dispose(o); }
     // each in the lane of its way, and never with the cab towards the viewer: it would hide the blocks
     const all = [{ x: 1.6, z: 3.92, d: 0 }, { x: -1.5, z: 3.08, d: 2 }, { x: 3.92, z: 0.2, d: 3 }, { x: -3.08, z: 0.4, d: 3 }];
-    for (const t of this.fleet || []) this.dispose(t.o);
-    this.fleet = []; this.wait = here ? 0 : 5; this.supply = [['w', 'b'], ['d', 'r'], ['f', 'w']];
+    const gone = t => t.state === 'off' && t.s >= 4 && t.town === this.town;      // the empty ones drive on
+    for (const t of this.fleet || []) if (!gone(t)) this.dispose(t.o);
+    this.fleet = (this.fleet || []).filter(gone); this.wait = here ? 0 : 5; this.supply = [['w', 'b'], ['d', 'r'], ['f', 'w']];
     this.bays = all.slice(0, s.free ? 3 : 4).map(b => ({ ...b, x: p.x + b.x, z: p.z + b.z }));
     this.town.traffic.shut(this.streets(this.town.n));
-    if (here) { this.callTrucks(); for (const t of this.fleet) { t.s = 0; t.state = 'here'; this.putTruck(t); } }
+    if (here) { this.callTrucks(); for (const t of this.fleet) if (t.state !== 'off') { t.s = 0; t.state = 'here'; this.putTruck(t); } }
   }
 
   /* ---------- the trucks ---------- */
@@ -389,7 +419,7 @@ class City {
     return out;
   }
   callTrucks() {
-    if (this.phase === 'done') return;
+    if (this.phase === 'done' || this.site.gone || this.wait > 0) return;
     for (const bay of this.bays) {
       if (this.fleet.some(t => t.bay === bay && (t.state !== 'off' || t.s < 4))) continue;
       let load;
@@ -397,7 +427,7 @@ class City {
       else { const m = this.missing(); if (!m.length) return; load = [m[0]]; if (m.length > 1) load.push(m[1 + Math.floor(Math.random() * Math.min(3, m.length - 1))]); load = load.map(c => [c[3], c[4]]); }
       // one behind the other: a door or a balcony stands nearer to the viewer, where it can be seen
       if (bay.d % 2 && load[1]) { const special = b => b[0] === 'd' || b[0] === 'b' ? 1 : 0; load.sort((a, b) => special(a) - special(b)); }
-      const o = this.K.lorry(['red', 'navy', 'green', 'purple', 'yellow', 'teal'][this.trucks = ((this.trucks || 0) + 1) % 6]), t = { o, bay, s: -9, v: 0, state: 'come', load: [], patience: 0 };
+      const o = this.K.lorry(['red', 'navy', 'green', 'purple', 'yellow', 'teal'][this.trucks = ((this.trucks || 0) + 1) % 6]), t = { o, bay, town: this.town, s: this.comeFrom(bay), v: 4.2, state: 'come', load: [], patience: 0 };
       o.rotation.y = -bay.d * Math.PI / 2; this.scene.add(o); this.fleet.push(t);
       load.forEach(([k, c], i) => this.loadBlock(t, i, k, c));
       this.putTruck(t);
@@ -410,8 +440,25 @@ class City {
   /* The blocks face the viewer whatever way the truck looks. */
   onTruck(b, t, i) { b.o.position.set(-0.08 - i * 1.08, 0.44, 0); b.o.rotation.y = -t.o.rotation.y; b.o.scale.setScalar(SMALL); t.o.add(b.o); t.load[i] = b; }
   putTruck(t) {
-    const d = t.bay.d, k = Math.max(0.01, Math.min(1, (9.2 - Math.abs(t.s)) / 1.2));      // far away it grows out of nothing
-    t.o.position.set(t.bay.x + SIDE_C[d] * t.s, 0.03, t.bay.z + SIDE_R[d] * t.s); t.o.scale.setScalar(k); t.o.updateMatrixWorld(true);
+    const d = t.bay.d;
+    t.o.position.set(t.bay.x + SIDE_C[d] * t.s, 0.03, t.bay.z + SIDE_R[d] * t.s); t.o.updateMatrixWorld(true);
+  }
+  /* Is anything of a car or a truck at this place on the screen? */
+  seen(x, z) {
+    const V = this.T.Vector3, c = this.camera;
+    for (const a of [-1.7, 0, 1.7]) for (const b of [-1.7, 0, 1.7]) for (const y of [0, 1.4]) {
+      const p = new V(x + a, y, z + b).applyMatrix4(c.matrixWorldInverse);
+      if (p.z < 0) { p.applyMatrix4(c.projectionMatrix); if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1) return true; }
+    }
+    return false;
+  }
+  /* A truck comes from outside the picture, but not from farther than needed: the child waits for it. */
+  comeFrom(bay) {
+    if (!this.goal || !this.cam) return -9;
+    let s = -8;
+    const shown = () => this.seen(bay.x + SIDE_C[bay.d] * s, bay.z + SIDE_R[bay.d] * s), taken = () => this.cars.some(({ o }) => Math.hypot(o.position.x - bay.x - SIDE_C[bay.d] * s, o.position.z - bay.z - SIDE_R[bay.d] * s) < 6);
+    for (const view of [this.goal, this.cam]) { this.look3(view); while (s > -90 && (shown() || taken())) s -= 1; }
+    return s;
   }
   stepTrucks(dt) {
     if (this.wait > 0) {      // the last cars leave the closed streets first
@@ -421,16 +468,35 @@ class City {
     for (const t of [...this.fleet]) {
       if (t.state === 'here') continue;
       const dx = SIDE_C[t.bay.d], dz = SIDE_R[t.bay.d];
-      const way = t.state === 'come' ? -t.s : 1e9, blocked = this.cars.some(({ o }) => { const x = o.position.x - t.o.position.x, z = o.position.z - t.o.position.z, a = x * dx + z * dz; return a > 0 && a < 2.7 && Math.abs(x * dz - z * dx) < 0.62; });
-      t.patience = blocked ? t.patience + dt : 0;
-      t.v = blocked && t.patience < 8 ? Math.max(0, t.v - 9 * dt) : Math.min(t.v + 5 * dt, 4.2, Math.sqrt(2 * 4 * Math.max(0, way)) + 0.05);
+      const at = t.o.position, ahead = o => { const x = o.x - at.x, z = o.z - at.z; return Math.abs(x * dz - z * dx) < 0.62 ? x * dx + z * dz : -1; };
+      let free = 1e9;
+      for (const { o } of this.cars) { const a = ahead(o.position); if (a > 0 && a < 9) free = Math.min(free, a - 2.4); }
+      for (const { c } of this.cars) if (c.turning && (c.to !== t.bay.d || c.d !== t.bay.d)) {      // whoever is on a crossing leaves it first
+        const a = ahead({ x: (c.ci - C_COLS / 2) * CP - dz * LANE, z: (c.cj - C_ROWS / 2) * CP + dx * LANE });
+        if (a > 1.7 && a < 9) free = Math.min(free, a - 2.6);
+      }
+      for (const q of this.fleet) {      // another truck in front; where two ways cross, the first one goes first
+        if (q === t || q.state === 'here') continue;
+        if (q.bay.d === t.bay.d) { const a = ahead(q.o.position); if (a > 0 && a < 9) free = Math.min(free, a - 3.2); continue; }
+        if (q.bay.d % 2 === t.bay.d % 2 || this.fleet.indexOf(q) > this.fleet.indexOf(t)) continue;
+        const x = q.o.position.x - at.x, z = q.o.position.z - at.z, a = x * dx + z * dz, side = x * dz - z * dx, to = side * (SIDE_C[q.bay.d] * dz - SIDE_R[q.bay.d] * dx);
+        if (a > 0 && a < 6 && (Math.abs(side) < 1.6 || (q.v > 0.3 && (Math.abs(side) < 2.2 || (to < 0 && Math.abs(side) < 5))))) free = Math.min(free, a - 2.4);
+      }
+      if (t.state === 'off' && t.s > 3.5) {      // farther on it waits at a red light like everybody
+        const u = dx ? at.x / CP + C_COLS / 2 : at.z / CP + C_ROWS / 2, step = dx + dz, n = step > 0 ? Math.ceil(u) : Math.floor(u), i = dx ? n : Math.round((at.x + dz * LANE) / CP + C_COLS / 2), j = dx ? Math.round((at.z - dx * LANE) / CP + C_ROWS / 2) : n, stop = Math.abs(n - u) * CP - BOX - 1.7;
+        if (inTown(i, j) && stop > -0.1 && this.town.traffic.light(i, j, t.bay.d) !== 'g') free = Math.min(free, stop);
+      }
+      t.patience = t.v < 0.05 && free < 0.1 ? t.patience + dt : t.patience > 13 ? Math.min(t.patience + dt, 15) : 0;
+      if (t.patience >= 15) t.patience = 0;      // longer than any red light: nobody lets it through, so it goes
+      const way = t.state === 'come' ? -t.s : 1e9, most = t.patience > 13 ? 1e9 : Math.max(0, free);
+      t.v = Math.min(t.v + 5 * dt, 4.2, Math.sqrt(2 * 4 * Math.max(0, way)) + 0.05, Math.sqrt(2 * 5 * most));
       t.s = t.state === 'come' ? Math.min(0, t.s + t.v * dt) : t.s + t.v * dt;
       if (t.state === 'come' && t.s > -0.004) { t.s = 0; t.state = 'here'; }
       this.putTruck(t);
-      if (t.s > 9) { this.dispose(t.o); this.fleet.splice(this.fleet.indexOf(t), 1); this.callTrucks(); }
+      if (t.state === 'off' && t.s > 6 && (t.s > 150 || !this.seen(t.o.position.x, t.o.position.z))) { this.dispose(t.o); this.fleet.splice(this.fleet.indexOf(t), 1); this.callTrucks(); }
       else if (t.state === 'off' && t.s >= 4 && !t.called) { t.called = true; this.callTrucks(); }
     }
-    this.town.traffic.trucks = this.fleet.filter(t => t.state !== 'here').map(t => t.o.position);
+    this.town.traffic.trucks = this.fleet.filter(t => t.state !== 'here').map(t => ({ x: t.o.position.x, z: t.o.position.z, d: t.bay.d, v: t.v }));
   }
   /* After a block has left: empty trucks drive off. If nothing on the trucks fits anywhere, one of them makes room for what does. */
   checkTrucks() {
