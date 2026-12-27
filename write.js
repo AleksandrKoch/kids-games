@@ -21,6 +21,7 @@ const LETTERS = (() => {
     r: [32, 'M0 50L0 100', 'M0 99L0 74C0 56 18 46 34 54'], s: [42, 'M40 60C34 46 4 46 4 62C4 78 42 71 42 87C42 104 8 104 1 91'], t: [30, 'M14 14L14 100', 'M0 50L30 50'],
     u: [40, 'M0 50L0 78C0 104 40 104 40 78L40 50', 'M40 50L40 100'], v: [44, 'M0 50L22 100L44 50'], w: [60, 'M0 50L15 100L30 50L45 100L60 50'], x: [42, 'M0 50L42 100', 'M42 50L0 100'],
     y: [44, 'M0 50L22 100', 'M44 50L10 140'], z: [42, 'M0 50L41 50L0 100L42 100'],
+    T: [50, 'M25 0L25 100', 'M0 0L50 0'], V: [56, 'M0 0L28 100L56 0'], '-': [26, 'M0 74L26 74'],
   };
 })();
 const WRITE_COLORS = ['#ef3e36', '#2f7de0', '#2f9e44', '#e8590c', '#8a4fd3', '#d6336c', '#0c8599'];
@@ -53,25 +54,37 @@ class Write {
     this.n = n % this.order.length; this.text = this.order[this.n];
     this.cur = null; this.letter = 0; this.stroke = 0; this.at = 0; this.missed = 0;
     this.setPhase('write'); this.el.next.hidden = true; this.el.art.hidden = true;
-    for (const w of [this.text, this.order[(this.n + 1) % this.order.length], ...[...this.text].map(c => 'letter ' + c)]) this.on.load(w);
+    for (const w of [this.text, this.order[(this.n + 1) % this.order.length], ...this.text.replace(/[^a-z]/gi, '').split('').map(c => 'letter ' + c)]) this.on.load(w);
     this.build(); this.mark(); this.rest();
   }
   setPhase(p) { this.phase = this.el.root.dataset.phase = p; }
 
   build() {
     const T = Write.TRACK, gap = 34, svg = this.el.svg;
-    let x = 0;
-    this.letters = [...this.text].map((c, i) => {
-      const [w, ...s] = LETTERS[c], l = { c, x: x + (c === 'j' ? 12 : 0), color: WRITE_COLORS[(i + this.n) % WRITE_COLORS.length], s };
-      x = l.x + w + gap + (c === 'q' ? 8 : 0);
-      return l;
-    });
-    const wide = x - gap, up = /[bdfhklt]/.test(this.text) ? 0 : /[ij]/.test(this.text) ? 22 : 50, low = /[gjpqy]/.test(this.text) ? 140 : 100;
-    // never bigger than this: a letter should be written with the hand, not with the whole arm
-    const w = Math.max(wide + 60, 210), need = low - up + 40, h = Math.max(need, 150), top = up - 20 - (h - need) / 2, left = (wide - w) / 2;
+    const lay = rows => {
+      let i = this.n, wide = 0;
+      const lines = rows.map((text, k) => {
+        let x = 0;
+        const list = [...text].map(c => {
+          const [w, ...s] = c === ' ' ? [14] : LETTERS[c], l = { c, x: x + (c === 'j' ? 12 : 0), y: k * 150, color: WRITE_COLORS[i++ % WRITE_COLORS.length], s };
+          x = l.x + w + gap + (c === 'q' ? 8 : 0);
+          return l;
+        }).filter(l => l.c !== ' ');
+        wide = Math.max(wide, x - gap);
+        return [list, x - gap];
+      });
+      for (const [list, x] of lines) for (const l of list) l.x += (wide - x) / 2;
+      const last = rows[rows.length - 1], up = /[bdfhkltTV]/.test(rows[0]) ? 0 : /[ij]/.test(rows[0]) ? 22 : 50, low = (rows.length - 1) * 150 + (/[gjpqy]/.test(last) ? 140 : 100);
+      // never bigger than this: a letter should be written with the hand, not with the whole arm
+      const w = Math.max(wide + 60, 210), need = low - up + 40, h = Math.max(need, 150);
+      return { letters: lines.flatMap(l => l[0]), rows, w, h, top: up - 20 - (h - need) / 2, left: (wide - w) / 2, scale: Math.min(this.el.desk.clientWidth / w, this.el.desk.clientHeight / h) };
+    };
+    // two words stand side by side or below each other, whichever makes the letters bigger
+    const one = lay([this.text]), more = this.text.includes(' ') ? lay(this.text.split(' ')) : one, { letters, rows, w, h, top, left } = more.scale > one.scale ? more : one;
+    this.letters = letters;
     svg.setAttribute('viewBox', `${left} ${top} ${w} ${h}`);
-    const all = (cls, extra) => this.letters.map((l, i) => `<g class="${cls}" data-i="${i}" transform="translate(${l.x} 0)">${l.s.map(d => `<path d="${d.includes('L') || d.includes('C') ? d : d + 'h.01'}" ${extra(l)}/>`).join('')}</g>`).join('');
-    svg.innerHTML = `<g class="lines"><path d="M-3000 100H3000"/><path d="M-3000 50H3000" stroke-dasharray="7 7"/></g>`
+    const all = (cls, extra) => this.letters.map((l, i) => `<g class="${cls}" data-i="${i}" transform="translate(${l.x} ${l.y})">${l.s.map(d => `<path d="${d.includes('L') || d.includes('C') ? d : d + 'h.01'}" ${extra(l)}/>`).join('')}</g>`).join('');
+    svg.innerHTML = `<g class="lines">${rows.map((_, k) => `<path d="M-3000 ${k * 150 + 100}H3000"/><path d="M-3000 ${k * 150 + 50}H3000" stroke-dasharray="7 7"/>`).join('')}</g>`
       + all('rim', () => `stroke-width="${T + 4}"`) + all('track', () => `stroke-width="${T}"`) + '<path class="trail"/>' + all('ink', l => `stroke="${l.color}" stroke-width="${T}" visibility="hidden"`)
       + '<g class="mark"><path class="arrow"/><circle class="dot" r="6"/></g><circle class="ghost" r="8" visibility="hidden"/>';
     const ink = svg.querySelectorAll('.ink');
@@ -79,8 +92,8 @@ class Write {
       l.g = ink[i];
       l.paths = [...ink[i].children].map((p, k) => {
         const len = /[LC]/.test(l.s[k]) ? p.getTotalLength() : 0, n = Math.round(len), pts = [];
-        for (let j = 0; j <= n; j++) { const q = p.getPointAtLength(n ? len * j / n : 0); pts.push([q.x + l.x, q.y]); }
-        if (!len) { const [a, b] = l.s[k].match(/[\d.]+/g).map(Number); pts[0] = [a + l.x, b]; }
+        for (let j = 0; j <= n; j++) { const q = p.getPointAtLength(n ? len * j / n : 0); pts.push([q.x + l.x, q.y + l.y]); }
+        if (!len) { const [a, b] = l.s[k].match(/[\d.]+/g).map(Number); pts[0] = [a + l.x, b + l.y]; }
         return { p, len, pts };
       });
     });
@@ -169,7 +182,7 @@ class Write {
     if (this.stroke < l.paths.length) return;
     this.stroke = 0; this.letter++;
     l.g.classList.add('ready');
-    this.on.say('letter ' + l.c);
+    if (l.c !== '-') this.on.say('letter ' + l.c);
     if (this.letter < this.letters.length) return;
     this.setPhase('ready'); this.mark(); this.trail.classList.add('gone');
     this.wait = setTimeout(() => this.finish(), 900);           // first the name of the last letter

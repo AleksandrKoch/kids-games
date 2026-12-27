@@ -1,6 +1,7 @@
 /* The words of the writing game and their pictures: WORDS = { word: svg inside a 200 x 200 square }. All drawn here, nothing from the web.
    Every word needs its recording, voice/<word>.mp3. Short words that are easy to say; many of them are actions.
    A piece in A('hop', ...) moves for a moment when the picture appears or is touched (the classes w-... in app.css). */
+let WORD_KIT;          // the drawing helpers, for words-more.js
 const WORDS = (() => {
   const I = '#22223b', r = '#ef3e36', o = '#ff922b', y = '#ffd23f', g = '#51c96b', dg = '#2f9e44', b = '#4dabf7', n = '#3b5bdb', v = '#9b5de5', p = '#ffa8c5', br = '#a9683a', db = '#6f4024',
     gr = '#adb5bd', lg = '#e4e9ee', w = '#fff', k = '#343a40', sk = '#ffd2ad', tan = '#e8c08a', sky = '#a5dcfb', NO = 'stroke="none"';
@@ -243,7 +244,7 @@ const WORDS = (() => {
 
     /* ---- colors and numbers ---- */
     ...Object.fromEntries([['red', r], ['blue', '#2f7de0'], ['green', g], ['pink', '#ff8fbf'], ['black', '#2b2b2b'], ['brown', br]].map(([name, c]) => [name, S('M96 20Q118 8 126 34Q150 20 158 46Q190 48 178 78Q200 100 172 116Q184 148 152 150Q144 184 114 168Q90 194 74 164Q42 176 42 142Q8 134 26 104Q6 76 36 66Q36 32 66 40Q74 16 96 20z', c) + L('M62 74Q72 58 90 56', w, 9) + O(24, 168, c, 9) + O(182, 172, c, 11)])),
-    ...Object.fromEntries(['one', 'two', 'three', 'four', 'five', 'six', 'ten'].map((name, i) => { const q = [1, 2, 3, 4, 5, 6, 10][i], rows = [[1], [2], [3], [2, 2], [3, 2], [3, 3], [4, 3, 3]][i], s = q < 3 ? 34 : q < 7 ? 27 : 20; return [name, rows.map((m, a) => Array.from({ length: m }, (_, j) => T(100 + (j - (m - 1) / 2) * s * 2.15, 100 + (a - (rows.length - 1) / 2) * s * 2.3, s / 30, S('M0-12Q28-26 30 4Q28 32 10 34Q4 36 0 33Q-4 36-10 34Q-28 32-30 4Q-28-26 0-12z', r) + L('M0-12Q-1-24 5-32', db, 5) + S('M4-20Q14-34 26-27Q18-14 4-20z', g))).join('')).join('')]; })),
+    ...Object.fromEntries(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].map((name, i) => { const q = i + 1, rows = [[1], [2], [3], [2, 2], [3, 2], [3, 3], [4, 3], [4, 4], [3, 3, 3], [4, 3, 3]][i], s = q < 3 ? 34 : q < 7 ? 27 : q === 9 ? 25 : 21; return [name, rows.map((m, a) => Array.from({ length: m }, (_, j) => T(100 + (j - (m - 1) / 2) * s * 2.15, 100 + (a - (rows.length - 1) / 2) * s * 2.3, s / 30, S('M0-12Q28-26 30 4Q28 32 10 34Q4 36 0 33Q-4 36-10 34Q-28 32-30 4Q-28-26 0-12z', r) + L('M0-12Q-1-24 5-32', db, 5) + S('M4-20Q14-34 26-27Q18-14 4-20z', g))).join('')).join('')]; })),
 
     /* ---- how it is ---- */
     big: T(74, 104, 1, O(0, 0, gr, 52, 48) + M0(O(-56, -6, gr, 26, 38)) + E(-16, -12, 6) + E(16, -12, 6) + L('M0 4V62Q0 82 22 78', I, 27) + L('M0 4V62Q0 82 22 78', gr, 17)) + T(172, 168, 0.3, W1()) + floor,
@@ -330,6 +331,7 @@ const WORDS = (() => {
   function W0() { return O(-24, -40, '#d7efff', 20, 28) + O(14, -42, '#d7efff', 20, 28) + O(0, 6, y, 56, 38) + S('M-26-28Q-38 6-26 40L-8 44Q-20 6-8-32zM12-32Q0 6 12 44L28 38Q18 6 28-26z', I) + E(42, 0, 6); }
   function W1() { return M0(S('M-52-22L-62-66L-18-48z', '#ff8fb3')) + O(0, 0, p, 60, 54) + E(-24, -14, 7) + E(24, -14, 7) + O(0, 14, '#ff8fb3', 25, 18) + E(-9, 14, 5) + E(9, 14, 5) + smile(0, 38); }
   function W2() { return M0(O(-46, -42, gr, 30) + O(-46, -42, p, 17)) + O(0, 0, gr, 54, 50) + E(-20, -8, 7) + E(20, -8, 7) + O(0, 14, '#ff6b8b', 9, 7) + smile(0, 26); }
+  WORD_KIT = { I, r, o, y, g, dg, b, n, v, p, br, db, gr, lg, w, k, sk, tan, sky, NO, S, L, O, R, T, M, A, E, all, land, floor, smile, star, sun, cloud, heart, drop, tree, limb, head, P, GIRL, SIT, bust, hand, wheel };
   return W;
 })();
 /* A word's picture; `on` in its class makes the moving piece move. */
