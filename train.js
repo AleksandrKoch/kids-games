@@ -5,23 +5,26 @@
 
 const TRAIN_LEVELS = [
   { gaps: [2, 3], length: [4, 8] },        // not offered any more: only the board behind the train is made this way
-  { name: 'Some tracks', gaps: [4, 6], length: [5, 10] },
-  { name: 'Whole track', gaps: [99, 99], length: [6, 12], extra: 1 },     // and there are pieces too many
+  { name: 'Some tracks', gaps: [4, 6], length: [5, 10], blind: [1, 2] },     // blind: how many blind valleys, and their longest way
+  { name: 'Whole track', gaps: [99, 99], length: [6, 12], extra: 1, blind: [3, 3] },     // and there are pieces too many
   { name: 'Free play', free: true },
 ];
 const RW = 9, RH = 6, RC = 1.7;                // cells of a board, and the size of a cell
 const SIDE_C = [1, 0, -1, 0], SIDE_R = [0, 1, 0, -1];
+const HILL = 0.42;                              // how high a step of the hills is
+const BIGGER = { rock: 1.35, cactus: 1.3, bush: 1.3, snowman: 1.3, hay: 1.2, flowers: 1.05, cow: 1.2, pond: 1.05 };      // small things stand larger on the boards
 const TRAIN_STOP = 3;                            // after so many boards the game asks: more, or stop?
 const MAX_WAGONS = 5;
 const PIECE_NAME = { s: 'Track', c: 'Curve', b: 'Bridge' };
-/* The places of the journey, in this order, again and again. things: what stands there, with its weight. */
+/* The places of the journey, in this order, again and again. things: what stands there, with its weight.
+   flat: the light floor of the valley, where track can lie; hill: the top and the side of the high ground, where it cannot. */
 const PLACES = [
-  { id: 'meadow', ground: ['#79cb58', '#6fc24f'], things: { tree: 6, pine: 2, bush: 3, flowers: 4, house: 2, pond: 1, cow: 1 } },
-  { id: 'city', ground: ['#a9c98a', '#9fc17f'], things: { tower: 8, house: 3, tree: 3, bush: 2, flowers: 1 }, road: 1 },
-  { id: 'mountains', ground: ['#8fbf6a', '#84b560'], things: { mountain: 6, pine: 6, rock: 4, house: 1, bush: 1 } },
-  { id: 'winter', ground: ['#f3f8fc', '#e6eff6'], things: { snowpine: 7, snowman: 2, snowhouse: 2, rock: 1, mountain: 2 }, ice: true },
-  { id: 'farm', ground: ['#9fcf55', '#d9c25c'], things: { barn: 2, hay: 4, cow: 4, tree: 3, windmill: 1, flowers: 2, pond: 1 } },
-  { id: 'desert', ground: ['#f0cf8b', '#eac57c'], things: { cactus: 7, rock: 4, redrock: 4, bush: 1, palm: 2 } },
+  { id: 'meadow', ground: ['#79cb58', '#6fc24f'], flat: ['#b4e58f', '#a6dc80'], hill: ['#55a83c', '#a8764a'], things: { tree: 6, pine: 2, bush: 3, flowers: 4, house: 2, pond: 1, cow: 1 } },
+  { id: 'city', ground: ['#a9c98a', '#9fc17f'], flat: ['#e9e4d3', '#dfd9c5'], hill: ['#7fae5f', '#9b958a'], things: { tower: 8, house: 3, tree: 3, bush: 2, flowers: 1 }, road: 1 },
+  { id: 'mountains', ground: ['#8fbf6a', '#84b560'], flat: ['#c2dc9c', '#b5d18e'], hill: ['#6b9a4b', '#8d939b'], things: { mountain: 6, pine: 6, rock: 4, house: 1, bush: 1 } },
+  { id: 'winter', ground: ['#f3f8fc', '#e6eff6'], flat: ['#c3d5e3', '#b6cbdb'], hill: ['#ffffff', '#7d98ae'], things: { snowpine: 7, snowman: 2, snowhouse: 2, rock: 1, mountain: 2 }, ice: true },
+  { id: 'farm', ground: ['#9fcf55', '#d9c25c'], flat: ['#ecdf96', '#e3d485'], hill: ['#79b53c', '#a8764a'], things: { barn: 2, hay: 4, cow: 4, tree: 3, windmill: 1, flowers: 2, pond: 1 } },
+  { id: 'desert', ground: ['#f0cf8b', '#eac57c'], flat: ['#f8e3b0', '#f2d99f'], hill: ['#dd9a56', '#b9623a'], things: { cactus: 7, rock: 4, redrock: 4, bush: 1, palm: 2 } },
 ];
 
 function trainRandom(seed) {
@@ -91,19 +94,40 @@ function planBoard({ seed, level, rIn, n, rOut = null }) {
     if (L.extra) { plan.stock.s += L.extra; plan.stock.c += L.extra; }
   }
 
-  // what stands around; nothing tall right in front of the track
-  const taken = new Set([...plan.cells.keys(), cellKey(plan.station.c, plan.station.r), cellKey(plan.station.c + 1, plan.station.r)]), track = (c, r) => plan.cells.has(cellKey(c, r));
-  const tall = new Set(['tower', 'mountain', 'windmill', 'barn', 'redrock']), low = ['flowers', 'bush', 'rock', 'pond', 'hay', 'cow', 'cactus', 'snowman'].filter(k => place.things[k]);
-  const bag = Object.entries(place.things).flatMap(([k, w]) => Array(w).fill(k)), middle = c => c >= 2 && c <= 5;
-  for (let c = 0; c < RW; c++) for (let r = 0; r < RH; r++) {
-    if (taken.has(cellKey(c, r)) || c === plan.river || c === plan.road) continue;
-    if (plan.free ? !((r === 0 && (c < 1 || c > 7)) || (r === 5 && c > 7)) : rnd() > (level === 2 && middle(c) ? 0.3 : 0.72)) continue;
-    let kind = rnd.pick(bag);
-    if (tall.has(kind) && (track(c, r - 1) || track(c, r - 2) || (level === 2 && middle(c) && r > 1))) kind = rnd.pick(low);
-    else if (track(c, r - 1) && !low.includes(kind)) kind = rnd.pick(low);
-    plan.things.push({ c, r, kind, seed: rnd.int(1, 1e6) });
+  /* The land (the owner's wish: it must be plain to see where track can lie). The track runs through a flat valley, everything
+     else is high ground with a cliff, and all things stand up there. Some valleys lead nowhere. A new chance is used from here on:
+     so the track of a board that was begun before there were hills is still the same. */
+  const some = trainRandom(plan.seed + 77), special = c => c === plan.river || c === plan.road;
+  const flat = plan.flat = new Set([...plan.cells.keys(), ...[0, 1].map(k => cellKey(plan.station.c + k, plan.station.r))]), isLow = (c, r) => flat.has(cellKey(c, r)) || special(c);
+  if (plan.free) for (let c = 0; c < RW; c++) for (let r = 0; r < RH; r++) if (!((r === 0 && (c < 1 || c > 7)) || (r === 5 && c > 7))) flat.add(cellKey(c, r));
+  for (let n = L.blind?.[0] || 0, tries = 0; n > 0 && tries < 60; tries++) {
+    const from = some.pick(plan.way.filter(w => w.c >= 2 && w.c <= 5 && !special(w.c)));
+    let { c, r } = from, long = some.int(1, L.blind[1]), dug = 0;
+    while (dug < long) {      // on, but never beside another valley: it stays a blind one
+      const ways = [0, 1, 2, 3].map(d => [c + SIDE_C[d], r + SIDE_R[d]]).filter(([a, b]) => a >= 2 && a <= 5 && b >= 0 && b < RH && !isLow(a, b) && [0, 1, 2, 3].filter(d => flat.has(cellKey(a + SIDE_C[d], b + SIDE_R[d]))).length === 1);
+      if (!ways.length) break;
+      [c, r] = some.pick(ways); flat.add(cellKey(c, r)); dug++;
+    }
+    if (dug) n--;
   }
-  plan.blocked = new Set(plan.things.map(t => cellKey(t.c, t.r)));
+  plan.high = new Map();
+  for (let c = 0; c < RW; c++) for (let r = 0; r < RH; r++) if (!isLow(c, r)) plan.high.set(cellKey(c, r), 1);
+  for (const key of plan.high.keys()) {      // a second step in the middle of wide high ground
+    const [c, r] = key.split(',').map(Number);
+    if ([-1, 0, 1].every(a => [-1, 0, 1].every(b => c + a < 0 || c + a >= RW || r + b < 0 || r + b >= RH || plan.high.has(cellKey(c + a, r + b)))) && some() < 0.75) plan.high.set(key, 2);
+  }
+
+  // what stands up there; nothing tall right in front of a valley
+  const tall = new Set(['tower', 'mountain', 'windmill', 'barn', 'redrock']), low = ['flowers', 'bush', 'rock', 'pond', 'hay', 'cow', 'cactus', 'snowman'].filter(k => place.things[k]);
+  const bag = Object.entries(place.things).flatMap(([k, w]) => Array(w).fill(k));
+  for (const key of plan.high.keys()) {
+    const [c, r] = key.split(',').map(Number);
+    if (!plan.free && some() > (place.road ? 0.95 : 0.85)) continue;
+    let kind = some.pick(bag);
+    if (tall.has(kind) ? flat.has(cellKey(c, r - 1)) || flat.has(cellKey(c, r - 2)) : flat.has(cellKey(c, r - 1)) && !low.includes(kind)) kind = some.pick(low);
+    plan.things.push({ c, r, kind, seed: some.int(1, 1e6) });
+  }
+  plan.blocked = new Set(plan.high.keys());
   for (const c of [plan.station.c, plan.station.c + 1]) plan.blocked.add(cellKey(c, plan.station.r));
   return plan;
 }
@@ -124,7 +148,7 @@ function seeThrough(K, o) {
 function trainModels(T, kit) {
   const { box, slab, mesh, group, std, merge } = kit;
   const M = {
-    earth: std('#b98a5a', 1), water: std('#4db8f0', 0.12), ice: std('#c4e8f7', 0.1), bank: std('#e8d39a', 1), rail: std('#aeb8c4', 0.3, 0.8), wood: std('#9a6238', 0.8), red: std('#e53935', 0.35), dark: std('#2f3340', 0.5), yellow: std('#ffc928', 0.4), blue: std('#2f7de0', 0.4),
+    earth: std('#b98a5a', 1), water: std('#4db8f0', 0.12), ice: std('#7cc6e8', 0.1), bank: std('#e8d39a', 1), rail: std('#aeb8c4', 0.3, 0.8), wood: std('#9a6238', 0.8), red: std('#e53935', 0.35), dark: std('#2f3340', 0.5), yellow: std('#ffc928', 0.4), blue: std('#2f7de0', 0.4),
     white: std('#fff', 0.5), leaf: std('#3f9f4a', 0.85), leaf2: std('#5fb84a', 0.85), pine: std('#2f8a57', 0.85), rock: std('#9aa0a8', 0.95), redrock: std('#c9713f', 0.95), redrock2: std('#dd8a52', 0.95), snow: std('#fff', 0.8), roof: std('#d94f3d', 0.7), wall: std('#ffe3a6', 0.8), glass: std('#a5dcfa', 0.1), stone: std('#c9cdd4', 0.9),
     green: std('#35a853', 0.5), purple: std('#8e6fd1', 0.5), orange: std('#ff8c2e', 0.5), pink: std('#ff7eb6', 0.7), skin: std('#f4c79a', 0.7), brown: std('#7a4a2b', 0.8), asphalt: std('#5d6470', 0.95), line: std('#fff', 0.8), cream: std('#fff1d6', 0.85), teal: std('#4fb3a5', 0.8), brick: std('#c9694f', 0.9), hay: std('#e8c25a', 0.95), coal: std('#30323a', 0.9), smoke: std('#fff', 1, 0, { transparent: true, opacity: 0.85 }),
     alarm: std('#7a1512', 0.4, 0, { emissive: '#ff2010', emissiveIntensity: 0 }), alarm2: std('#7a1512', 0.4, 0, { emissive: '#ff2010', emissiveIntensity: 0 }),
@@ -268,7 +292,7 @@ class Railway {
   }
 
   make() {
-    const T = this.T, kit = modelKit(T), r = this.renderer = new T.WebGLRenderer({ canvas: this.el.canvas, antialias: true, alpha: true });
+    const T = this.T, kit = this.kit = modelKit(T), r = this.renderer = new T.WebGLRenderer({ canvas: this.el.canvas, antialias: true, alpha: true });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.03;
     const studio = new T.Scene(), flat = (c, k) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide });
     studio.add(new T.Mesh(new T.SphereGeometry(20, 24, 16), flat('#b4c8da', 0.8)));
@@ -306,7 +330,7 @@ class Railway {
   addBoard(plan, x) {
     const T = this.T, K = this.K, { M, B } = K, root = new T.Group(), still = new T.Group(), b = { plan, root, x, pieces: new Map(), things: [], cars: [], fixed: new Map() };
     still.add(B(RW * RC, 0.5, RH * RC + 0.5, M.earth, 0, -0.37, 0, 0));
-    const g = plan.place.ground.map(K.ground), icy = plan.place.ice;
+    const g = plan.place.flat.map(K.ground), [top, side] = plan.place.hill.map(K.ground), icy = plan.place.ice;
     for (let c = 0; c < RW; c++) {
       const p = this.spot(c, 0).x;
       if (c === plan.river) {
@@ -318,6 +342,10 @@ class Railway {
         continue;
       }
       for (let r = 0; r < RH; r++) still.add(B(RC, 0.12, RC, g[(c + r + plan.n % 2) % 2], p, -0.06, this.spot(c, r).z, 0));
+      for (let r = 0; r < RH; r++) {      // the high ground: a cliff with a green, white or sandy top, one or two steps
+        const n = plan.high.get(cellKey(c, r)) || 0;
+        for (let k = 1; k <= n; k++) still.add(this.hill(plan, c, r, k, (k - 1) * HILL, k * HILL - 0.1, 0.07, side), this.hill(plan, c, r, k, k * HILL - 0.1, k * HILL, 0.03, top));
+      }
       if (c === plan.road) {
         still.add(B(1.3, 0.02, RH * RC, M.asphalt, p, 0.008, 0, 0));
         const zc = this.spot(c, plan.way.find(w => w.c === c).r).z;
@@ -338,9 +366,12 @@ class Railway {
     }
     for (const t of plan.things) {
       const [name, h, o] = K.make[t.kind](trainRandom(t.seed)), at = this.spot(t.c, t.r);
-      o.position.add(at); still.add(o); b.things.push({ ...t, at, h, name });
+      const up = plan.high.get(cellKey(t.c, t.r)) * HILL, k = BIGGER[t.kind] || 1;
+      o.scale.multiplyScalar(k); o.position.multiplyScalar(k).add(at).setY(up); still.add(o); b.things.push({ ...t, at, h: h * k + up, name });
     }
+    for (const key of plan.high.keys()) { const [c, r] = key.split(',').map(Number); if (!plan.things.some(t => t.c === c && t.r === r)) b.things.push({ c, r, at: this.spot(c, r), h: 0, name: 'Hill' }); }
     const st = K.station(), sp = this.spot(plan.station.c, plan.station.r).add(new T.Vector3(RC / 2, 0, 0.05));
+    still.add(B(2 * RC - 0.1, 0.04, RC - 0.1, M.stone, sp.x, 0.01, this.spot(0, plan.station.r).z, 0));
     st.position.copy(sp); still.add(st); b.things.push({ at: sp, h: 1.2, name: 'Station' });
     // who waits: one to three, in clothes that nobody in the train wears
     b.stand = sp; b.people = [];
@@ -355,6 +386,12 @@ class Railway {
     root.position.x = x;
     this.scene.add(root);
     return b;
+  }
+  /* One cell of the high ground between two heights. Its sides towards lower ground stand back a little and have round corners. */
+  hill(plan, c, r, step, y0, y1, back, m) {
+    const same = (a, b) => a < 0 || a >= RW || (plan.high.get(cellKey(a, b)) || 0) >= step, H = RC / 2, open = [0, 1, 2, 3].map(d => !same(c + SIDE_C[d], r + SIDE_R[d]));
+    const x1 = H - (open[0] ? back : 0), z1 = H - (open[1] ? back : 0), x0 = -H + (open[2] ? back : 0), z0 = -H + (open[3] ? back : 0), q = (i, j) => open[i] && open[j] ? 0.3 : 0, at = this.spot(c, r);
+    return this.K.mesh(this.kit.slab([[x0, -z1, q(1, 2)], [x1, -z1, q(0, 1)], [x1, -z0, q(3, 0)], [x0, -z0, q(2, 3)]], 0, y1 - y0, 0).rotateX(-Math.PI / 2), m, at.x, y0, at.z);
   }
   dropBoard(b) {
     if (!b) return;
@@ -578,7 +615,8 @@ class Railway {
     this.el.drag.style.transform = `translate(${h.x + a.left - z.left - 60}px, ${h.y + a.top - z.top - 60 - h.lift}px)`;
     h.to = this.target();
     if (v) {
-      h.o.position.copy(v);
+      const k = this.cellAt(v);
+      h.o.position.copy(v).setY(0.35 + (this.boards.now.plan.high.get(cellKey(k.c, k.r)) || 0) * HILL);      // over the hills, not through them
       if (h.to) { h.o.position.lerp(this.spot(h.to.c, h.to.r).setY(0.35), 0.7); if (h.type !== 'b') h.o.rotation.y = -h.to.rot * Math.PI / 2; }
     }
     if (h.to) { this.frame.position.copy(this.spot(h.to.c, h.to.r)).setY(0.02); this.scene.add(this.frame); } else this.frame.removeFromParent();
@@ -664,7 +702,7 @@ class Railway {
     this.drive(Math.max(this.home, this.lineLength - 0.82), () => {
       this.whistle();
       const { c, r } = way.next;
-      if (!now.plan.free && c >= 0 && c < RW && r >= 0 && r < RH) { this.frame.position.copy(this.spot(c, r)).setY(0.02); this.scene.add(this.frame); }
+      if (!now.plan.free && c >= 0 && c < RW && r >= 0 && r < RH) { this.frame.position.copy(this.spot(c, r)).setY(0.02 + (now.plan.high.get(cellKey(c, r)) || 0) * HILL); this.scene.add(this.frame); }
       this.tween(1.5, () => {}, () => { this.frame.removeFromParent(); this.drive(this.home, () => this.begin(), 3); });
     });
   }
