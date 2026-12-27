@@ -41,6 +41,8 @@ function planHouse(seed, level) {
     return { w, d, cells };
   }
 }
+/* The sides of a cell that look at another block of the same house, as bits: 1 front, 2 right, 4 back, 8 left. kind(x, y, z): what stands there. */
+function innerSides([x, y, z], kind) { return [[0, 1], [1, 0], [0, -1], [-1, 0]].reduce((m, [a, b], i) => m | ('wbd'.includes(kind(x + a, y, z + b) || '-') ? 1 << i : 0), 0); }
 /* The plots of a district from the back to the front, so that no finished house stands before the new one. */
 function districtPlots(n) {
   const rnd = trainRandom(n * 17 + 3), list = [];
@@ -163,24 +165,28 @@ class Traffic {
 
 function cityModels(T, kit) {
   const K = trainModels(T, kit), { M, B, ball, group, mesh, merge } = K, { slab, std } = kit;
-  const X = { brick: M.brick, cream: M.cream, teal: M.teal, yellow: std('#ffd25a', 0.7), blue: std('#6ea8f0', 0.7), pink: std('#ff9cc0', 0.7), mint: std('#9bdcb0', 0.7), red: M.roof, navy: M.blue, purple: M.purple, green: M.green, dirt: std('#d9b27c', 1), pad: std('#f4f7fa', 0.9), rim: std('#7f97ad', 0.9), crane: std('#ffb400', 0.45) };
+  const X = { brick: M.brick, cream: M.cream, teal: M.teal, yellow: std('#ffd25a', 0.7), blue: std('#6ea8f0', 0.7), pink: std('#ff9cc0', 0.7), mint: std('#9bdcb0', 0.7), red: M.roof, navy: M.blue, purple: M.purple, green: M.green, dirt: std('#d9b27c', 1), pad: std('#f4f7fa', 0.9), rim: std('#7f97ad', 0.9), crane: std('#ffb400', 0.45), hall: std('#6a5648', 1), step: std('#c9a37c', 1) };
   const rod = (r, h, m, x, y, z, n = 14) => mesh(new T.CylinderGeometry(r, r, h, n), m, x, y, z);
-  /* w window, b balcony, d door, r roof, f flat roof. far: a plain one for the finished city. */
-  const block = (k, color, far = false, lit = false) => {
+  /* w window, b balcony, d door, r roof, f flat roof. far: a plain one for the finished city.
+     inner: sides that look into the house (innerSides): a passage there, no window (the owner's wish). */
+  const arch = (w, h, z, m) => mesh(slab([[-w / 2, 0.02], [w / 2, 0.02], [w / 2, h, w / 2.2], [-w / 2, h, w / 2.2]], 0.465, z, 0), m);
+  const block = (k, color, far = false, lit = false, inner = 0) => {
     const g = group(), q = far ? 0 : 0.05, m = X[color], z = 0.49;
     if (k === 'r') { g.add(mesh(slab([[-0.56, 0, 0.03], [0.56, 0, 0.03], [0, 0.72, 0.05]], -0.5, 0.5, far ? 0 : 0.03).rotateY(Math.PI / 2), m)); return g; }
     if (k === 'f') { g.add(B(1.03, 0.2, 1.03, m, 0, 0.1, 0, q), B(0.8, 0.06, 0.8, M.stone, 0, 0.2, 0, 0)); return g; }
     g.add(B(0.98, 0.98, 0.98, m, 0, 0.49, 0, q));
     for (let s = 0; s < (far ? 2 : 4); s++) {
-      const h = group();
-      if (k === 'd' && !s) h.add(B(0.5, 0.78, 0.05, M.brown, 0, 0.4, z, 0), B(0.62, 0.09, 0.14, M.white, 0, 0.84, z + 0.02, 0), ball(0.035, M.yellow, 0.16, 0.4, z + 0.05));
+      const h = group(), hall = inner >> s & 1;
+      if (hall && far) continue;      // nobody can see it
+      if (hall) h.add(arch(0.62, 0.86, 0.505, M.white), arch(0.48, 0.79, 0.511, X.hall), mesh(slab([[-0.24, 0.02], [0.24, 0.02], [0.13, 0.2], [-0.13, 0.2]], 0.465, 0.515, 0), X.step));
+      else if (k === 'd' && !s) h.add(B(0.5, 0.78, 0.05, M.brown, 0, 0.4, z, 0), B(0.62, 0.09, 0.14, M.white, 0, 0.84, z + 0.02, 0), ball(0.035, M.yellow, 0.16, 0.4, z + 0.05));
       else h.add(B(0.56, 0.56, 0.05, M.white, 0, 0.54, z, 0), B(0.44, 0.44, 0.06, lit ? M.yellow : M.glass, 0, 0.54, z + 0.004, 0), B(0.04, 0.44, 0.07, M.white, 0, 0.54, z + 0.004, 0));
-      if (k === 'b' && !s) h.add(B(0.8, 0.06, 0.3, M.white, 0, 0.2, z + 0.15, 0), B(0.8, 0.05, 0.04, M.red, 0, 0.46, z + 0.28, 0), ...[-0.36, -0.12, 0.12, 0.36].map(x => B(0.04, 0.26, 0.04, M.red, x, 0.33, z + 0.28, 0)));
+      if (k === 'b' && !s && !hall) h.add(B(0.8, 0.06, 0.3, M.white, 0, 0.2, z + 0.15, 0), B(0.8, 0.05, 0.04, M.red, 0, 0.46, z + 0.28, 0), ...[-0.36, -0.12, 0.12, 0.36].map(x => B(0.04, 0.26, 0.04, M.red, x, 0.33, z + 0.28, 0)));
       h.rotation.y = s * Math.PI / 2; g.add(h);
     }
     return g;
   };
-  const house = (h, far, lit = false) => { const g = group(); for (const [x, y, z, k, c] of h.cells) { const o = block(k, c, far, lit && (x * 3 + y * 5 + z) % 4 < 2); o.position.set(x - (h.w - 1) / 2, y, z - (h.d - 1) / 2); g.add(o); } return merge(g); };
+  const house = (h, far, lit = false) => { const g = group(), at = new Map(h.cells.map(c => [c.slice(0, 3).join(), c[3]])), kind = (...p) => at.get(p.join()); for (const [x, y, z, k, c] of h.cells) { const o = block(k, c, far, lit && (x * 3 + y * 5 + z) % 4 < 2, innerSides([x, y, z], kind)); o.position.set(x - (h.w - 1) / 2, y, z - (h.d - 1) / 2); g.add(o); } return merge(g); };
 
   const beam = (a, b, t = 0.07, m = X.crane) => { const p = new T.Vector3(...a), q = new T.Vector3(...b), o = B(t, t, p.distanceTo(q), m, 0, 0, 0, 0); o.position.copy(p).lerp(q, 0.5); o.lookAt(q); return o; };
   const crane = (h, out) => {
@@ -399,6 +405,7 @@ class City {
     this.scene.add(root);
     this.rest = new T.Vector3(p.x + 1.6, s.top + 0.9, p.z + 1.3); this.hook = this.rest.clone(); this.speed = new T.Vector3(); this.job = null; this.setCrane();
     for (const cell of st.put) this.set(cell);
+    this.dressHouse();
     this.el.card.hidden = s.free;
     /* the picture is always a little from the side, so it shows whether the house is one or two rows thick */
     if (!s.free) { const o = K.house(s.goal, false), h = s.top; this.el.card.firstElementChild.src = this.shot(o, 300, 320, [6, h * 0.5 + 6.5, 13], [0, h * 0.46, 0], 3.9 * Math.max(h, 3.2) + 3); this.dispose(o); }
@@ -414,11 +421,29 @@ class City {
 
   /* ---------- the trucks ---------- */
 
+  /* Which sides of this place look into the house: by the plan, or in the free mode by the blocks that stand there. */
+  inner(cell) {
+    if (cell[3] === 'r' || cell[3] === 'f') return 0;
+    const s = this.site, goal = s.goal && (s.kinds ||= new Map(s.goal.cells.map(c => [c.slice(0, 3).join(), c[3]])));
+    return innerSides(cell, (...p) => goal ? goal.get(p.join()) : s.blocks.get(p.join())?.cell[3]);
+  }
+  /* A block belongs to every place of its look: the same kind and colour, and in front a window or a passage as there. So blocks of the
+     back row and of the front row are never mixed up (the owner's wish). Passages at the sides do not count: they are hard to see. */
+  sort(k, c, inner) { return k + c + (inner & 1); }
+  belongs(b, cell) { return this.site.free || this.sort(b.k, b.c, b.inner) === this.sort(cell[3], cell[4], this.inner(cell)); }
+  /* A block comes on the truck as the plan needs it; over another place of the same look its sides change. */
+  dress(o, k, c, inner) {
+    if (k === 'r' || k === 'f' || (o.userData.inner || 0) === inner) return;
+    const fresh = this.K.merge(this.K.block(k, c, false, false, inner));
+    for (const m of o.children) m.geometry.dispose();
+    o.clear(); o.add(...fresh.children); o.userData.inner = inner;
+  }
+  dressHouse() { for (const b of this.site.blocks.values()) if (b.o !== this.job?.o) this.dress(b.o, b.cell[3], b.cell[4], this.inner(b.cell)); }
   /* The blocks that are still needed and on no truck, in the order of building. */
   missing() {
-    const have = this.fleet.filter(t => t.state !== 'off').flatMap(t => t.load).filter(Boolean).map(b => b.k + b.c), out = [];
-    if (this.job && this.job.stage !== 'place') have.push(this.job.k + this.job.c);
-    for (const c of this.site.goal.cells) { if (this.site.blocks.has(c.slice(0, 3).join())) continue; const i = have.indexOf(c[3] + c[4]); if (i < 0) out.push(c); else have.splice(i, 1); }
+    const have = this.fleet.filter(t => t.state !== 'off').flatMap(t => t.load).filter(Boolean).map(b => this.sort(b.k, b.c, b.inner)), out = [];
+    if (this.job && this.job.stage !== 'place') have.push(this.sort(this.job.k, this.job.c, this.job.inner));
+    for (const c of this.site.goal.cells) { if (this.site.blocks.has(c.slice(0, 3).join())) continue; const i = have.indexOf(this.sort(c[3], c[4], this.inner(c))); if (i < 0) out.push(c); else have.splice(i, 1); }
     return out;
   }
   callTrucks() {
@@ -427,18 +452,19 @@ class City {
       if (this.fleet.some(t => t.bay === bay && (t.state !== 'off' || t.s < 4))) continue;
       let load;
       if (this.site.free) load = this.supply[this.bays.indexOf(bay)].map(k => [k, this.color(k)]);
-      else { const m = this.missing(); if (!m.length) return; load = [m[0]]; if (m.length > 1) load.push(m[1 + Math.floor(Math.random() * Math.min(3, m.length - 1))]); load = load.map(c => [c[3], c[4]]); }
-      // one behind the other: a door or a balcony stands nearer to the viewer, where it can be seen
-      if (bay.d % 2 && load[1]) { const special = b => b[0] === 'd' || b[0] === 'b' ? 1 : 0; load.sort((a, b) => special(a) - special(b)); }
+      else { const m = this.missing(); if (!m.length) return; load = [m[0]]; if (m.length > 1) load.push(m[1 + Math.floor(Math.random() * Math.min(3, m.length - 1))]); load = load.map(c => [c[3], c[4], this.inner(c)]); }
+      // one behind the other: a door, a balcony or a passage stands nearer to the viewer, where it can be seen
+      if (bay.d % 2 && load[1]) { const special = b => b[0] === 'd' || b[0] === 'b' ? 2 : b[2] & 1; load.sort((a, b) => special(a) - special(b)); }
       const o = this.K.lorry(['red', 'navy', 'green', 'purple', 'yellow', 'teal'][this.trucks = ((this.trucks || 0) + 1) % 6]), t = { o, bay, town: this.town, s: this.comeFrom(bay), v: 4.2, state: 'come', load: [], patience: 0 };
       o.rotation.y = -bay.d * Math.PI / 2; this.scene.add(o); this.fleet.push(t);
-      load.forEach(([k, c], i) => this.loadBlock(t, i, k, c));
+      load.forEach(([k, c, inner], i) => this.loadBlock(t, i, k, c, inner));
       this.putTruck(t);
     }
   }
-  loadBlock(t, i, k, c) {
-    const o = this.K.merge(this.K.block(k, c));
-    this.onTruck({ k, c, o }, t, i);
+  loadBlock(t, i, k, c, inner = 0) {
+    const o = this.K.merge(this.K.block(k, c, false, false, inner));
+    o.userData.inner = inner;
+    this.onTruck({ k, c, o, inner }, t, i);
   }
   /* The blocks face the viewer whatever way the truck looks. */
   onTruck(b, t, i) { b.o.position.set(-0.08 - i * 1.08, 0.44, 0); b.o.rotation.y = -t.o.rotation.y; b.o.scale.setScalar(SMALL); t.o.add(b.o); t.load[i] = b; }
@@ -508,8 +534,8 @@ class City {
     const used = t => this.job && this.job.truck === t && this.job.stage !== 'place', off = t => { t.state = 'off'; t.v = 0; };
     for (const t of this.fleet) if (t.state === 'here' && !t.load.some(Boolean) && !used(t)) off(t);
     if (this.phase !== 'build' || this.job || !this.missing().length) return;
-    const fits = this.places().map(c => c[3] + c[4]), ready = this.fleet.filter(t => t.state !== 'off');
-    if (ready.some(t => t.load.some(b => b && fits.includes(b.k + b.c)))) return;
+    const fits = this.places(), ready = this.fleet.filter(t => t.state !== 'off');
+    if (ready.some(t => t.load.some(b => b && fits.some(c => this.belongs(b, c))))) return;
     const least = ready.filter(t => t.state === 'here').sort((a, b) => a.load.filter(Boolean).length - b.load.filter(Boolean).length)[0];
     if (ready.length >= this.bays.length && least) off(least); else this.callTrucks();
   }
@@ -612,7 +638,7 @@ class City {
     const { origin: o, direction: d } = this.aimRay(x, y);
     for (const c of this.places().sort((a, b) => b[1] - a[1])) {
       const p = this.spot(c), k = (p.y - o.y) / d.y;
-      if (Math.abs(o.x + d.x * k - p.x) <= 0.5 && Math.abs(o.z + d.z * k - p.z) <= 0.5) return this.site.free || (c[3] === j.k && c[4] === j.c) ? { cell: [c[0], c[1], c[2], j.k, j.c], good: true } : null;
+      if (Math.abs(o.x + d.x * k - p.x) <= 0.5 && Math.abs(o.z + d.z * k - p.z) <= 0.5) return this.belongs(j, c) ? { cell: [c[0], c[1], c[2], j.k, j.c], good: true } : null;
     }
     return null;
   }
@@ -657,7 +683,7 @@ class City {
     this.want = null;
     const { truck, i, key } = w.block, b = key ? this.site.blocks.get(key) : truck.load[i];
     if (!b || (truck && truck.state !== 'here')) return;
-    this.job = { press: w, truck, i, key, o: b.o, k: b.k || b.cell[3], c: b.c || b.cell[4], cell: b.cell, stage: 'fetch', size: key ? 1 : SMALL, aim: w.aim };
+    this.job = { press: w, truck, i, key, o: b.o, k: b.k || b.cell[3], c: b.c || b.cell[4], inner: b.inner || 0, cell: b.cell, stage: 'fetch', size: key ? 1 : SMALL, aim: w.aim };
   }
   base(j) { return j.o.getWorldPosition(new this.T.Vector3()); }
   stepCrane(dt) {
@@ -673,7 +699,7 @@ class City {
         if (!held && !j.press.moved && !this.short(j.press)) { this.job = null; return; }      // the touch was broken off
         if (this.hook.distanceTo(p) < 0.1) {
           this.scene.attach(j.o); j.o.rotation.set(0, 0, 0); j.stage = j.demo ? 'show' : 'carry'; j.up = Math.max(this.spot(j.demo || j.cell || [0, 0, 0]).y + 1.1, this.hook.y - tall + 0.8); Sound.pick();
-          if (j.key) { this.site.blocks.delete(j.key); this.keep(); } else j.truck.load[j.i] = null;
+          if (j.key) { this.site.blocks.delete(j.key); this.keep(); this.dressHouse(); } else j.truck.load[j.i] = null;
         }
       } else if (j.stage === 'carry') {
         const h = j.press, place = this.target(j);
@@ -724,6 +750,10 @@ class City {
       if (j.stage !== 'fetch') { const want = j.stage === 'back' ? (j.truck ? SMALL : j.size) : 1; j.size += (want - j.size) * (1 - Math.exp(-dt * 9)); }
     }
     this.glide(to, soft, dt);
+    if (j && j === this.job && j.stage !== 'fetch') {
+      const cell = j.stage === 'show' ? j.demo : j.stage === 'place' || (j.stage === 'carry' && j.place?.good) ? j.place.cell : null;
+      this.dress(j.o, j.k, j.c, cell ? this.inner(cell) : j.inner);
+    }
     if (j && j.stage !== 'fetch' && j.o.parent) { j.o.scale.setScalar(j.size); j.o.position.copy(this.hook); j.o.position.y -= this.high(j.k) * j.size; }
     if (j?.demo && this.helping) {      // the hand goes with the block
       const m = this.toScreen(this.base(j).add(V(0, 0.45 * j.size, 0.3))), a = this.el.desk.getBoundingClientRect(), z = this.el.root.getBoundingClientRect(), hand = this.el.hand;
@@ -748,7 +778,7 @@ class City {
   }
   landed(j) {
     j.o.position.copy(this.spot(j.place.cell)); j.o.scale.setScalar(1); this.site.root.attach(j.o); Sound.snap();
-    this.job = null;
+    this.job = null; this.dressHouse();
     if (j.truck && this.site.free) { this.loadBlock(j.truck, j.i, j.k, this.color(j.k)); const o = j.truck.load[j.i].o; this.tween(0.3, t => o.scale.setScalar(Math.max(0.01, SMALL * t))); }
     if (!this.site.free && this.site.blocks.size === this.site.goal.cells.length) { this.checkTrucks(); this.finish(); return; }
     this.checkTrucks(); this.fetch();
@@ -756,10 +786,10 @@ class City {
   keep() { this.state.put = [...this.site.blocks.values()].map(b => b.cell); this.save(); }
   /* The open place nearest to the hand; one where the block belongs wins over its neighbour. */
   target(j) {
-    const h = j.press, unit = this.unit(), free = this.site.free;
+    const h = j.press, unit = this.unit();
     let best = null, far = 1.25;
     for (const c of this.places()) {
-      const good = free || (c[3] === j.k && c[4] === j.c), m = this.middle(c);
+      const good = this.belongs(j, c), m = this.middle(c);
       for (const lift of h.lift ? [h.lift, 0] : [0]) { const d = Math.hypot(m.x - h.x, m.y - h.y + lift) / unit + (good ? 0 : 0.4); if (d < far) { far = d; best = { cell: [c[0], c[1], c[2], j.k, j.c], good }; } }
     }
     return best && { ...best, far };
@@ -786,8 +816,8 @@ class City {
     this.job = null; this.frame.removeFromParent();
     if (j.stage === 'fetch') return;
     if (j.stage === 'place') { this.landed(j); return; }
-    if (j.truck) this.onTruck(j, j.truck, j.i);
-    else { this.dispose(j.o); this.set(j.cell); this.keep(); }
+    if (j.truck) { this.dress(j.o, j.k, j.c, j.inner); this.onTruck(j, j.truck, j.i); }
+    else { this.dispose(j.o); this.set(j.cell); this.keep(); this.dressHouse(); }
   }
   /* A touch: a car honks, everything else says its name. */
   tap(p) {
@@ -878,7 +908,7 @@ class City {
     if (on) return;
     this.setHelp('show');
     const g = new this.T.Group();
-    for (const c of this.site.goal.cells) if (!this.site.blocks.has(c.slice(0, 3).join())) { const o = this.K.block(c[3], c[4]); o.position.copy(this.spot(c)); g.add(o); }
+    for (const c of this.site.goal.cells) if (!this.site.blocks.has(c.slice(0, 3).join())) { const o = this.K.block(c[3], c[4], false, false, this.inner(c)); o.position.copy(this.spot(c)); g.add(o); }
     this.ghost = seeThrough(this.K, this.K.merge(g)); this.scene.add(this.ghost);
   }
   setHelp(s) { this.helping = s; this.el.root.dataset.help = s; this.el.help.setAttribute('aria-pressed', s === 'show'); }
@@ -897,11 +927,11 @@ class City {
   /* The step begins as soon as a block that fits stands ready on a truck. */
   beginStep() {
     for (const c of this.places()) for (const truck of this.fleet) if (truck.state === 'here') {
-      const i = truck.load.findIndex(b => b && b.k === c[3] && b.c === c[4]);
+      const i = truck.load.findIndex(b => b && this.belongs(b, c));
       if (i < 0) continue;
       const b = truck.load[i];
       this.stepping = false; this.showFrame(c, c[3]);
-      this.job = { press: { moved: true }, truck, i, o: b.o, k: b.k, c: b.c, stage: 'fetch', size: SMALL, demo: c };
+      this.job = { press: { moved: true }, truck, i, o: b.o, k: b.k, c: b.c, inner: b.inner, stage: 'fetch', size: SMALL, demo: c };
       return;
     }
   }
