@@ -93,7 +93,7 @@ a.tile:active { transform: translateY(5px); }
 }
 .btn:active, .btn.held { transform: translateY(3px); }
 .btn:disabled, .btn.off { opacity: .45; cursor: default; transform: none; }
-.again:not(.ready), main:is(#train, #city):not([data-phase=build]) > header > .again { opacity: .45; pointer-events: none; }
+.again:not(.ready), main:is(#train, #city):not([data-phase=build], [data-phase=make]) > header > .again { opacity: .45; pointer-events: none; }
 .btn svg { width: 30px; height: 30px; flex: none; }
 #undo, .vol { touch-action: none; }
 #undo.held { background: var(--sun); }
@@ -283,11 +283,15 @@ a.tile:active { transform: translateY(5px); }
 #tshelf .part span { flex-wrap: wrap; justify-content: flex-end; max-width: 80%; }
 #tshelf .part span i { width: 12px; height: 12px; }
 #tshelf .none { background: #e3edf4; } #tshelf .none img { opacity: .25; }
-#train:not([data-phase=build]) #tshelf { opacity: .35; }
+#train:not([data-phase=build], [data-phase=make]) #tshelf { opacity: .35; }
 #tgo { flex: none; height: 116px; border-radius: 24px; background: var(--green); box-shadow: 0 6px 0 #1c6b2c; display: grid; place-items: center; margin-bottom: 6px; }
 #tgo svg { width: 72px; height: 72px; }
-#tgo .toot, #train:not([data-phase=build]) #tgo .play { display: none; } #train:not([data-phase=build]) #tgo .toot { display: block; }
-#train:not([data-phase=build]) #tgo { background: var(--sun); box-shadow: 0 6px 0 #d99a00; }
+#tgo .toot, #train:not([data-phase=build], [data-phase=make]) #tgo .play { display: none; } #train:not([data-phase=build], [data-phase=make]) #tgo .toot { display: block; }
+#train:not([data-phase=build], [data-phase=make]) #tgo { background: var(--sun); box-shadow: 0 6px 0 #d99a00; }
+#tgo .done, #train[data-phase=make] #tgo .play { display: none; } #train[data-phase=make] #tgo .done { display: block; } #tgo.none { opacity: .35; }
+#tshelf.many { grid-template: repeat(6, minmax(0, 1fr)) / minmax(0, 1fr); gap: 6px; }
+@media (max-height: 620px) { #tshelf.many { grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); } }
+#tshed svg { width: 36px; height: 36px; } #train:not([data-phase=build]) #tshed { opacity: .45; pointer-events: none; }
 #tgo .halt { display: none; } #train #tgo.ring .halt { display: block; } #train #tgo.ring .toot { display: none; } #train #tgo.ring { background: #e03131; box-shadow: 0 6px 0 #8f1717; }
 #tgo:active { transform: translateY(5px); box-shadow: 0 1px 0 #1c6b2c; }
 #tgo.ready { animation: ready 1.1s infinite; }
@@ -297,7 +301,7 @@ a.tile:active { transform: translateY(5px); }
 #thand svg { display: block; filter: drop-shadow(0 5px 5px #0d2a4680); }
 .help { height: 72px; width: 78px; padding: 3px; margin-block: -9px; } .help svg { width: 66px; height: 64px; display: block; }
 .help[aria-pressed=true] { background: var(--sun); } .help.wave { animation: sway 1.7s; }
-[data-free="1"] .help, main:not([data-phase=build]) > header > .help { visibility: hidden; }
+[data-free="1"] .help, main:not([data-phase=build], [data-phase=make]) > header > .help { visibility: hidden; }
 .step { position: absolute; right: 14px; top: 14px; z-index: 3; width: 104px; height: 104px; padding: 12px; border-radius: 30px; background: var(--sun); box-shadow: 0 6px 0 #d99a00, 0 10px 18px #0d2a4666; display: none; }
 .step svg { width: 80px; height: 80px; display: block; } .step:active { translate: 0 4px; }
 [data-help=show] .step, [data-help=done] .step { display: block; animation: pop .35s; }
@@ -319,6 +323,7 @@ a.tile:active { transform: translateY(5px); }
   #train { grid-template: "top" auto "desk" minmax(0, 1fr) "side" 170px / minmax(0, 1fr); }
   #tside { flex-direction: row; }
   #tshelf { grid-template: 1fr / repeat(3, minmax(0, 1fr)); }
+  #tshelf.many { grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); }
   #tgo { width: 150px; height: auto; }
   .more button { width: 170px; }
 }

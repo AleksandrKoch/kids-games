@@ -14,7 +14,12 @@ const SIDE_C = [1, 0, -1, 0], SIDE_R = [0, 1, 0, -1];
 const HILL = 0.42;                              // how high a step of the hills is
 const BIGGER = { rock: 1.35, cactus: 1.3, bush: 1.3, snowman: 1.3, hay: 1.2, flowers: 1.05, cow: 1.2, pond: 1.05 };      // small things stand larger on the boards
 const TRAIN_STOP = 3;                            // after so many boards the game asks: more, or stop?
-const MAX_WAGONS = 5;
+const MAX_WAGONS = 5, FREE_WAGONS = 3;          // on the small round track of the free play a longer train would bite its tail
+/* The trains to put together. first: from the engine to the first wagon, gap: from wagon to wagon. The ids are saved. Each word has its recording. */
+const TRAINS = {
+  steam: { name: 'Steam engine', first: 1.4, gap: 1.32, cars: { coach: 'Passenger car', logs: 'Log car', coal: 'Coal wagon', sheep: 'Sheep car', apples: 'Apple car' } },
+  diesel: { name: 'Diesel engine', first: 1.5, gap: 1.36, cars: { coach: 'Passenger car', tank: 'Tank car', container: 'Container car', grain: 'Grain wagon', hopper: 'Coal wagon', boxcar: 'Boxcar' } },
+};
 const PIECE_NAME = { s: 'Track', c: 'Curve', b: 'Bridge' };
 /* The places of the journey, in this order, again and again. things: what stands there, with its weight.
    flat: the light floor of the valley, where track can lie; hill: the top and the side of the high ground, where it cannot. */
@@ -150,7 +155,7 @@ function trainModels(T, kit) {
   const M = {
     earth: std('#b98a5a', 1), water: std('#4db8f0', 0.12), ice: std('#7cc6e8', 0.1), bank: std('#e8d39a', 1), rail: std('#aeb8c4', 0.3, 0.8), wood: std('#9a6238', 0.8), red: std('#e53935', 0.35), dark: std('#2f3340', 0.5), yellow: std('#ffc928', 0.4), blue: std('#2f7de0', 0.4),
     white: std('#fff', 0.5), leaf: std('#3f9f4a', 0.85), leaf2: std('#5fb84a', 0.85), pine: std('#2f8a57', 0.85), rock: std('#9aa0a8', 0.95), redrock: std('#c9713f', 0.95), redrock2: std('#dd8a52', 0.95), snow: std('#fff', 0.8), roof: std('#d94f3d', 0.7), wall: std('#ffe3a6', 0.8), glass: std('#a5dcfa', 0.1), stone: std('#c9cdd4', 0.9),
-    green: std('#35a853', 0.5), purple: std('#8e6fd1', 0.5), orange: std('#ff8c2e', 0.5), pink: std('#ff7eb6', 0.7), skin: std('#f4c79a', 0.7), brown: std('#7a4a2b', 0.8), asphalt: std('#5d6470', 0.95), line: std('#fff', 0.8), cream: std('#fff1d6', 0.85), teal: std('#4fb3a5', 0.8), brick: std('#c9694f', 0.9), hay: std('#e8c25a', 0.95), coal: std('#30323a', 0.9), smoke: std('#fff', 1, 0, { transparent: true, opacity: 0.85 }),
+    green: std('#35a853', 0.5), purple: std('#8e6fd1', 0.5), orange: std('#ff8c2e', 0.5), pink: std('#ff7eb6', 0.7), skin: std('#f4c79a', 0.7), brown: std('#7a4a2b', 0.8), asphalt: std('#5d6470', 0.95), line: std('#fff', 0.8), cream: std('#fff1d6', 0.85), teal: std('#4fb3a5', 0.8), brick: std('#c9694f', 0.9), hay: std('#e8c25a', 0.95), coal: std('#30323a', 0.9), smoke: std('#fff', 1, 0, { transparent: true, opacity: 0.85 }), soot: std('#26262a', 1, 0, { transparent: true, opacity: 0.72 }),
     alarm: std('#7a1512', 0.4, 0, { emissive: '#ff2010', emissiveIntensity: 0 }), alarm2: std('#7a1512', 0.4, 0, { emissive: '#ff2010', emissiveIntensity: 0 }),
     glow: new T.MeshBasicMaterial({ color: '#ffc400', transparent: true, opacity: 0.42, depthWrite: false }),
   };
@@ -196,6 +201,96 @@ function trainModels(T, kit) {
     else if (i % 5 === 4) for (let k = 0; k < 10; k++) g.add(ball(0.12, k % 3 ? M.red : M.leaf2, -0.42 + k % 5 * 0.21, 0.8 + (k % 3) * 0.04, k > 4 ? 0.14 : -0.14));
     return rolling(g, [[0.36, 0.17], [-0.36, 0.17]]);
   };
+
+  /* The modern train: longer things on bogies, which turn with the track. Length along x, the rails are at the height 0.13. */
+  const steel = std('#59616d', 0.45, 0.5), frame = std('#3a3f49', 0.7), tint = std('#24384a', 0.08, 0.2), lit = std('#cfe9f7', 0.15), silver = std('#e3e8ee', 0.35, 0.25), gold = std('#fdb913', 0.4), hood = std('#7b828c', 0.6), tankBlue = std('#1f6fd0', 0.25, 0.1), ore = std('#8b8676', 0.7), brownCar = std('#9a5a2c', 0.75), lamp = std('#fff', 0.3, 0, { emissive: '#ffe9a8', emissiveIntensity: 0.9 });
+  const long = (pts, l, m, q = 0.02) => mesh(slab(pts, -l / 2, l / 2, q).rotateY(Math.PI / 2), m);      // an outline seen from the front ([z, y]), drawn out along x
+  const bogie = (x, axles, r) => {
+    const g = group(), list = axles.map(a => { const w = merge(group(rod(r, r, 0.05, steel, 0, 0, 0.23, 'z'), rod(r, r, 0.05, steel, 0, 0, -0.23, 'z'), rod(0.03, 0.03, 0.46, steel, 0, 0, 0, 'z'), B(r * 1.3, 0.035, 0.53, steel, 0, 0, 0), B(0.035, r * 1.3, 0.53, steel, 0, 0, 0))); w.position.set(a, r + 0.13, 0); w.userData.r = r; return w; });
+    const l = axles[axles.length - 1] - axles[0], still = group(B(0.12, 0.08, 0.4, frame, 0, r + 0.17, 0));
+    for (const s of [1, -1]) { still.add(B(l + 0.12, 0.07, 0.04, hood, 0, r + 0.15, s * 0.285)); for (const a of axles) still.add(B(0.07, 0.09, 0.05, hood, a, r + 0.13, s * 0.295)); }
+    g.add(merge(still), ...list); g.position.x = x; g.userData.axles = list;
+    return g;
+  };
+  const onBogies = (body, reach, axles, r, l) => {
+    for (const s of [1, -1]) body.add(B(0.12, 0.05, 0.07, steel, s * (l / 2 + 0.05), 0.33, 0));
+    const both = [reach, -reach].map(x => bogie(x, axles, r)), g = group(merge(body), ...both);
+    g.userData.bogies = both; g.userData.axles = both.flatMap(t => t.userData.axles); g.userData.reach = reach;
+    return g;
+  };
+  const rail = (g, x0, x1, y, n, m = M.white) => { for (const s of [1, -1]) { g.add(rod(0.011, 0.011, x1 - x0, m, (x0 + x1) / 2, y, s * 0.262, 'x')); for (let i = 0; i <= n; i++) g.add(rod(0.01, 0.01, 0.22, m, x0 + (x1 - x0) * i / n, y - 0.11, s * 0.262)); } };
+  const ladder = (g, x, y0, y1, z, m = M.white) => { for (const k of [-0.05, 0.05]) g.add(B(0.014, y1 - y0, 0.014, m, x + k, (y0 + y1) / 2, z, 0)); for (let y = y0 + 0.05; y < y1; y += 0.08) g.add(B(0.1, 0.012, 0.012, m, x, y, z, 0)); };
+  const diesel = () => {
+    const g = group(B(1.5, 0.08, 0.54, frame, 0, 0.36, 0), B(0.42, 0.15, 0.42, hood, -0.02, 0.25, 0, 0.05), B(1.5, 0.05, 0.55, M.red, 0, 0.405, 0, 0));
+    g.add(B(1.02, 0.42, 0.36, gold, -0.21, 0.63, 0, 0.02), long([[-0.19, 0.83], [0.19, 0.83], [0.15, 0.91, 0.03], [-0.15, 0.91, 0.03]], 1.03, hood).translateX(-0.21));
+    for (const s of [1, -1]) {      // red line, air grilles, doors in the hood
+      g.add(B(1.02, 0.035, 0.012, M.red, -0.21, 0.79, s * 0.183, 0), B(0.2, 0.18, 0.012, frame, -0.58, 0.66, s * 0.183, 0), B(0.24, 0.1, 0.012, frame, 0.12, 0.7, s * 0.183, 0));
+      for (let i = 0; i < 5; i++) g.add(B(0.01, 0.24, 0.012, hood, -0.42 + i * 0.1, 0.58, s * 0.182, 0));
+      g.add(B(0.13, 0.15, 0.015, tint, 0.4, 0.86, s * 0.246, 0), B(0.05, 0.025, 0.02, M.red, 0.37, 0.64, s * 0.248, 0), B(0.05, 0.025, 0.02, M.red, 0.43, 0.64, s * 0.248, 0));
+      for (const x of [0.74, -0.74]) for (const y of [0.15, 0.25]) g.add(B(0.07, 0.02, 0.12, steel, x, y, s * 0.2, 0));
+      g.add(B(0.02, 0.15, 0.11, tint, 0.525, 0.88, s * 0.09, 0));
+      g.add(rod(0.025, 0.025, 0.02, lamp, 0.725, 0.52, s * 0.12, 'x'), rod(0.025, 0.025, 0.02, M.red, -0.725, 0.5, s * 0.12, 'x'));
+    }
+    g.add(B(0.24, 0.56, 0.48, gold, 0.4, 0.7, 0, 0.03), B(0.3, 0.05, 0.52, hood, 0.41, 0.995, 0, 0.02), B(0.2, 0.3, 0.34, gold, 0.61, 0.57, 0, 0.04), B(0.21, 0.03, 0.345, hood, 0.61, 0.73, 0, 0.01));
+    for (const z of [-0.035, 0.035]) g.add(rod(0.028, 0.028, 0.03, lamp, 0.535, 0.975, z, 'x'));
+    for (const x of [-0.6, -0.36, -0.12]) g.add(rod(0.105, 0.105, 0.03, frame, x, 0.92, 0), rod(0.05, 0.05, 0.035, hood, x, 0.925, 0));
+    g.add(B(0.12, 0.05, 0.12, frame, 0.09, 0.93, 0)); for (const z of [-0.05, 0, 0.05]) g.add(rod(0.014, 0.022, 0.13, M.yellow, 0.33, 1.04, z, 'x'));      // the pipe and the horn
+    rail(g, -0.72, 0.24, 0.6, 6);
+    return onBogies(g, 0.46, [-0.17, 0, 0.17], 0.1, 1.5);
+  };
+  const W = 1.22, deck = () => group(B(W, 0.07, 0.5, frame, 0, 0.36, 0, 0)), ribs = (g, n, h, y, z, m, l = W) => { for (let i = 0; i <= n; i++) for (const s of [1, -1]) g.add(B(0.03, h, 0.025, m, (i / n - 0.5) * (l - 0.05), y, s * z, 0)); };
+  const modern = {
+    coach: () => {
+      const g = deck(); g.add(B(W, 0.42, 0.5, silver, 0, 0.58, 0), long([[-0.25, 0.78], [0.25, 0.78], [0.24, 0.88, 0.06], [0.12, 0.95, 0.06], [-0.12, 0.95, 0.06], [-0.24, 0.88, 0.06]], W, hood), B(0.3, 0.05, 0.22, steel, 0.1, 0.96, 0));
+      for (const s of [1, -1]) {
+        g.add(B(W + 0.004, 0.1, 0.012, M.blue, 0, 0.47, s * 0.251, 0), B(W + 0.004, 0.025, 0.012, M.red, 0, 0.545, s * 0.251, 0));
+        for (const x of [-0.5, 0.5]) g.add(B(0.15, 0.4, 0.014, M.blue, x, 0.59, s * 0.253, 0), B(0.08, 0.16, 0.018, tint, x, 0.68, s * 0.254, 0));
+        for (let i = 0; i < 5; i++) {      // bright windows, somebody sits behind most of them
+          const x = -0.32 + i * 0.16; g.add(B(0.13, 0.17, 0.014, tint, x, 0.67, s * 0.251, 0), B(0.11, 0.15, 0.018, lit, x, 0.67, s * 0.251, 0));
+          if ((i + (s > 0 ? 0 : 1)) % 4 !== 2) g.add(rod(0.026, 0.026, 0.008, i % 2 ? M.brown : M.skin, x, 0.69, s * 0.262, 'z'), B(0.07, 0.04, 0.008, [M.red, M.green, M.yellow, M.purple, M.orange][i], x, 0.62, s * 0.262, 0));
+        }
+      }
+      return g;
+    },
+    tank: () => {
+      const g = deck(); g.add(rod(0.245, 0.245, 0.94, tankBlue, 0, 0.66, 0, 'x'));
+      for (const s of [1, -1]) { const e = ball(0.245, tankBlue, s * 0.47, 0.66, 0); e.scale.x = 0.4; g.add(e, rod(0.251, 0.251, 0.03, frame, s * 0.36, 0.66, 0, 'x'), B(0.1, 0.12, 0.4, frame, s * 0.36, 0.43, 0), B(0.62, 0.012, 0.012, M.white, 0, 1, s * 0.15, 0)); for (const x of [-0.31, 0, 0.31]) g.add(B(0.012, 0.1, 0.012, M.white, x, 0.95, s * 0.15, 0)); ladder(g, 0.14, 0.38, 0.92, s * 0.255); g.add(B(0.2, 0.12, 0.012, M.white, -0.14, 0.66, s * 0.246, 0)); const d = ball(0.035, tankBlue, -0.14, 0.65, s * 0.253); d.scale.z = 0.2; g.add(d, mesh(new T.ConeGeometry(0.028, 0.06, 12).scale(1, 1, 0.25), tankBlue, -0.14, 0.69, s * 0.253)); }
+      g.add(B(0.62, 0.015, 0.32, steel, 0, 0.91, 0, 0), rod(0.1, 0.1, 0.12, tankBlue, 0, 0.95, 0), rod(0.11, 0.11, 0.025, steel, 0, 1.01, 0));
+      return g;
+    },
+    container: i => {
+      const m = [M.red, M.green, M.orange, M.blue, M.purple][i % 5], g = deck(); g.add(B(W - 0.1, 0.52, 0.44, m, 0, 0.67, 0, 0)); ribs(g, 15, 0.42, 0.67, 0.222, m, W - 0.16);
+      for (const s of [1, -1]) { for (const y of [0.42, 0.92]) g.add(B(W - 0.08, 0.04, 0.03, m, 0, y, s * 0.222, 0)); for (const x of [1, -1]) { g.add(B(0.04, 0.54, 0.04, m, x * (W / 2 - 0.06), 0.67, s * 0.215, 0)); for (const y of [0.42, 0.93]) g.add(B(0.05, 0.045, 0.05, steel, x * (W / 2 - 0.06), y, s * 0.217, 0)); } g.add(B(0.015, 0.46, 0.015, M.white, -W / 2 + 0.045, 0.67, s * 0.08, 0)); }
+      return g;
+    },
+    grain: () => {
+      const g = deck(); g.add(long([[-0.2, 0.44, 0.03], [0.2, 0.44, 0.03], [0.25, 0.52, 0.05], [0.25, 0.8, 0.08], [0.15, 0.94, 0.05], [-0.15, 0.94, 0.05], [-0.25, 0.8, 0.08], [-0.25, 0.52, 0.05]], W - 0.08, silver));
+      for (const x of [-0.2, 0.2]) g.add(mesh(slab([[-0.12, 0.42], [0.12, 0.42], [0.05, 0.2], [-0.05, 0.2]], -0.15, 0.15, 0.01), silver, x, 0, 0));
+      for (const x of [-0.42, -0.14, 0.14, 0.42]) g.add(rod(0.075, 0.075, 0.035, steel, x, 0.955, 0), rod(0.03, 0.03, 0.05, frame, x, 0.965, 0));
+      for (const s of [1, -1]) {
+        for (const x of [-0.5, -0.3, 0.3, 0.5]) g.add(B(0.02, 0.3, 0.014, hood, x, 0.66, s * 0.252, 0));
+        g.add(B(W - 0.1, 0.02, 0.05, steel, 0, 0.955, s * 0.12, 0)); ladder(g, 0.4, 0.38, 0.86, s * 0.262, frame);
+        g.add(B(0.012, 0.28, 0.01, M.hay, 0, 0.64, s * 0.254, 0)); for (let i = 0; i < 4; i++) for (const k of [1, -1]) { const o = ball(0.032, gold, k * 0.032, 0.66 + i * 0.045, s * 0.256); o.scale.set(0.6, 1.1, 0.35); o.rotation.z = -k * 0.5; g.add(o); }      // an ear of wheat
+      }
+      return g;
+    },
+    hopper: () => {
+      const g = deck(), side = [[-0.57, 0.86], [0.57, 0.86], [0.57, 0.6], [0.4, 0.42], [0.28, 0.24], [0.1, 0.24], [0, 0.4], [-0.1, 0.24], [-0.28, 0.24], [-0.4, 0.42], [-0.57, 0.6]].reverse();
+      g.add(mesh(slab(side, -0.24, 0.24, 0.01), ore)); ribs(g, 8, 0.3, 0.7, 0.245, hood, W - 0.1);
+      for (const s of [1, -1]) { g.add(B(W - 0.04, 0.045, 0.045, hood, 0, 0.87, s * 0.235, 0), B(0.045, 0.045, 0.5, hood, s * (W / 2 - 0.04), 0.87, 0, 0)); for (const x of [1, -1]) g.add(B(0.03, 0.5, 0.03, hood, x * (W / 2 - 0.03), 0.62, s * 0.22, 0)); }
+      for (let i = 0; i < 26; i++) { const o = mesh(new T.IcosahedronGeometry(0.075 + (i * 7 % 5) * 0.009, 0), M.coal, -0.48 + (i % 9) * 0.12, 0.87 + (i / 9 | 0) % 2 * 0.045 + 0.03 * Math.sin(i * 2.1), [-0.13, 0, 0.13][i / 9 | 0]); o.rotation.set(i, i * 2, 0); g.add(o); }
+      return g;
+    },
+    boxcar: i => {
+      const m = i % 2 ? M.teal : brownCar, g = deck(); g.add(B(W, 0.52, 0.46, m, 0, 0.65, 0, 0), long([[-0.255, 0.9], [0.255, 0.9], [0, 0.98]], W + 0.03, hood, 0.005));
+      ribs(g, 12, 0.48, 0.65, 0.232, m);
+      for (const s of [1, -1]) { g.add(B(0.36, 0.46, 0.035, i % 2 ? M.cream : M.wood, 0, 0.64, s * 0.24, 0), B(0.62, 0.025, 0.045, steel, 0.08, 0.885, s * 0.245, 0), B(0.62, 0.025, 0.045, steel, 0.08, 0.41, s * 0.245, 0), B(0.02, 0.12, 0.02, steel, -0.12, 0.62, s * 0.262, 0), B(0.32, 0.02, 0.012, m, 0, 0.55, s * 0.259, 0), B(0.32, 0.02, 0.012, m, 0, 0.74, s * 0.259, 0)); ladder(g, 0.52, 0.38, 0.88, s * 0.25); }
+      return g;
+    },
+  };
+  /* The first car of a train, and one that follows it. i: the place in the train, for the color. */
+  const head = kind => kind === 'diesel' ? diesel() : engine();
+  const carriage = (kind, id, i) => kind === 'diesel' ? onBogies(modern[id](i), 0.38, [-0.1, 0.1], 0.085, W) : wagon(['coach', 'logs', 'coal', 'sheep', 'apples'].indexOf(id));
 
   /* What stands on the boards: [name to say, height, things]. */
   const tower = rnd => {
@@ -246,7 +341,7 @@ function trainModels(T, kit) {
     arm.rotation.z = 1.4;
     return { g, arm };
   };
-  return { M, B, ball, ground, tracks, engine, wagon, passenger, make, station, auto, barrier, merge, group, mesh };
+  return { M, B, ball, ground, tracks, head, carriage, passenger, make, station, auto, barrier, merge, group, mesh };
 }
 
 /* The two buttons Play more and Stop: they sway and say their words in turn. Gives back what ends it. */
@@ -309,7 +404,8 @@ class Railway {
     this.frame = this.K.mesh(kit.slab([[-0.78, -0.78, 0.16], [0.78, -0.78, 0.16], [0.78, 0.78, 0.16], [-0.78, 0.78, 0.16]], 0, 0.03, 0).rotateX(-Math.PI / 2), this.K.M.glow, 0, 0.02, 0);
     this.frame.castShadow = this.frame.receiveShadow = false;
     this.chosen = this.frame.clone();      // under the piece that the buttons turn
-    this.puffs = Array.from({ length: 12 }, () => { const o = this.K.mesh(new T.IcosahedronGeometry(1, 2), this.K.M.smoke); o.castShadow = o.receiveShadow = false; o.visible = false; s.add(o); return { o, age: 9 }; });
+    const cloud = new T.IcosahedronGeometry(1, 2);
+    this.puffs = Array.from({ length: 44 }, () => { const o = this.K.mesh(cloud, this.K.M.smoke); o.castShadow = o.receiveShadow = false; o.visible = false; s.add(o); return { o, age: 9, life: 1.6, size: 0.42, x: -0.25, z: 0 }; });
     this.thumbs = this.takeThumbs(); Steam.make();
   }
 
@@ -320,6 +416,13 @@ class Railway {
     k.position.set(0.3, 5, 3.8); k.lookAt(0, 0.05, 0);
     r.setPixelRatio(1); r.setSize(256, 256, false); r.setClearColor(0, 0);
     for (const t of ['s', 'c', 'b']) { const o = this.K.tracks[t].clone(); s.add(o); r.render(s, k); const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(this.el.canvas, 0, 0); out[t] = c.toDataURL(); s.remove(o); }
+    k.position.set(1.7, 2.6, 6.2);
+    for (const [kind, set] of Object.entries(TRAINS)) for (const id of ['', ...Object.keys(set.cars)]) {
+      const o = id ? this.K.carriage(kind, id, 0) : this.K.head(kind); s.add(o);
+      if (kind === 'steam' && id === 'coach') [0, 9, 2].forEach((look, i) => { const p = this.K.passenger(look); p.position.copy(this.seat(i)); o.add(p); });
+      k.fov = !id ? 15 : kind === 'steam' ? 13.6 : 12.2; k.updateProjectionMatrix(); k.lookAt(0, id ? 0.58 : 0.6, 0); r.render(s, k); const c = document.createElement('canvas'), cut = !id ? 0 : kind === 'steam' ? 22 : 34; c.width = 256; c.height = 256 - 2 * cut; c.getContext('2d').drawImage(this.el.canvas, 0, -cut); out[kind + id] = c.toDataURL();
+      s.remove(o); o.traverse(m => m.isMesh && m.geometry.dispose());
+    }
     return out;
   }
 
@@ -378,7 +481,7 @@ class Railway {
     if (!plan.passed) {
       const rnd = trainRandom(plan.seed + 9), worn = this.state.riders.filter(l => l !== null).map(l => l % 8), free = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !worn.includes(k));
       for (let i = 0, n = rnd.int(1, 3); i < n; i++) {
-        const look = free.splice(Math.floor(rnd() * free.length), 1)[0] + 8 * rnd.int(0, 1), o = K.passenger(look);
+        const look = (free.length ? free.splice(Math.floor(rnd() * free.length), 1)[0] : rnd.int(0, 7)) + 8 * rnd.int(0, 1), o = K.passenger(look);
         o.position.copy(sp).add(new T.Vector3(-0.95 + i * 0.32, 0.2, 0.42)); root.add(o); b.people.push({ o, look });
       }
     }
@@ -438,42 +541,68 @@ class Railway {
 
   /* ---------- the train ---------- */
 
-  setTrain(n) {
-    const K = this.K;
+  /* Makes the train as it is in the state: { kind, cars }, or none. */
+  setTrain() {
     for (const c of this.cars) { c.o.removeFromParent(); c.o.traverse(m => m.isMesh && m.geometry.dispose()); }
-    this.cars = []; this.addCar(K.engine(), 0);
-    for (let i = 0; i < n; i++) this.addWagon();
+    this.cars = []; this.seats = []; this.coaches = [];
+    const t = this.state.train;
+    if (!t) return;
+    this.addCar(this.K.head(t.kind));
+    for (const id of t.cars) this.addWagon(id);
   }
-  addCar(o, back) { this.scene.add(o); this.cars.push({ o, back }); return o; }
-  addWagon() {
-    const i = this.cars.length - 1, o = this.addCar(this.K.wagon(i), 1.4 + i * 1.32);
-    if (!i) this.seats = this.state.riders.map((look, k) => { if (look === null) return null; const p = this.K.passenger(look); p.position.copy(this.seat(k)); o.add(p); return { o: p, look }; });
+  /* How far behind the engine the n-th car runs. */
+  behind(n) { const t = TRAINS[this.state.train?.kind || 'steam']; return n ? t.first + (n - 1) * t.gap : 0; }
+  addCar(o) { this.scene.add(o); this.cars.push({ o, back: this.behind(this.cars.length), reach: o.userData.reach || 0.36 }); return o; }
+  addWagon(id) {
+    const { kind } = this.state.train, o = this.addCar(this.K.carriage(kind, id, this.cars.length - 1));
+    if (id !== 'coach') return o;
+    const riders = this.state.riders, at = this.seats.length;
+    this.coaches.push(o);
+    for (let k = at; k < at + 3; k++) {
+      if (riders[k] === undefined) riders[k] = this.someone(k);
+      const look = riders[k], p = look === null ? null : this.K.passenger(look);
+      if (p) { p.position.copy(this.seat(k)); p.visible = kind !== 'diesel'; o.add(p); }
+      this.seats.push(p && { o: p, look });
+    }
     return o;
   }
-  seat(k) { return new this.T.Vector3(-0.36 + k * 0.36, 0.66, 0); }
+  /* The first passengers do not wear what the people at the station wear. */
+  someone(k) { const wait = (this.boards.now?.people || []).map(p => p.look % 8), list = [0, 9, 2, 11, 4, 13, 6, 15].filter(l => !wait.includes(l % 8)); return list[k % list.length]; }
+  /* A place in a wagon: on the red train one sees who sits there, on the diesel train it is a door, and they are inside. */
+  seat(k) { return this.state?.train?.kind === 'diesel' ? new this.T.Vector3(k % 2 ? 0.5 : -0.5, 0.36, -0.12) : new this.T.Vector3(-0.36 + k % 3 * 0.36, 0.66, 0); }
   placeTrain(ds = 0) {
     for (const c of this.cars) {
-      const f = this.along(this.s - c.back + 0.36), b = this.along(this.s - c.back - 0.36);
+      const f = this.along(this.s - c.back + c.reach), b = this.along(this.s - c.back - c.reach), turn = Math.atan2(b.z - f.z, f.x - b.x);
       c.o.position.set((f.x + b.x) / 2, 0.02, (f.z + b.z) / 2);
-      c.o.rotation.y = Math.atan2(b.z - f.z, f.x - b.x);
+      c.o.rotation.y = turn;
+      c.o.userData.bogies?.forEach((g, i) => { const p = i ? b : f; g.rotation.y = Math.atan2(-p.dz, p.dx) - turn; });
       if (ds) for (const w of c.o.userData.axles) w.rotation.z -= ds / w.userData.r;
     }
   }
   /* Drives to s = to; the speed rises and falls softly. */
   drive(to, end, top = 3.6) { this.trip = { to, end, top }; this.v = 0; }
+  get diesel() { return this.state.train?.kind === 'diesel'; }
   whistle() {
-    Steam.stop('whistle'); Steam.play('whistle');
-    this.puff(); this.dirty = true;
+    const horn = this.diesel ? 'horn' : 'whistle';
+    Steam.stop(horn); Steam.play(horn);
+    // with the sound comes what makes it: white clouds of steam, or black smoke (the owner's idea)
+    this.tweens.delete(this.blowing);
+    let n = 0;
+    this.blowing = this.tween(1.7, t => { for (; n < t * 24; n++) this.puff(true); });
   }
-  puff() {
-    const e = this.cars[0]?.o, p = this.puffs.reduce((a, b) => a.age > b.age ? a : b);
+  /* A cloud out of the chimney. big: with the whistle or the horn. */
+  puff(big = false) {
+    const e = this.cars[0]?.o, p = this.puffs.reduce((a, b) => a.age / a.life > b.age / b.life ? a : b), any = k => (Math.random() - 0.5) * k;
     if (!e) return;
-    p.o.position.set(0.45, 1.3, 0).applyMatrix4(e.matrixWorld); p.age = 0; p.o.visible = true;
+    if (this.diesel) p.o.position.set(0.09, 1.02, 0); else p.o.position.set(0.45, 1.3, 0);
+    p.o.position.applyMatrix4(e.matrixWorld); p.o.material = this.diesel ? this.K.M.soot : this.K.M.smoke;
+    Object.assign(p, big ? { life: 1.8 + any(0.6), size: 0.5 + any(0.24), x: -0.35 + any(0.7), z: any(0.7) } : { life: 1.6, size: 0.42, x: -0.25, z: 0 });
+    p.age = 0; p.o.visible = true;
   }
 
   /* ---------- state ---------- */
 
-  fresh(level, old) { return { level, seed: 1 + Math.floor(Math.random() * 1e8), n: old?.n ?? 0, row: old?.row ?? 3, wagons: old?.wagons ?? 1, riders: old?.riders ?? [0, 9, 2], done: old?.done ?? 0, pieces: [], free: old?.free || [] }; }
+  fresh(level, old) { return { level, seed: 1 + Math.floor(Math.random() * 1e8), n: old?.n ?? 0, row: old?.row ?? 3, train: old?.train || null, ready: !!old?.ready, riders: old?.riders || [], done: old?.done ?? 0, pieces: [], free: old?.free || [] }; }
   save() {
     const b = this.boards.now, list = [...b.pieces.values()].map(p => [p.c, p.r, p.type, p.rot]);
     if (b.plan.free) this.state.free = list; else this.state.pieces = list;
@@ -483,22 +612,26 @@ class Railway {
     this.letGo(); this.stopAsking(); this.tweens.clear(); this.trip = null; this.v = 0; this.ring = false;
     const st = this.state = state?.seed ? { ...state } : this.fresh(1);
     if (!st.level) Object.assign(st, { level: 1, pieces: [] });      // saved in the level with light, which is gone
-    st.riders ||= [0, 9, 2];
+    if (!st.train) Object.assign(st, { train: null, ready: false, riders: [] });      // also a journey begun when every train was the same
+    else st.train = { kind: st.train.kind, cars: st.train.cars.length ? ['coach', ...st.train.cars.filter(id => id !== 'coach')].slice(0, MAX_WAGONS) : [] };
+    if (!st.train?.cars.length) st.ready = false;
+    st.riders = st.riders.slice(0, 3);
     for (const b of Object.values(this.boards)) this.dropBoard(b);
     const plan = planBoard({ seed: st.seed, level: st.level, rIn: st.row, n: st.n });
     this.boards = { now: this.addBoard(plan, 0) };
     if (!plan.free) this.boards.before = this.addBoard({ ...planBoard({ seed: st.seed + 7, level: 0, rIn: 3, rOut: st.row, n: st.n + PLACES.length - 1 }), gaps: [], passed: true }, -RW * RC);
     for (const [c, r, type, rot] of (plan.free ? st.free : st.pieces) || []) if (!this.refused(type, c, r)) this.lay(type, rot, c, r);
-    this.setTrain(plan.free ? 2 : Math.min(MAX_WAGONS, st.wagons));
+    this.setTrain();
     this.begin();
     this.resize(); this.cam = { ...this.goal };
     if (!state?.seed) this.save();
   }
-  start(level) { this.on.save(this.state = this.fresh(level, this.state)); this.load(this.state); }
+  start(level) { this.on.save(this.state = { ...this.fresh(level, this.state), train: null, ready: false, riders: [] }); this.load(this.state); }
 
   /* Only this board from the beginning: the laid pieces go back to the shelf, the journey so far stays. */
   restart() {
     this.letGo();
+    if (this.phase === 'make') { this.remake(null); return; }
     if (this.phase !== 'build') return;
     for (const key of [...this.boards.now.pieces.keys()]) this.lift(key);
     this.begin(); this.save();
@@ -512,18 +645,108 @@ class Railway {
     this.setLine([[before, old], [now, this.trace(now).list]]);
     this.home = old.reduce((n, p) => n + p.len, 0) + (now.plan.free ? 2.5 : 1.45) * RC;
     this.s = this.home; this.placeTrain();
-    this.setPhase('build');
-    this.idle = 0;
+    this.setPhase(this.state.ready ? 'build' : 'make');
+    this.idle = 0; this.leaveSoon(1.4);
+  }
+  /* The track is whole: after a moment the train starts by itself (the owner's wish). In the free play only the button lets it go:
+     there the child goes on building. */
+  leaveSoon(wait = 0.8) {
+    this.tweens.delete(this.leaving);
+    const whole = () => this.phase === 'build' && !this.boards.now.plan.free && this.trace(this.boards.now).done;
+    if (whole()) this.leaving = this.tween(wait, () => {}, () => { if (whole() && !this.held && !this.helping && !document.querySelector('dialog[open]')) this.ride(); });
+  }
+
+  /* ---------- putting the train together (the owner's idea) ---------- */
+
+  /* First there is only the track at the station: the shelf holds the engines, then only the passenger car, then the other wagons that belong to the engine.
+     The passenger car is always the first and the only one (the owner's wish): so it stops at the platform, and nobody has to jump far. It cannot be pulled away.
+     Drag one to the train or only touch it. A car pulled away from the train is gone, the engine with all its wagons. */
+  get most() { return this.boards.now.plan.free ? FREE_WAGONS : MAX_WAGONS; }
+  get room() { return !this.state.train || this.state.train.cars.length < this.most; }
+  /* Back to the shed, with the train as it is. */
+  shed() {
+    if (this.phase !== 'build') return;
+    this.letGo(); this.state.ready = false; this.begin(); this.save();
+  }
+  remake(train) {
+    this.state.train = train;
+    this.state.riders.length = Math.min(this.state.riders.length, 3 * (train?.cars.filter(id => id === 'coach').length || 0));
+    this.setTrain(); this.placeTrain(); this.showPlace(); this.fillShelf(); this.save();
+  }
+  /* The glowing place where the next car goes. */
+  slot() { const a = this.along(this.home - this.behind(this.cars.length)); return new this.T.Vector3(a.x, 0.02, a.z); }
+  showPlace() {
+    if (this.phase === 'make' && this.room) { this.frame.position.copy(this.slot()).setY(0.17); this.K.M.glow.opacity = 0.62; this.frame.scale.set(0.84, 1, 0.62); this.scene.add(this.frame); }
+    else { this.K.M.glow.opacity = 0.42; this.frame.scale.set(1, 1, 1); this.frame.removeFromParent(); }
+    this.dirty = true;
+  }
+  carName(tile) { const { kind, id } = tile; return id ? TRAINS[kind].cars[id] : TRAINS[kind].name; }
+  /* was: the train before this car was pulled out of it. */
+  takeCar(car, e, was = null) {
+    const o = car.id ? this.K.carriage(car.kind, car.id, was ? car.at : this.state.train.cars.length) : this.K.head(car.kind);
+    o.visible = false; this.scene.add(o);
+    this.held = { car, o, was, lift: e.pointerType === 'touch' ? 46 : 0, ...this.point(e), from: null, begin: this.point(e) };
+    this.el.drag.src = this.thumbs[car.kind + (car.id || '')];
+    Sound.pick(); this.fillShelf(); this.hover();
+  }
+  hoverCar(v) {
+    const h = this.held, at = this.slot(), far = v ? Math.hypot(v.x - at.x, v.z - at.z) : 9;
+    // from the shelf the whole picture is the place; what was pulled out must come near the train again
+    h.to = v && (h.was ? Math.abs(v.z - at.z) < 1.1 : true) && this.room ? at : null;
+    if (v) { h.o.position.copy(v).setY(0.45); if (far < 1.5) h.o.position.lerp(at.clone().setY(0.35), 0.75); }
+  }
+  dropCar(over) {
+    const h = this.held, tap = !h.was && Math.hypot(h.x - h.begin.x, h.y - h.begin.y) < 12, from = h.o.visible ? h.o.position.clone() : null, to = h.to || (tap && this.room);
+    this.endHold();
+    if (h.o) h.o.traverse(m => m.isMesh && m.geometry.dispose());
+    if (!to) { if (h.was) Sound.click(); else if (over) Sound.bump(); this.fillShelf(); this.showPlace(); this.save(); return; }
+    if (h.was && !h.car.id) { this.remake(h.was); Sound.snap(); return; }
+    this.remake(h.car.id ? { kind: h.car.kind, cars: [...this.state.train.cars, h.car.id] } : { kind: h.car.kind, cars: [] });
+    const c = this.cars[this.cars.length - 1].o, end = c.position.clone(), start = from || end.clone().add(new this.T.Vector3(0, 1.3, 0));
+    this.tween(from ? 0.22 : 0.4, t => { if (c.parent) c.position.lerpVectors(start, end, ease(t)); }, () => Sound.snap());
+    this.on.say(this.carName(h.car));
+  }
+  carAt(p) {
+    const v = this.toGround(p.x, p.y, 0.55);
+    let best = -1, near = 0.8;
+    if (v) this.cars.forEach((c, i) => { const d = Math.hypot(c.o.position.x - v.x, c.o.position.z - v.z); if (d < near) { near = d; best = i; } });
+    return best;
+  }
+  /* The train is ready: on to the track. */
+  depart() {
+    if (this.cars.length < 2) { this.pointCar(); return; }
+    this.letGo(); this.tweens.clear(); this.state.ready = true; this.begin(); this.whistle(); this.save();
+  }
+  /* Help: the hand leads one car from the shelf to its place, or shows the button. */
+  pointCar() {
+    this.endHelp(); this.idle = 0;
+    if (!this.room) { this.pointGo(); return; }
+    const tile = this.el.shelf.querySelector('.part'), from = this.inRoot(tile), a = this.el.desk.getBoundingClientRect(), z = this.el.root.getBoundingClientRect(), m = this.toScreen(this.slot().setY(0.4)), to = { x: m.x + a.left - z.left, y: m.y + a.top - z.top };
+    this.setHelp('go'); this.el.drag.src = tile.querySelector('img').src;
+    this.hinting = this.tween(3, t => {
+      const k = ease(Math.max(0, Math.min(1, (t - 0.12) / 0.6))), x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k;
+      this.hand(x, y, t > 0.08 && t < 0.78); this.el.drag.hidden = t < 0.08 || t > 0.9; this.el.drag.style.transform = `translate(${x - 60}px, ${y - 60}px)`;
+    }, () => this.endHelp());
   }
   setPhase(p) {
     this.endHelp(); this.phase = p; this.el.root.dataset.phase = p; this.choose(null);
-    this.el.root.dataset.free = this.boards.now.plan.free ? 1 : '';
+    this.el.root.dataset.free = this.boards.now.plan.free && p !== 'make' ? 1 : '';
     this.el.go.classList.toggle('ring', p === 'ride' && this.ring && this.boards.now.plan.free);      // a round track: the button stops the train
-    this.fillShelf(); this.dirty = true;
+    this.fillShelf(); this.showPlace();
   }
 
   left(type) { const b = this.boards.now; return b.plan.free ? 9 : b.plan.stock[type] - [...b.pieces.values()].filter(p => p.type === type).length - (this.held?.type === type ? 1 : 0); }
   fillShelf() {
+    this.el.shelf.classList.toggle('many', this.phase === 'make' && !!this.state.train?.cars.length);
+    if (this.phase === 'make') {
+      const t = this.state.train, list = t ? Object.keys(TRAINS[t.kind].cars).filter(id => (id === 'coach') === !t.cars.length).map(id => ({ kind: t.kind, id })) : Object.keys(TRAINS).map(kind => ({ kind, id: '' })), key = c => c.kind + c.id;
+      if ([...this.el.shelf.children].map(d => d.dataset.car).join() !== list.map(key).join()) this.el.shelf.innerHTML = list.map(c => `<div class="part" data-car="${key(c)}" data-kind="${c.kind}" data-id="${c.id}" role="img" aria-label="${this.carName(c)}"><img src="${this.thumbs[key(c)]}" alt="" draggable="false"></div>`).join('');
+      for (const d of this.el.shelf.children) d.classList.toggle('none', !this.room);
+      this.el.go.classList.toggle('ready', t?.cars.length > 1 && !this.held);
+      this.el.go.classList.toggle('none', !t?.cars.length);
+      return;
+    }
+    this.el.go.classList.remove('none');
     const b = this.boards.now, free = b.plan.free;
     // the tiles stay while a finger holds one: Safari may lose a finger whose tile is taken out of the page
     const types = ['s', 'c', 'b'].filter(t => free || b.plan.stock[t]), tiles = () => [...this.el.shelf.children];
@@ -564,11 +787,12 @@ class Railway {
 
   shelfDown(e) {
     this.idle = 0;
-    if (this.phase !== 'build' || e.button) return;
+    if (!['build', 'make'].includes(this.phase) || e.button) return;
     this.endHelp();
     const tile = e.target.closest('.part');
     if (this.finger !== null || !tile) return;
     e.preventDefault();
+    if (this.phase === 'make') { if (this.room) { this.finger = e.pointerId; this.takeCar({ kind: tile.dataset.kind, id: tile.dataset.id }, e); } return; }
     if (this.left(tile.dataset.piece) < 1) return;
     this.finger = e.pointerId;
     this.take(tile.dataset.piece, 0, e);
@@ -588,6 +812,7 @@ class Railway {
     if (knob >= 0) { if (this.sel) this.turnPiece(this.sel, knob ? 1 : -1); return; }
     this.finger = e.pointerId;
     this.press = { ...this.point(e), key: null };
+    if (this.phase === 'make') this.press.car = this.carAt(this.press);
     if (this.phase !== 'build') return;
     const v = this.toGround(this.press.x, this.press.y, 0.1), k = v && this.cellAt(v);
     if (k && this.boards.now.pieces.has(cellKey(k.c, k.r))) this.press.key = cellKey(k.c, k.r);
@@ -596,6 +821,12 @@ class Railway {
     const p = this.point(e), d = this.press;
     this.idle = 0;
     if (this.held) { Object.assign(this.held, p); this.hover(); return; }
+    if (d?.car >= 0 && d.car !== 1 && this.phase === 'make' && Math.hypot(p.x - d.x, p.y - d.y) > 10) {
+      const was = this.state.train, i = d.car - 1; this.press = null; this.tweens.clear();
+      this.remake(i < 0 ? null : { kind: was.kind, cars: was.cars.filter((_, k) => k !== i) });
+      this.takeCar({ kind: was.kind, id: i < 0 ? '' : was.cars[i], at: i }, e, was);
+      return;
+    }
     if (d?.key && this.phase === 'build' && Math.hypot(p.x - d.x, p.y - d.y) > 10) {
       const q = this.lift(d.key); this.press = null;
       this.take(q.type, q.rot, e, q);
@@ -613,6 +844,7 @@ class Railway {
     h.o.visible = !!v; this.el.drag.hidden = !!v;
     const a = this.el.desk.getBoundingClientRect(), z = this.el.root.getBoundingClientRect();
     this.el.drag.style.transform = `translate(${h.x + a.left - z.left - 60}px, ${h.y + a.top - z.top - 60 - h.lift}px)`;
+    if (h.car) { this.hoverCar(v); this.dirty = true; return; }
     h.to = this.target();
     if (v) {
       const k = this.cellAt(v);
@@ -632,19 +864,21 @@ class Railway {
     if (d && e.type === 'pointerup') this.tap(d);
   }
   drop() {
+    if (this.held.car) { this.dropCar(this.held.x > 0 && this.held.x < this.w); return; }
     const h = this.held, to = h.to || (h.from && h.x > 0 && h.x < this.w && h.y > 0 && h.y < this.h ? h.from : null), over = h.x > 0 && h.x < this.w;
     this.endHold();
-    if (!to) { if (over) Sound.bump(); this.fillShelf(); this.save(); return; }
+    if (!to) { if (over) Sound.bump(); this.fillShelf(); this.save(); this.leaveSoon(); return; }
     const p = this.lay(h.type, to.rot ?? h.rot, to.c, to.r);
     this.tween(0.16, t => { p.o.position.y = 0.35 * (1 - t); }, () => Sound.snap());
-    this.choose(p); this.fillShelf(); this.save();
+    this.choose(p); this.fillShelf(); this.save(); this.leaveSoon();
   }
   endHold() { this.held.o.removeFromParent(); this.held = null; this.frame.removeFromParent(); this.el.drag.hidden = true; this.dirty = true; }
   letGo() {
     this.finger = null; this.press = null; this.endHelp();
     if (!this.held) return;
-    const f = this.held.from;
+    const f = this.held.from, { car, was } = this.held;
     this.endHold();
+    if (car) { if (was) this.remake(was); else this.showPlace(); return; }
     if (f) this.lay(f.type, f.rot, f.c, f.r);
   }
 
@@ -662,13 +896,13 @@ class Railway {
     const to = -p.rot * Math.PI / 2, turn = from - way * (((from - to) * way % full + full) % full);
     Sound.pick(); p.spin && this.tweens.delete(p.spin);
     p.spin = this.tween(0.18, t => { p.o.rotation.y = from + (turn - from) * t; }, () => { p.o.rotation.y = to; });
-    this.fillShelf(); this.save();
+    this.fillShelf(); this.save(); this.leaveSoon();
   }
 
   /* A touch: the train whistles, a piece turns, everything else says its name. */
   tap(p) {
     const T = this.T, a = this.aimRay(p.x, p.y), hit = new T.Vector3();
-    if (this.cars.some(c => a.intersectSphere(new T.Sphere(c.o.position.clone().setY(0.65), 0.62), hit))) { this.whistle(); return; }
+    if (this.cars.some(c => a.intersectSphere(new T.Sphere(c.o.position.clone().setY(0.65), 0.62), hit))) { const i = this.phase === 'make' ? this.carAt(p) : 0; if (i > 0) { Sound.click(); this.on.say(this.carName({ kind: this.state.train.kind, id: this.state.train.cars[i - 1] })); } else this.whistle(); return; }
     const b = this.boards.now, q = p.key && b.pieces.get(p.key);
     if (q && this.phase === 'build') {
       if (q.type === 'b') { this.tween(0.25, t => { q.o.position.y = 0.12 * Math.sin(Math.PI * t); }); Sound.click(); return; }
@@ -685,6 +919,7 @@ class Railway {
   /* ---------- driving ---------- */
 
   go() {
+    if (this.phase === 'make') { this.depart(); return; }
     if (this.phase === 'build') this.ride();
     else if (this.phase === 'ride' && this.boards.now.plan.free && this.ring) { if (!this.trip.last) { this.trip.last = true; this.trip.to = Math.ceil((this.s + 4 - this.home) / this.lineLength) * this.lineLength + this.home; } }
     else if (this.phase !== 'ask') this.whistle();
@@ -711,31 +946,38 @@ class Railway {
     this.setPhase('station');
     Steam.play('release');
     Sound.snap(); this.on.joy();
-    // some get off, by chance how many, but at least so many that everybody who waits finds a place
-    const seats = this.seats, taken = [0, 1, 2].filter(k => seats[k]), least = Math.max(0, b.people.length - (3 - taken.length)), off = [];
-    for (let n = least + Math.floor(Math.random() * (taken.length - least + 1)); n > 0; n--) off.push(...taken.splice(Math.floor(Math.random() * taken.length), 1));
-    off.sort((p, q) => q - p);
+    const seats = this.seats, all = seats.map((_, k) => k), inside = this.diesel;
     let at = 0.5;
-    off.forEach((k, i) => { this.hop(seats[k].o, b.root, b.stand.clone().add(new this.T.Vector3(0.52 - i * 0.28, 0.2, 0.42)), at); seats[k] = null; at += 0.45; });
+    // some get off, by chance how many, three at most, but at least so many that everybody who waits finds a place
+    const taken = all.filter(k => seats[k]), least = Math.max(0, b.people.length - (seats.length - taken.length)), off = [];
+    for (let n = least + Math.floor(Math.random() * (Math.min(3, taken.length) - least + 1)); n > 0; n--) off.push(...taken.splice(Math.floor(Math.random() * taken.length), 1));
+    off.sort((p, q) => p - q);
+    off.forEach((k, i) => { at += this.hop(seats[k].o, b.root, b.stand.clone().add(new this.T.Vector3(0.52 - i * 0.28, 0.2, 0.42)), at); seats[k] = null; });
     if (off.length) at += 0.35;
-    for (const p of b.people) { const k = [2, 1, 0].find(q => !seats[q]); seats[k] = p; this.hop(p.o, this.cars[1].o, this.seat(k), at); at += 0.45; }
+    for (const p of b.people) { const k = all.filter(q => !seats[q]).sort((p, q) => q % 3 - p % 3 || p - q)[0]; seats[k] = p; at += this.hop(p.o, this.coaches[Math.floor(k / 3)], this.seat(k), at, inside); }
     b.people = [];
     const riders = seats.map(p => p && p.look);
-    this.tween(at + 0.6, () => {}, () => {
-      if (this.cars.length <= MAX_WAGONS && st.wagons < MAX_WAGONS) { const o = this.addWagon(); this.placeTrain(); Sound.snap(); this.tween(0.45, t => o.scale.setScalar(Math.max(0.01, 1 + 0.25 * Math.sin(Math.PI * t) - (1 - t) ** 2))); }
+    this.tween(at + 0.8, () => {}, () => {
       // from here on the next board is what is saved
-      this.state = { ...this.fresh(st.level, st), n: st.n + 1, row: b.plan.rOut, wagons: Math.min(MAX_WAGONS, st.wagons + 1), riders, done: st.done + 1 };
+      this.state = { ...this.fresh(st.level, st), n: st.n + 1, row: b.plan.rOut, riders, done: st.done + 1 };
       this.on.save({ ...this.state });
       this.tween(0.9, () => {}, () => { if (this.state.done % TRAIN_STOP === 0) this.ask(); else this.travel(); });
     });
   }
-  /* A passenger jumps, after a wait, to a place in the wagon or on the platform. */
-  hop(o, parent, to, wait) {
+  /* A passenger jumps, after a wait, to a place in the wagon or on the platform; a farther jump goes higher, over hills and trees.
+     inside: to the door of a closed wagon, and in. Gives back when the next one may jump. */
+  hop(o, parent, to, wait, inside = false) {
+    const far = o.getWorldPosition(new this.T.Vector3()).distanceTo(parent.localToWorld(to.clone())), sec = 0.55 + 0.07 * far, high = 0.7 + 0.22 * Math.max(0, far - 1.5), end = to.clone();
+    if (inside) end.z = -0.34;
     this.tween(wait, () => {}, () => {
-      Sound.pick(); parent.attach(o);
+      Sound.pick(); parent.attach(o); o.visible = true;
       const from = o.position.clone();
-      this.tween(0.6, t => { o.position.lerpVectors(from, to, ease(t)); o.position.y += 0.75 * Math.sin(Math.PI * t); }, () => Sound.click());
+      this.tween(sec, t => { o.position.lerpVectors(from, end, ease(t)); o.position.y += high * Math.sin(Math.PI * t); }, () => {
+        Sound.click();
+        if (inside) this.tween(0.25, t => { o.position.lerpVectors(end, to, t); }, () => { o.visible = false; });
+      });
     });
+    return 0.45;
   }
   /* The next board comes to the edge, and the train drives on to it. */
   travel() {
@@ -775,6 +1017,7 @@ class Railway {
   /* The help button shows the finished track, half transparent, until the next touch. With it comes a second button:
      one step is done by itself, slowly, and taken back, so that the child does it. Nothing of this is saved. */
   help() {
+    if (this.phase === 'make') { if (!this.held && this.finger === null) this.pointCar(); return; }
     if (this.phase !== 'build' || this.held || this.finger !== null || this.boards.now.plan.free) return;
     const on = this.helping === 'show', b = this.boards.now;
     this.endHelp(); this.idle = 0;
@@ -792,7 +1035,7 @@ class Railway {
     this.setHelp(''); this.stopStep(); this.tweens.delete(this.hinting); this.hinting = null;
     this.ghost?.removeFromParent(); this.ghost = null;
     for (const p of this.boards.now.pieces.values()) p.o.visible = true;
-    this.el.hand.hidden = true;
+    this.el.hand.hidden = true; if (!this.held) this.el.drag.hidden = true;
   }
   /* Takes everything back that a step has shown. */
   stopStep() {
@@ -877,13 +1120,18 @@ class Railway {
     this.goal = { x: 0, z: 0.1, d: hi }; if (this.cam) this.cam.d = Math.min(this.cam.d, hi); else this.cam = { ...this.goal };
     this.dirty = true;
   }
+  /* While the train is put together: near enough to see it well, the whole of it in the picture. */
+  get shedView() {
+    const long = this.behind(this.most) + 1.6, a = this.along(this.home - long / 2 + 0.8);
+    return { x: a.x + 0.1, z: a.z * 0.95, d: Math.min(this.whole, this.whole * (long + 1.2) / (RW * RC)) };
+  }
   look({ x, z, d }) { this.camera.position.set(x + 0.04 * d, 0.8 * d, z + 0.6 * d); this.camera.lookAt(x, 0, z); this.camera.updateMatrixWorld(); }
 
   tick(now) {
     this.loop = requestAnimationFrame(t => this.tick(t));
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000);
     if (this.lost || !this.w || !this.phase) { this.last = now; return; }
-    const quiet = this.phase === 'build' && !this.held && !this.tweens.size && !this.dirty;
+    const quiet = ['build', 'make'].includes(this.phase) && !this.held && !this.tweens.size && !this.dirty;
     if (quiet && now - this.last < 31) return;      // only the cars on the road move: 30 pictures a second are enough
     this.last = now;
     for (const t of [...this.tweens]) {
@@ -897,7 +1145,7 @@ class Railway {
       this.v = Math.min(this.v + 2.6 * dt, p.top, Math.sqrt(2 * 2.4 * Math.abs(way)) + 0.12);
       const ds = Math.min(Math.abs(way), this.v * dt) * dir;
       this.s += ds; this.placeTrain(ds);
-      this.chuff = (this.chuff || 0) + Math.abs(ds);
+      this.chuff = this.diesel ? 0 : (this.chuff || 0) + Math.abs(ds);
       if (this.chuff > 0.62) {      // it works hard when it starts, and runs lightly later
         this.chuff = 0; this.beat = ((this.beat || 0) + 1) % 4;
         Steam.play('chuff' + this.beat, (1 - 0.4 * this.v / p.top) * (0.9 + 0.2 * Math.random()), 0.96 + 0.08 * Math.random());
@@ -908,15 +1156,23 @@ class Railway {
       if (Math.abs(p.to - this.s) < 0.002) { this.trip = null; this.v = 0; p.end(); }
       this.dirty = true;
     }
-    for (const p of this.puffs) if (p.age < 1.6) { p.age += dt; const k = p.age / 1.6; p.o.position.y += dt * 0.9; p.o.position.x -= dt * 0.25; p.o.scale.setScalar(Math.max(0.001, 0.1 + 0.32 * k) * (k > 0.7 ? (1 - k) / 0.3 : 1)); p.o.visible = p.age < 1.6; this.dirty = true; }
+    if (this.trip && this.diesel) {      // the engine growls deeper and louder while it pulls
+      if (!Steam.playing.has(this.motor)) this.motor = Steam.play('motor', 0.05, 0.8, true);
+      if (this.motor) Steam.set(this.motor, 0.55 + 0.45 * Math.min(1, this.v / 2), 0.8 + 0.5 * this.v / this.trip.top);
+    } else if (this.motor) { Steam.stop('motor', 0.25); this.motor = null; }
+    for (const p of this.puffs) if (p.age < p.life) {
+      p.age += dt; const k = p.age / p.life, at = p.o.position;
+      at.y += dt * 0.9; at.x += dt * p.x; at.z += dt * p.z;
+      p.o.scale.setScalar(Math.max(0.001, 0.1 + (p.size - 0.1) * k) * (k > 0.7 ? (1 - k) / 0.3 : 1)); p.o.visible = k < 1; this.dirty = true;
+    }
     for (const b of Object.values(this.boards)) if (b.cross) this.crossing(b, dt, now);
 
-    const e = this.cars[0].o.position, moving = ['ride', 'station', 'travel'].includes(this.phase) && !this.boards.now.plan.free;
-    this.goal = moving ? { x: e.x + 0.6, z: e.z * 0.55, d: this.whole * 0.66 } : { x: 0, z: this.phase === 'ask' ? 0.9 : 0.1, d: this.whole };
+    const making = this.phase === 'make', e = this.cars[0]?.o.position || this.slot(), moving = ['ride', 'station', 'travel'].includes(this.phase) && !this.boards.now.plan.free;
+    this.goal = making ? { ...this.shedView } : moving ? { x: e.x + 0.6, z: e.z * 0.55, d: this.whole * 0.66 } : { x: 0, z: this.phase === 'ask' ? 0.9 : 0.1, d: this.whole };
     const k = 1 - Math.exp(-dt * (moving ? 2.2 : 3));
     for (const q in this.goal) { const d = this.goal[q] - this.cam[q]; if (Math.abs(d) > 2e-3) { this.cam[q] += d * k; this.dirty = true; } }
 
-    if (this.phase === 'build' && !this.held && !this.helping && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > 45) { this.idle = 0; wave(this.el.help); } }
+    if (['build', 'make'].includes(this.phase) && !this.held && !this.helping && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > 45) { this.idle = 0; wave(this.el.help); } }
     if (this.held || this.demo) { this.K.M.glow.opacity = 0.6 + 0.2 * Math.sin(now / 320); this.dirty = true; }
     if (!this.dirty) return;
     this.dirty = false;
@@ -927,7 +1183,7 @@ class Railway {
   /* The gates close before the train and open behind it; the cars wait. */
   crossing(b, dt, now) {
     const x = b.x + b.cross.x, near = this.cars.some(({ o }) => Math.hypot(o.position.x - x, o.position.z - b.cross.z) < 1.5), first = this.line.find(p => p.board === b && p.c === b.plan.road);
-    const d = first ? first.at + RC / 2 - this.s : 1e9, back = this.cars[this.cars.length - 1].back, coming = !!this.trip && (this.trip.to > this.s ? d > 0 && d < 6.5 && this.trip.to > first.at - 1.5 : d < 0 && -d < 6.5 + back && -d > back);
+    const d = first ? first.at + RC / 2 - this.s : 1e9, back = this.cars[this.cars.length - 1]?.back || 0, coming = !!this.trip && (this.trip.to > this.s ? d > 0 && d < 6.5 && this.trip.to > first.at - 1.5 : d < 0 && -d < 6.5 + back && -d > back);
     const shut = near || coming || (d <= 0 && d > -back - 1);
     if (shut !== !!b.closed) { b.closed = shut; b.ding = 0; }
     b.shut += Math.sign((shut ? 1 : 0) - b.shut) * Math.min(dt * 1.6, Math.abs((shut ? 1 : 0) - b.shut));

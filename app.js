@@ -596,8 +596,8 @@ const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshe
   joy: () => confetti(document.body),
   home: () => { location.hash = ''; },
 });
-const showTrainAgain = st => again('tagain', (TRAIN_LEVELS[st.level].free ? st.free : st.pieces)?.length);
-onAgain('tagain', () => railway.restart(), () => { if (railway.phase !== 'build') return false; railway.letGo(); return true; });
+const showTrainAgain = st => again('tagain', !st.ready ? st.train : (TRAIN_LEVELS[st.level].free ? st.free : st.pieces)?.length);
+onAgain('tagain', () => railway.restart(), () => { if (!['build', 'make'].includes(railway.phase)) return false; railway.letGo(); return true; });
 async function openTrain() {
   trains = true; again('tagain', false);
   for (const w of ['Play more', 'Stop']) Sound.voice(voiceFile(w)).catch(() => {});
@@ -611,7 +611,9 @@ async function openTrain() {
 $('tstep').innerHTML = art(`<path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#9a6238" stroke-width="15" stroke-dasharray="4 4"/><path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#5d6673" stroke-width="9"/><path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#ffe9a8" stroke-width="5"/><g transform="translate(20 17) scale(.62)">${BUILD_ICON.hand.replace(/<\/?svg[^>]*>/g, '')}</g>`);
 $('tleft').innerHTML = $('pleft').innerHTML; $('tright').innerHTML = $('pright').innerHTML;
 $('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.level; $('thelp').innerHTML = ICON.help; $('thand').innerHTML = BUILD_ICON.hand;
-$('tgo').innerHTML = BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_ICON.horn.replace('<svg', '<svg class="toot"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"');
+$('tshed').innerHTML = art('<path d="M20 10h20v24H20zM8 20h13v14H8zM10 12h6v8h-6zM36 34l7 6h-9z" fill="currentColor"/><path d="M25 15h10v8H25z" fill="#fff"/><g fill="currentColor" stroke="#fff" stroke-width="2"><circle cx="14" cy="37" r="5.5"/><circle cx="29" cy="37" r="5.5"/></g>');
+$('tshed').onclick = () => railway.shed();
+$('tgo').innerHTML = art('<path d="M10 26l10 10 19-23" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>').replace('<svg', '<svg class="done"') + BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_ICON.horn.replace('<svg', '<svg class="toot"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"');
 {
   const [more, stop] = $('tmore').children;
   more.innerHTML = BUILD_ICON.go + '<span>Play more</span>';
@@ -626,7 +628,7 @@ $('tgo').innerHTML = BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_
 $('tgo').onclick = () => railway.go();
 $('thelp').onclick = () => railway.help(); $('tstep').onclick = () => railway.step();
 $('tlevel').onclick = () => {
-  if (railway.phase !== 'build') return;
+  if (!['build', 'make'].includes(railway.phase)) return;
   railway.letGo();
   document.querySelectorAll('#tlevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i + 1 === railway.state.level));
   $('tlevels').showModal();

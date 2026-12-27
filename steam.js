@@ -1,4 +1,4 @@
-/* The sounds of the steam train, worked out once as waves: steam is noise, a whistle is several pipes
+/* The sounds of the steam train and of the diesel train, worked out once as waves: steam is noise, a whistle is several pipes
    blown together, each a little unsteady, with an echo from outside. No sound files. */
 
 const Steam = {
@@ -45,28 +45,55 @@ const Steam = {
     };
     /* Two axles over a joint of the rails: ta-dam. */
     const clack = () => { const a = band(9), b = band(8), c = band(6); return level(outside(wave(0.4, t => { let x = 0; for (const [at, g] of [[0, 0.8], [0.1, 1]]) if (t >= at) x += g * Math.exp(-(t - at) / 0.006); x *= noise(); return 2 * a(x, 210) + 1.2 * b(x, 560) + 0.5 * c(x, 1350); }), 0.15, 0.4), 0.16); };
+    /* The horn of a diesel engine: five trumpets blown with air, rich in overtones, a chord. Long, short, long. */
+    const honks = [[0, 0.75], [0.98, 0.95]], horn = new Float32Array(Math.round(2.7 * R));
+    for (const [f0, loud] of [[208, 1], [247, 0.95], [311, 0.85], [370, 0.8], [415, 0.6]]) for (const [from, len] of honks) {
+      const late = Math.random() * 0.03, air = band(5);
+      let phase = Math.random() * TAU, shake = 0;
+      for (let i = Math.round((from + late) * R), t = 0; t < len + 0.4 && i < horn.length; i++, t += 1 / R) {
+        shake += 0.003 * (noise() - shake);
+        const off = Math.max(0, t - len), f = f0 * (1 - 0.05 * Math.exp(-t / 0.05) - 0.05 * (1 - Math.exp(-off / 0.1)) + 0.12 * shake);
+        phase += TAU * f / R;
+        let y = 0; for (let k = 1; k < 8; k++) y += Math.sin(k * phase + k) / (1 + 0.55 * k);
+        horn[i] += loud * (1 - Math.exp(-t / 0.05)) * Math.exp(-off / 0.06) * (1 + 4 * shake) * (y + 0.5 * air(noise(), 3 * f));
+      }
+    }
+    /* The big motor: heavy strokes close together, none like the other; the end fits the beginning, so it can go round. */
+    const growl = () => {
+      const len = 2 * R, strokes = 44, d = new Float32Array(len), low = band(1.2), mid = band(1);
+      for (let n = 0; n < strokes; n++) {
+        const from = Math.round((n + 0.12 * Math.random()) * len / strokes), loud = 0.75 + 0.35 * Math.random() + (n % 4 ? 0 : 0.35), deep = 62 + 8 * Math.random();
+        for (let i = 0; i < 0.16 * R; i++) { const t = i / R, a = (1 - Math.exp(-t / 0.004)) * Math.exp(-t / 0.035), x = noise(); d[(from + i) % len] += loud * a * (0.9 * Math.sin(TAU * deep * t) + 1.3 * low(x, 170) + 0.5 * mid(x, 480)); }
+      }
+      let m = 0; for (const x of d) m = Math.max(m, Math.abs(x));
+      return d.map(x => x * 0.3 / m);
+    };
     const release = band(0.8);
     this.waves = {
       whistle: level(outside(whistle, 0.35, 0.72), 0.36),
+      horn: level(outside(dull(horn, 2600), 0.35, 0.72), 0.34), motor: growl(),
       chuff0: chuff(1, 1), chuff1: chuff(0.88, 0.8), chuff2: chuff(0.95, 0.92), chuff3: chuff(0.84, 0.76), clack: clack(),
       release: level(dull(wave(1.5, t => (1 - Math.exp(-t / 0.05)) * Math.exp(-t / 0.4) * release(noise(), 1500 + 1700 * Math.exp(-t / 0.5))), 3500), 0.13),
     };
   },
 
-  play(name, gain = 1, speed = 1) {
+  play(name, gain = 1, speed = 1, round = false) {
     const c = Sound.ctx;
-    if (!c || !Sound.volume || (name !== 'whistle' && !Sound.ready())) return;      // strokes must not gather while the sound wakes up
+    if (!c || !Sound.volume || (name !== 'whistle' && name !== 'horn' && !Sound.ready())) return;      // strokes must not gather while the sound wakes up
     this.make();
     let b = this.waves[name];
     if (b instanceof Float32Array) { const w = c.createBuffer(1, b.length, this.rate); w.getChannelData(0).set(b); b = this.waves[name] = w; }
     const src = c.createBufferSource(), g = c.createGain(), me = { name, src, g };
-    src.buffer = b; src.playbackRate.value = speed; g.gain.value = gain;
+    src.buffer = b; src.loop = round; src.playbackRate.value = speed; g.gain.value = gain;
     src.connect(g).connect(Sound.out); src.start();
     this.playing.add(me); src.onended = () => this.playing.delete(me);
+    return me;
   },
+  /* Changes a sound that goes round. */
+  set(p, gain, speed) { const t = Sound.ctx.currentTime; p.g.gain.setTargetAtTime(gain, t, 0.12); p.src.playbackRate.setTargetAtTime(speed, t, 0.2); },
   /* Lets a sound, or all of them, fade at once. */
-  stop(name) {
-    for (const p of this.playing) if (!name || p.name === name) { const t = Sound.ctx.currentTime; p.g.gain.setTargetAtTime(0, t, 0.025); p.src.stop(t + 0.15); this.playing.delete(p); }
+  stop(name, soft = 0.025) {
+    for (const p of this.playing) if (!name || p.name === name) { const t = Sound.ctx.currentTime; p.g.gain.setTargetAtTime(0, t, soft); p.src.stop(t + 6 * soft); this.playing.delete(p); }
   },
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) Steam.stop(); });
