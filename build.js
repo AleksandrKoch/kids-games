@@ -213,7 +213,7 @@ class Builder {
     this.fails = 0;
     this.plate = state?.plate || randomPlate();
     this.car.setPlate(this.plate);
-    this.car.mat.paint.color.set(this.color || this.model.base || '#dfe5ec');
+    this.car.mat.paint.color.set((!this.model.walk && this.color) || this.model.base || '#dfe5ec');
     this.car.mat.paint.metalness = 0;
     for (const s of this.car.slots) {
       s.on = !!s.part.fixed || !!state?.on?.includes(s.id);      // fixed: there from the start
@@ -630,11 +630,22 @@ class Builder {
   /* The whole apartment again, after a look into a room. */
   whole() { if (this.busy || !this.model.flat) return; if (this.lid) this.storeys(false); else this.look(this.model.views[this.phase === 'build' ? 'rest' : 'paint']); }
 
+  /* The room before the camera, null: the whole apartment is seen. */
+  room() {
+    const g = this.goal, gap = w => Math.hypot(w[2][3][0] - g.x, w[2][3][2] - g.z);
+    return g.r < 14 && !this.lid ? this.model.walk.reduce((a, b) => gap(b) < gap(a) ? b : a) : null;
+  }
+  /* The buttons with the rooms, in the place of the colors. */
+  visit(w) {
+    if (this.busy || !this.model?.walk) return;
+    if (this.lid) this.storeys(false); else Sound.click();
+    this.look(w[2]); this.trail = null; this.on.said(w[0]);
+  }
   /* The arrows at the edges: from room to room. Where an arrow leads: the nearest room on that side of the picture; the arrow back always leads to where we came from. */
   way(dir) {
     const g = this.goal, t = this.trail, az = g.az * RAD;
     if (t && dir === t.back && t.at === this.spot()) return t;
-    const gap = w => Math.hypot(w[1][0] - g.x, w[1][1] - g.z), here = g.r < 14 ? this.model.walk.reduce((a, b) => gap(b) < gap(a) ? b : a) : null, [x, z] = here ? here[1] : [g.x, g.z];
+    const here = this.room(), [x, z] = here ? here[1] : [g.x, g.z];
     let best = null, least = Infinity;
     for (const w of this.model.walk) {
       const dx = w[1][0] - x, dz = w[1][1] - z, d = Math.hypot(dx, dz), right = dx * Math.sin(az) - dz * Math.cos(az), up = -dx * Math.cos(az) - dz * Math.sin(az);
@@ -654,11 +665,12 @@ class Builder {
     Sound.click(); this.look(to.view); this.trail = { ...from, at: this.spot() };
     if (to.name) this.on.said(to.name);
   }
-  /* Only the arrows that lead somewhere are seen. */
+  /* Only the arrows that lead somewhere are seen; the button of the room we are in is yellow. */
   arrows() {
     const on = this.model.walk && !this.lid && !this.held && (this.phase === 'build' || this.phase === 'paint'), key = on ? this.spot() + this.id + (this.trail?.at || '') : '';
     if (key === this.arrowKey) return;
     this.arrowKey = key;
+    const here = on && this.room(); [...this.el.rooms.children].forEach((b, i) => b.setAttribute('aria-pressed', !!here && this.model.walk[i] === here));
     for (const b of this.el.nav.children) b.hidden = !on || !this.way(b.dataset.way);
   }
 

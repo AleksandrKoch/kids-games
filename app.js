@@ -404,6 +404,23 @@ const BUILD_ICON = {
   hand: art('<path d="M17 24V7a4 4 0 018 0v13l11 2.500q5 1.500 4.500 6.500L39 40q-1 5-6 5H23q-4 0-6-3L8 30q-2-4 1-6t6 1z" fill="#fff" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/>'),
 };
 const car_ = (more, wheel) => `<svg viewBox="0 0 160 110" aria-hidden="true"><g stroke="#22223b" stroke-width="4" stroke-linejoin="round"><path d="M12 74V58q0-8 10-9l18-3 16-20q4-5 10-5h30q6 0 10 5l16 20 16 3q10 2 10 11v14z" fill="#ef3e36"/><path d="M52 46l11-14q2-3 6-3h10v17zM87 29h9q4 0 6 3l11 14H87z" fill="#c9ecff"/><circle cx="42" cy="76" r="15" fill="#3a3f4d"/>${wheel}</g>${more}</svg>`;
+/* The buttons with the rooms of the apartment: the usual sign of each room. */
+const ROOM_ICON = (() => {
+  const k = 'stroke="#22223b" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"', S = (d, c) => `<path d="${d}" fill="${c}" ${k}/>`, L = d => S(d, 'none');
+  const tub = S('M5 26h38v4q0 10-10 10H15Q5 40 5 30z', '#fff') + L('M13 40l-2 4M35 40l2 4M9 26V11q0-5 5-5t5 5') + S('M14 11h10l-2-3h-6z', '#aab3bf') + '<path d="M16 15v2M19 15v2M22 15v2M16 20v2M19 20v2M22 20v2" stroke="#2f9be0" stroke-width="2" stroke-linecap="round"/>';
+  return {
+    'Living room': S('M9 23v-8q0-5 5-5h20q5 0 5 5v8', '#25a27c') + S('M4 24q0-4 4-4t4 4v4h24v-4q0-4 4-4t4 4v13H4z', '#1f8f6d') + L('M24 11v17M9 37v4M39 37v4'),
+    Kitchen: L('M17 5q-3 3 0 6M24 5q-3 3 0 6M31 5q-3 3 0 6') + S('M9 22h30v14q0 6-6 6H15q-6 0-6-6z', '#ef3e36') + S('M7 17h34v5H7z', '#aab3bf') + L('M9 28H4M39 28h5'),
+    'Dining room': '<circle cx="24" cy="24" r="11" fill="#fff" ' + k + '/><circle cx="24" cy="24" r="6" fill="#ffd23f" ' + k + '/>' + L('M7 7v34M3.500 7v8q0 4 3.500 4t3.500-4V7') + S('M41 41V7q-5 4-5 17h5', '#aab3bf'),
+    Bedroom: L('M5 9v32M43 41V28') + S('M5 27h38v9H5z', '#2f7de0') + S('M8 20h11q3 0 3 3v4H8z', '#fff') + S('M22 27v-5q0-3 3-3h12q6 0 6 6v2z', '#7db4f2'),
+    Office: S('M10 7h28v19H10z', '#4fc3f7') + L('M24 26v6M17 32h14') + S('M4 33h40v4H4z', '#c98d4f') + L('M8 37v6M40 37v6M16 13h9M16 18h14'),
+    Bathroom: tub, 'Bathroom 2': S('M10 5h12v15H10z', '#fff') + S('M10 21h28q0 11-11 13v9H14V34q-4-4-4-13z', '#fff') + S('M9 19h30v4H9z', '#cfe6f5') + L('M14 9h3'),
+    Hallway: S('M11 5h26v38H11z', '#fff') + S('M16 9h16v34H16z', '#c98d4f') + '<circle cx="28" cy="27" r="1.800" fill="#22223b"/>' + L('M6 43h36'),
+    Laundry: S('M8 5h32v38H8z', '#fff') + L('M8 13h32M13 9h6') + '<circle cx="34" cy="9" r="1.500" fill="#22223b"/><circle cx="24" cy="28" r="10" fill="#4fc3f7" ' + k + '/>' + L('M16 29q4-4 8 0t8 0'),
+    Closet: L('M24 17v-3q5-1 5-5t-5-4q-4 0-5 4') + S('M24 17l19 12q2 4-2 4H7q-4 0-2-4z', '#ffd23f') + S('M12 33h24v10H12z', '#8a4fd3'),
+    Balcony: '<circle cx="35" cy="11" r="6" fill="#ffd23f" ' + k + '/>' + S('M13 24q-7-4-5-11 6 1 6 7 1-8 7-9 2 9-6 13z', '#2f9e44') + L('M5 25h38M5 42h38M9 25v17M16.500 25v17M24 25v17M31.500 25v17M39 25v17'),
+  };
+})();
 const LEVEL_ART = [
   car_('', '<circle cx="118" cy="76" r="24" fill="#ffd23f" stroke="none" opacity=".55"/><circle cx="118" cy="76" r="15" fill="#ffd23f" stroke="#ff9d00" stroke-dasharray="7 5"/>'),
   car_('', '<path d="M100 74a18 18 0 0136 0z" fill="#22223b" stroke="none"/>'),
@@ -411,7 +428,7 @@ const LEVEL_ART = [
 ];
 
 let building = null;      // 'car', 'truck', 'bus', 'house', 'apartment' or 'plane'
-const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait'), nav: $('bnav') }, {
+const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait'), nav: $('bnav'), rooms: $('brooms') }, {
   save: state => { Store.put({ id: 'build-' + builder.id, state }); again('bagain', state.on.length); },
   said: name => say(name, true),
   built: () => { say('Great job!', true); confetti(document.body); },
@@ -439,6 +456,13 @@ $('bhint').onclick = () => builder.hint();
 onAgain('bagain', () => builder.start(builder.level), () => builder.phase && !builder.busy);
 $('bgo').onclick = () => builder.drive();
 $('bwhole').onclick = () => builder.whole();
+{
+  const seen = {};
+  for (const w of FLAT_WALK) {
+    const n = seen[w[0]] = (seen[w[0]] || 0) + 1, name = FLAT_WALK.filter(v => v[0] === w[0]).length > 1 ? w[0] + ' ' + n : w[0], b = document.createElement('button');
+    b.innerHTML = art(ROOM_ICON[name] || ROOM_ICON[w[0]]) + `<span>${name}</span>`; b.onclick = () => builder.visit(w); $('brooms').append(b);
+  }
+}
 for (const b of $('bnav').children) { b.innerHTML = art('<path d="M17 8l16 16-16 16" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'); b.onclick = () => builder.walk(b.dataset.way); }
 $('broof').onclick = () => builder.roof();
 $('bnight').onclick = () => builder.setNight(!builder.night);

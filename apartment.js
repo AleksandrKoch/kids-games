@@ -10,12 +10,12 @@ const FLAT_VIEW = {      // angle, height, distance, what the camera looks at
   laundry: [78, 50, 5.4, [-2.45, 1.6, -3.6]], door: [0, 25, 8.5, [-7.6, 1.5, -1.8]], closet: [76, 56, 6.6, [-3.9, 1.4, 2.1]], balcony: [-28, 46, 6.4, [5.6, 1.3, 3]],
 };
 
-/* The rooms for the arrows at the edges of the picture: the name said aloud, the middle of the room (x, z), the camera, and for a closet how much farther it counts (rooms come first). The camera hardly turns from room to room,
+/* The rooms for the arrows at the edges of the picture and for the buttons of the finished apartment (in this order): the name said aloud, the middle of the room (x, z), the camera, and for a closet how much farther it counts (rooms come first). The camera hardly turns from room to room,
    so that left stays left; only what is behind the kitchen wall or in the hall closets has to be seen from the other side. */
 const FLAT_WALK = [
-  ['Kitchen', [-4.7, 0.9], [-60, 54, 7, [-4.6, 1.6, 0.5]]], ['Hallway', [-4.7, -1.4], [-40, 52, 7, [-5, 1.5, -1.3]]], ['Dining room', [-1.7, 0.6], [-60, 52, 6.6, [-1.9, 1.4, 0.4]]], ['Living room', [3, 0.2], [-60, 52, 8.2, [3, 1.3, 0.1]]],
-  ['Office', [2.6, -2.9], [-60, 54, 8.4, [2.6, 1.3, -2.7]]], ['Bedroom', [1.4, 3], [-58, 52, 7.6, [1.7, 1.3, 3]]], ['Balcony', [5.7, 3], [-40, 48, 6.4, [5.6, 1.3, 3]]], ['Bathroom', [-4.8, -3.4], [-24, 60, 6.6, [-4.7, 1.3, -3.1]]],
-  ['Bathroom', [-4.4, 3.9], [-60, 56, 6.8, [-3.9, 1.3, 3.6]]], ['Closet', [-4, 2.6], FLAT_VIEW.closet, 1.7], ['Closet', [-2, -3.4], FLAT_VIEW.laundry, 2.5],
+  ['Living room', [3, 0.2], [-60, 52, 8.2, [3, 1.3, 0.1]]], ['Kitchen', [-4.7, 0.9], [-60, 54, 7, [-4.6, 1.6, 0.5]]], ['Dining room', [-1.7, 0.6], [-60, 52, 6.6, [-1.9, 1.4, 0.4]]], ['Bedroom', [1.4, 3], [-58, 52, 7.6, [1.7, 1.3, 3]]],
+  ['Office', [2.6, -2.9], [-60, 54, 8.4, [2.6, 1.3, -2.7]]], ['Bathroom', [-4.8, -3.4], [-24, 60, 6.6, [-4.7, 1.3, -3.1]]], ['Bathroom', [-4.4, 3.9], [-60, 56, 6.8, [-3.9, 1.3, 3.6]]], ['Hallway', [-4.7, -1.4], [-40, 52, 7, [-5, 1.5, -1.3]]],
+  ['Laundry', [-2, -3.4], FLAT_VIEW.laundry, 2.5], ['Closet', [-4, 2.6], FLAT_VIEW.closet, 1.7], ['Balcony', [5.7, 3], [-40, 48, 6.4, [5.6, 1.3, 3]]],
 ];
 
 const FLAT_PARTS = (() => {
@@ -40,7 +40,7 @@ const FLAT_PARTS = (() => {
     part('pot', 'Pot', N, 'kitchen', { needs: ['stove'] }), part('pasta', 'Pasta', N, 'kitchen', { needs: ['cabinet'] }), part('plate', 'Plate', [-62, 40], 'kitchen', { needs: ['cabinet', 'table'] }),
   ];
 })();
-const FLAT_WORDS = ['Dining room', 'Office', 'Living room', 'Kitchen', 'Bedroom', 'Bathroom', 'Closet', 'Balcony', 'Hallway', 'Freezer', 'Oven', 'Dryer', 'Trash can', 'Yummy'];      // said by things inside the parts
+const FLAT_WORDS = ['Dining room', 'Laundry', 'Office', 'Living room', 'Kitchen', 'Bedroom', 'Bathroom', 'Closet', 'Balcony', 'Hallway', 'Freezer', 'Oven', 'Dryer', 'Trash can', 'Yummy'];      // said by things inside the parts
 
 BUILD_MODELS.apartment = {
   title: 'Build an apartment', parts: FLAT_PARTS, words: FLAT_WORDS, zoom: 1, eye: 1, pad: 0, lift: 0, slide: 0.8, yard: true, flat: true, walk: FLAT_WALK, base: '#e6dcc9', steep: 78,
