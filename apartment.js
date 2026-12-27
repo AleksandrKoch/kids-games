@@ -7,8 +7,16 @@
 const FLAT_VIEW = {      // angle, height, distance, what the camera looks at
   kitchen: [-76, 54, 7, [-4.6, 1.6, 0.3]], hall: [-35, 54, 7, [-5, 1.5, -1.2]], shoes: [66, 48, 5.6, [-1.3, 1.5, -2.1]], dining: [-60, 52, 6.6, [-1.9, 1.4, 0.4]], couch: [-74, 50, 7.6, [2.7, 1.3, 0.2]], tv: [72, 50, 7.6, [2.6, 1.4, -0.3]],
   desk: [70, 50, 7.2, [2.2, 1.5, -3]], guest: [-72, 52, 7.4, [3.4, 1.3, -2.6]], bedroom: [-58, 52, 7.6, [1.7, 1.3, 3]], bath: [62, 56, 6, [-4.8, 1.3, -3.3]], bath2: [-72, 56, 6.8, [-3.7, 1.3, 3.7]],
-  laundry: [78, 50, 5.4, [-2.45, 1.6, -3.6]], closet: [76, 56, 6.6, [-3.9, 1.4, 2.1]], balcony: [-28, 46, 6.4, [5.6, 1.3, 3]],
+  laundry: [78, 50, 5.4, [-2.45, 1.6, -3.6]], door: [0, 25, 8.5, [-7.6, 1.5, -1.8]], closet: [76, 56, 6.6, [-3.9, 1.4, 2.1]], balcony: [-28, 46, 6.4, [5.6, 1.3, 3]],
 };
+
+/* The rooms for the arrows at the edges of the picture: the name said aloud, the middle of the room (x, z), the camera, and for a closet how much farther it counts (rooms come first). The camera hardly turns from room to room,
+   so that left stays left; only what is behind the kitchen wall or in the hall closets has to be seen from the other side. */
+const FLAT_WALK = [
+  ['Kitchen', [-4.7, 0.9], [-60, 54, 7, [-4.6, 1.6, 0.5]]], ['Hallway', [-4.7, -1.4], [-40, 52, 7, [-5, 1.5, -1.3]]], ['Dining room', [-1.7, 0.6], [-60, 52, 6.6, [-1.9, 1.4, 0.4]]], ['Living room', [3, 0.2], [-60, 52, 8.2, [3, 1.3, 0.1]]],
+  ['Office', [2.6, -2.9], [-60, 54, 8.4, [2.6, 1.3, -2.7]]], ['Bedroom', [1.4, 3], [-58, 52, 7.6, [1.7, 1.3, 3]]], ['Balcony', [5.7, 3], [-40, 48, 6.4, [5.6, 1.3, 3]]], ['Bathroom', [-4.8, -3.4], [-24, 60, 6.6, [-4.7, 1.3, -3.1]]],
+  ['Bathroom', [-4.4, 3.9], [-60, 56, 6.8, [-3.9, 1.3, 3.6]]], ['Closet', [-4, 2.6], FLAT_VIEW.closet, 1.7], ['Closet', [-2, -3.4], FLAT_VIEW.laundry, 2.5],
+];
 
 const FLAT_PARTS = (() => {
   const V = FLAT_VIEW, UP = [0, 1, 0], N = [-62, 26], S = [62, 26], E = [28, 26];      // from where the picture for the shelf is taken
@@ -16,7 +24,7 @@ const FLAT_PARTS = (() => {
   const fixed = (id, name, views) => part(id, name, S, views, { fixed: true });
   return [
     fixed('floor', '', ['kitchen', 'couch', 'desk', 'bedroom', 'bath', 'bath2', 'closet', 'balcony', 'hall']), fixed('rug', 'Rug', 'couch'),
-    fixed('fdoor', 'Front door', 'hall'), fixed('door', 'Door', ['desk', 'bedroom', 'bath', 'bath2']), fixed('ldoor', 'Door', 'laundry'), fixed('bdoor', 'Balcony door', 'balcony'),
+    fixed('fdoor', 'Front door', 'door'), fixed('door', 'Door', ['desk', 'bedroom', 'bath', 'bath2']), fixed('ldoor', 'Door', 'laundry'), fixed('bdoor', 'Balcony door', 'balcony'),
     fixed('towels', 'Closet', 'laundry'), fixed('slide', 'Closet', 'desk'),
     part('cabinet', 'Cabinet', N, ['kitchen', 'kitchen', 'kitchen'], { whole: 'together', pic: 2 }),
     part('fridge', 'Fridge', E, 'kitchen'), part('stove', 'Stove', N, 'kitchen'), part('sink', 'Kitchen sink', [-140, 30], 'kitchen'), part('dishwasher', 'Dishwasher', [-140, 26], 'kitchen'),
@@ -32,11 +40,11 @@ const FLAT_PARTS = (() => {
     part('pot', 'Pot', N, 'kitchen', { needs: ['stove'] }), part('pasta', 'Pasta', N, 'kitchen', { needs: ['cabinet'] }), part('plate', 'Plate', [-62, 40], 'kitchen', { needs: ['cabinet', 'table'] }),
   ];
 })();
-const FLAT_WORDS = ['Office', 'Living room', 'Kitchen', 'Bedroom', 'Bathroom', 'Closet', 'Balcony', 'Hallway', 'Freezer', 'Oven', 'Dryer', 'Trash can', 'Yummy'];      // said by things inside the parts
+const FLAT_WORDS = ['Dining room', 'Office', 'Living room', 'Kitchen', 'Bedroom', 'Bathroom', 'Closet', 'Balcony', 'Hallway', 'Freezer', 'Oven', 'Dryer', 'Trash can', 'Yummy'];      // said by things inside the parts
 
 BUILD_MODELS.apartment = {
-  title: 'Build an apartment', parts: FLAT_PARTS, words: FLAT_WORDS, zoom: 1, eye: 1, pad: 0, lift: 0, slide: 0.8, yard: true, flat: true, base: '#e6dcc9', steep: 78,
-  views: { rest: [-36, 43, 26, [0.4, 1.6, -0.6]], paint: [-36, 43, 26, [0.4, 1.6, -0.6]], street: [16, 13, 29, [3, 4.6, -1.5]] },
+  title: 'Build an apartment', parts: FLAT_PARTS, words: FLAT_WORDS, zoom: 1, eye: 1, pad: 0, lift: 0, slide: 0.8, yard: true, flat: true, walk: FLAT_WALK, base: '#e6dcc9', steep: 78,
+  views: { rest: [-31, 41, 29, [-1.2, 1.6, -0.6]], paint: [-31, 41, 29, [-1.2, 1.6, -0.6]], street: [16, 13, 29, [3, 4.6, -1.5]] },
   horn: BUILD_MODELS.car.horn, motor: 1,
 };
 
@@ -60,7 +68,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) FlatS
 function makeApartment(T, kit) {
   const { slab, box, mesh, group, std, merge } = kit;
   const mat = {
-    paint: std('#e6dcc9', 0.9), stucco: std('#cbb994', 0.95), stucco2: std('#bba983', 0.95), coal: std('#4a4c4f', 0.9), brown: std('#8b7565', 0.9), roof: std('#e4e2dc', 0.8), taupe: std('#857a6e', 0.95), section: std('#a79d90', 0.95), glass2: std('#7fa6bd', 0.15, 0.2, { emissive: '#ffcf5a', emissiveIntensity: 0 }), cut: std('#8f8377', 0.9), trim: std('#fbfaf6', 0.5), white: std('#fff', 0.45),
+    paint: std('#e6dcc9', 0.9), stucco: std('#cbb994', 0.95), stucco2: std('#bba983', 0.95), coal: std('#4a4c4f', 0.9), brown: std('#8b7565', 0.9), roof: std('#a59b8f', 0.95), grass: std('#5fa83f', 1), grass2: std('#6bb548', 1), hedge: std('#3f8238', 1), paver: std('#cdb79c', 0.95), taupe: std('#857a6e', 0.95), section: std('#a79d90', 0.95), glass2: std('#7fa6bd', 0.15, 0.2, { emissive: '#ffcf5a', emissiveIntensity: 0 }), cut: std('#8f8377', 0.9), trim: std('#fbfaf6', 0.5), white: std('#fff', 0.45),
     plank: std('#cbb797', 0.6), plank2: std('#c2ad8c', 0.6), plank3: std('#d3c0a2', 0.6), carpet: std('#b9b0a2', 1), carpet2: std('#a99a86', 1), tile: std('#c4b8a6', 0.5), tile2: std('#bcb09e', 0.5), slate: std('#8a7a69', 0.5), slate2: std('#94846f', 0.5), concrete: std('#b5b2ac', 0.95), asphalt: std('#8f9298', 0.95),
     espresso: std('#3d2824', 0.45), espresso2: std('#4a322c', 0.45), counter: std('#978b7e', 0.35), steel: std('#c3c8ce', 0.28, 0.75), dark: std('#33363f', 0.6), black: std('#1d1f25', 0.35), inside: std('#f4f1ea', 0.6),
     green: std('#0f6a55', 0.85), green2: std('#158068', 0.85), rugB: std('#1f2126', 0.95), rugW: std('#efece4', 0.95), wood: std('#c89358', 0.6), wood2: std('#5a4034', 0.5), linen: std('#f6f2e8', 0.9), stripe: std('#cfc6b6', 0.9), plaid: std('#5d665f', 0.95), plaid2: std('#c9b45c', 0.95), grey: std('#8d949c', 0.8), cushion: std('#a9b0ab', 0.9),
@@ -126,10 +134,11 @@ function makeApartment(T, kit) {
   for (const [a, b, c, d] of [[X1 - 0.05, X1 + 0.12, ZS, Z1 + 0.12], [XB, X1 - 0.05, Z1 - 0.05, Z1 + 0.12]]) body.add(at(a, b, F, F + 0.8, c, d, mat.stucco));
   tops.E.add(at(X1 - 0.05, X1 + 0.12, F + 0.8, F + HIGH, ZS, 1.95, mat.stucco), at(X1 - 0.05, X1 + 0.12, F + 0.8, F + HIGH, 4.25, Z1 + 0.12, mat.stucco), at(X1 - 0.05, X1 + 0.12, F + 1.95, F + HIGH, 1.95, 4.25, mat.stucco));
 
-  /* The big building around: the apartment is a hole cut into it. wings: N0 to N2 and S along the street, W0 to W3 behind the corridor. Each has a low
-     part, cut at the height of our near walls, and a tall one (four floors and the roof) that sinks only while it stands before our rooms. */
-  const FL = HIGH, W0 = X0 - 1.75, XF = X1 + 0.12, NE = -28.6, SE = 10, WE = -13, cap = group(), wings = {}, wingBox = {}, wingK = {}, wingGoal = {};
-  const wing = (id, x0, x1, z0, z1) => { wingBox[id] = [[x0, F, z0], [x1, F + 4 * HIGH + 1.2, z1]]; wingK[id] = wingGoal[id] = 1; return wings[id] = [group(), group()]; };
+  /* The big building around: the apartment is a hole cut into it. wings: N0 to N2 and S along the street, L, B and R around the courtyard behind
+     our front door. Each has a low part, cut at the height of our near walls, and a tall one (four floors and the roof), which is
+     like clear glass (`ghosts`) as long as it stands before our rooms. */
+  const FL = HIGH, W0 = X0 - 1.75, XF = X1 + 0.12, NE = -28.62, SE = 10, CX = -29, WE = CX - 5.4, CR = -23.2, cap = group(), wings = {}, wingBox = {}, ghosts = {};
+  const wing = (id, x0, x1, z0, z1) => { wingBox[id] = [[x0, F, z0], [x1, F + 4 * HIGH + 1.2, z1]]; return wings[id] = [group(), group()]; };
   /* A box from height y0 to y1 (above our floor), shared between the low and the tall part. */
   const mass = ([low, tall], x0, x1, y0, y1, z0, z1, m) => { if (y0 < LOW) low.add(at(x0, x1, F + y0, F + Math.min(y1, LOW), z0, z1, m)); if (y1 > LOW) tall.add(at(x0, x1, F + Math.max(y0, LOW), F + y1, z0, z1, m)); };
   /* A window in the wall x = c (axis z) or z = c (axis x), looking out to side s. */
@@ -173,6 +182,7 @@ function makeApartment(T, kit) {
     strip(N, 'balcony', a, z, main); strip(N, 'tower', b, a, main, color); strip(N, 'window', c, b, main);
     hip(N[1], W0 - 0.1, X1 + 0.75, c - 0.05, z, EAVES, 1); hip(N[1], W0 - 0.1, X1 + 1.1, b - 0.35, a + 0.35, EAVES + 0.25, 1.25);
     side(N, z, 1); side(N, c, -1);
+    if (i < 2) for (let f = 0; f < 4; f++) for (const q of [z - 1.4, z - 4.05, z - 6.7]) pane(N, 'z', W0, -1, q - 0.6, q + 0.6, f * FL + 0.55, f * FL + 1.9);
     top(L, W0, XB, a, z); top(L, W0, XF, c, a);
     line(L, X0 - 0.1, X0, c, z); line(L, W0, W0 + 0.1, c, z); line(L, XM - 0.05, XM + 0.05, c, z); line(L, XF - 0.12, XF, c, a); line(L, XB - 0.1, XB, a, z);
     for (const q of [c, a, z - 0.1]) line(L, W0, q === a ? XM : XF, q, q + 0.1); line(L, X0, XB, b, b + 0.1);
@@ -182,43 +192,75 @@ function makeApartment(T, kit) {
   wing('S', W0, X1 + 0.6, Z1 + 0.12, SE); side(wings.S, Z1 + 0.12, -1);
   strip(wings.S, 'end', Z1 + 0.12, SE, mat.stucco); hip(wings.S[1], W0 - 0.1, X1 + 0.75, Z1 + 0.12, SE + 0.4, EAVES, 1);
   for (let f = 0; f < 4; f++) for (const x of [-6.2, -2.4, 1.4, 4.8]) pane(wings.S, 'x', SE, 1, x - 0.5, x + 0.5, f * FL + 0.6, f * FL + 1.9);
-  // behind the corridor: the side that looks into the green courtyard
-  [NE, Z0 - 8.22, Z0 - 0.12, Z1 + 0.12].forEach((a, i, l) => {
-    const b = l[i + 1] ?? SE, w = wing('W' + i, WE, W0, a, b), n = Math.max(1, Math.round((b - a) / 3)), d = (b - a) / n;
+  // around the courtyard: windows on the side of the garden and on the outer side
+  const block = (id, x0, x1, z0, z1, faces, tint) => {
+    const w = wing(id, x0, x1, z0, z1);
     for (let f = 0; f < 4; f++) {
-      mass(w, WE, W0, f * FL, (f + 1) * FL, a, b, f === 3 ? mat.brown : mat.stucco);
-      for (let k = 0; k < n; k++) for (const [c, s] of [[WE, -1], [W0, 1]]) if (s < 0 || f) pane(w, 'z', c, s, a + (k + 0.5) * d - 0.6, a + (k + 0.5) * d + 0.6, f * FL + 0.55, f * FL + 1.9);
+      mass(w, x0, x1, f * FL, (f + 1) * FL, z0, z1, f === 3 && tint === mat.stucco ? mat.brown : tint);
+      for (const [axis, c, s] of faces) { const [a, b] = axis === 'z' ? [z0, z1] : [x0, x1], n = Math.round((b - a) / 3), d = (b - a) / n; for (let k = 0; k < n; k++) pane(w, axis, c, s, a + (k + 0.5) * d - 0.6, a + (k + 0.5) * d + 0.6, f * FL + 0.55, f * FL + 1.9); }
     }
-    slabs(w[1], W0, W0 + 0.02, a, b); hip(w[1], WE - 0.4, W0 + 0.3, a, b, EAVES, 1);
-    top(w[0], WE, W0, a, b); line(w[0], WE, WE + 0.12, a, b); for (let k = 0; k <= n; k++) line(w[0], WE, W0, a + k * d - 0.05, a + k * d + 0.05);
-  });
+    hip(w[1], x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3, EAVES, 1.3);
+    top(w[0], x0, x1, z0, z1); line(w[0], x0, x1, z0, z0 + 0.1); line(w[0], x0, x1, z1 - 0.1, z1); line(w[0], x0, x0 + 0.1, z0, z1); line(w[0], x1 - 0.1, x1, z0, z1);
+    if (x1 - x0 > z1 - z0) line(w[0], (x0 + x1) / 2, (x0 + x1) / 2 + 0.1, z0, z1); else line(w[0], x0, x1, (z0 + z1) / 2, (z0 + z1) / 2 + 0.1);
+  };
+  const CL = Z1 + 0.12, CM = (CX + W0) / 2;
+  block('L0', CM, W0, CL, SE, [['x', CL, -1], ['x', SE, 1]], mat.stucco); block('L1', CX, CM, CL, SE, [['x', CL, -1], ['x', SE, 1]], mat.taupe);
+  block('R0', CM, W0, NE, CR, [['x', CR, 1], ['x', NE, -1]], mat.stucco); block('R1', CX, CM, NE, CR, [['x', CR, 1], ['x', NE, -1]], mat.taupe);
+  [[NE, CR, mat.stucco], [CR, -13.9, mat.taupe], [-13.9, -4.6, mat.stucco], [-4.6, CL, mat.taupe], [CL, SE, mat.stucco]].forEach(([a, b, m], i) => block('B' + i, WE, CX, a, b, i % 4 ? [['z', CX, 1], ['z', WE, -1]] : [['z', WE, -1]], m));
   top(wings.S[0], W0, XF, Z1 + 0.12, SE); for (const x of [W0, X0 - 0.1, XM, XF - 0.12]) line(wings.S[0], x, x + 0.1, Z1 + 0.12, SE); for (const q of [Z1 + 0.12, SE - 0.12]) line(wings.S[0], W0, XF, q, q + 0.1);
   // the way in beside our office: steps and rails
   for (let i = 0; i < 5; i++) body.add(at(XF, XF + 1.25 - i * 0.25, 0, 0.17 * (i + 1), Z0 - 2.1, Z0 - 0.95, mat.concrete));
   for (const q of [Z0 - 2.14, Z0 - 0.93]) { body.add(tube([XF, F + 0.75, q], [XF + 1.25, 0.95, q], 0.02, mat.black)); for (const [x, y] of [[XF + 0.05, F + 0.72], [XF + 1.22, 0.96]]) body.add(tube([x, 0, q], [x, y, q], 0.018, mat.black)); }
 
-  // under everything the level of the parking with its black gates; the corridor; the sidewalk with palm trees; the courtyard
-  body.add(at(WE, XF, 0, F - 0.06, NE + 0.02, SE, mat.stucco2), at(W0, X0 - 0.12, F - 0.06, F - 0.01, Z0 - 0.12, Z1 + 0.12, mat.carpet2));
+  // under everything the level of the parking with its black gates; the sidewalk with palm trees
+  body.add(at(WE, XF, 0, F - 0.06, NE + 0.02, SE, mat.stucco2));
   for (let k = 0; k < 14; k++) { const a = SE - 2.1 - k * 2.7, b = a + 1.6; if (a < Z0 && a > Z0 - 3.2) continue; body.add(at(X1 + 0.1, X1 + 0.13, 0.12, 0.7, a, b, mat.black)); for (let q = a + 0.12; q < b; q += 0.16) body.add(at(X1 + 0.13, X1 + 0.15, 0.1, 0.72, q, q + 0.025, mat.dark)); }
-  body.add(at(XF, 8.75, -0.02, 0.03, -42, 42, mat.concrete), at(8.62, 8.78, -0.02, 0.06, -42, 42, mat.red), at(-34, XF, -0.02, 0.028, SE, SE + 2.4, mat.concrete), at(WE - 1.6, WE, -0.02, 0.028, NE, SE, mat.concrete));
+  body.add(at(XF, 8.75, -0.02, 0.03, -42, 42, mat.concrete), at(8.62, 8.78, -0.02, 0.06, -42, 42, mat.red), at(WE, XF, -0.02, 0.028, SE, SE + 2.4, mat.concrete), at(WE - 1.6, WE, -0.02, 0.028, NE, SE, mat.concrete));
   for (let q = -41; q < 42; q += 1.4) body.add(at(X1 + 0.13, 8.6, 0.03, 0.033, q, q + 0.02, mat.asphalt));
   body.add(rod('y', 0.1, 0.34, mat.yellow, 8.1, 0.2, -0.6), ball(0.1, mat.yellow, 8.1, 0.38, -0.6), rod('z', 0.045, 0.32, mat.yellow, 8.1, 0.27, -0.6), rod('y', 0.13, 0.04, mat.yellow, 8.1, 0.05, -0.6));      // the hydrant
   for (const q of [7.4, -7.9, -15.4, -23]) {
     body.add(rod('y', 0.11, 4.4, mat.trunk, 7.9, 2.2, q, 0.08), ball(0.16, mat.trunk, 7.9, 4.4, q));
     for (let i = 0; i < 9; i++) { const a = i * 0.7, leaf = p => [7.9 + p * Math.cos(a), 4.45 + 0.42 * Math.sin(p * 2.3) - 0.12 * p * p, q + p * Math.sin(a)]; for (let k = 0; k < 4; k++) body.add(tube(leaf(k * 0.36), leaf(k * 0.36 + 0.38), 0.1 - k * 0.018, mat.leaf)); }
   }
-  for (let i = 0; i < 7; i++) { const x = WE - 3.4 - (i % 2) * 2.6, q = NE + 3 + i * 5.4; body.add(rod('y', 0.12, 1.4, mat.trunk, x, 0.7, q), ball(1, mat.leaf, x, 2.1, q), ball(0.65, mat.leaf, x + 0.5, 1.7, q + 0.4)); }
+  const tree = (x, y, z, k = 1) => body.add(rod('y', 0.1 * k, 1.3 * k, mat.trunk, x, y + 0.65 * k, z), ball(0.85 * k, mat.leaf, x, y + 1.75 * k, z), ball(0.6 * k, mat.hedge, x + 0.45 * k, y + 1.45 * k, z + 0.35 * k), ball(0.55 * k, mat.leaf, x - 0.45 * k, y + 1.4 * k, z - 0.3 * k));
+  for (let i = 0; i < 6; i++) tree(WE - 3.4 - (i % 2) * 2, 0, NE + 3 + i * 6.2, 1.15);
+  for (let i = 0; i < 6; i++) tree(-31 + i * 4.2, 0, SE + 1.6, 1.05);
+
+  /* The courtyard behind our front door, as from the air: a lawn with a terrace, hedges in low white walls, trees along the houses, curved beds at both ends. It lies on the roof of the parking, level with our floor. */
+  {
+    const G = F - 0.06, LX = -18.6, LZ = -7.6;      // the ground; the middle of the lawn
+    body.add(at(CX, X0 - 0.12, G, F - 0.03, CR, CL, mat.paver), at(W0 + 0.1, X0 - 0.12, F - 0.03, F - 0.015, Z0 - 0.12, CL, mat.concrete), at(X0 - 0.85, X0 - 0.2, F - 0.015, F + 0.005, -2.3, -1.3, mat.brown, 0.01));      // ..., the porch, the doormat
+    const bed = (x0, x1, z0, z1, h = 0.3, m = mat.hedge) => body.add(at(x0, x1, G, F + 0.12, z0, z1, mat.trim), at(x0 + 0.08, x1 - 0.08, F, F + 0.12 + h, z0 + 0.08, z1 - 0.08, m, 0.06));
+    const grass = (x0, x1, z0, z1) => body.add(at(x0 - 0.1, x1 + 0.1, G, F, z0 - 0.1, z1 + 0.1, mat.trim), at(x0, x1, G, F + 0.02, z0, z1, mat.grass));
+    grass(LX - 5, LX + 5, LZ - 4.6, LZ + 4.6);
+    for (let i = 0; i < 5; i++) body.add(at(LX - 5 + i * 2, LX - 4 + i * 2, F, F + 0.024, LZ - 4.6, LZ + 4.6, mat.grass2));      // mown in stripes
+    grass(-12.4, W0 - 0.15, -11.5, CL - 0.5); for (let i = 0; i < 6; i++) body.add(at(W0 - 0.75 - i * 0.7, W0 - 0.2 - i * 0.7, F, F + 0.035, -2.4, -1.2, mat.concrete, 0.01));      // grass right behind our door, with a path of slabs
+    bed(-12.4, -11.8, -0.4, CL - 0.5); bed(-12.4, -11.8, -11.5, -3.6);
+    for (const s of [-1, 1]) for (const q of [-3.4, 0.2, 3.6]) bed(LX + q - 1.1, LX + q + 1.1, LZ + s * 5.2 - 0.4, LZ + s * 5.2 + 0.4, 0.35);
+    for (let i = 0; i < 4; i++) { const x = -26 + i * 4; bed(x - 0.8, x + 0.8, 1.7, 3.3, 0.06, mat.grass); tree(x, F, 2.5, 0.95); bed(x - 1.1, x + 1.1, -17.2, -15, 0.1, mat.grass); tree(x, F, -16.1, 0.8); bed(x - 0.9, x + 0.9, -21.4, -20.2, 0.25); }
+    for (let i = 0; i < 9; i++) { const t = (i - 4) / 4, x = CX + 1.1 + 1.5 * (1 - t * t), q = LZ + t * 9; body.add(ball(0.75, i % 2 ? mat.leaf : mat.hedge, x, F + 0.4, q), at(CX + 0.1, x + 0.75, G, F + 0.14, q - 1.15, q + 1.15, mat.trim)); }
+    tree(-10.4, F, 2.6, 0.9); tree(-10.2, F, -9.4, 0.9);
+    for (const q of [-3, 3]) body.add(at(-13.4, -13, F + 0.2, F + 0.27, LZ + q - 0.7, LZ + q + 0.7, mat.wood, 0.02), at(-13.32, -13.08, F - 0.03, F + 0.2, LZ + q - 0.6, LZ + q - 0.5, mat.black), at(-13.32, -13.08, F - 0.03, F + 0.2, LZ + q + 0.5, LZ + q + 0.6, mat.black));      // benches
+  }
 
   /* The floors above ours and the roof: they come down with the roof button and close the hole. */
   {
     const to = [cap, cap], a = Z0 - 0.12, b = Z1 + 0.12;
-    mass(to, W0, X0 - 0.12, 0, FL, a, b, mat.stucco);
+    for (const q of [a, -0.2, b - 0.3]) mass(to, W0, W0 + 0.3, 0, FL, q, q + 0.3, mat.stucco);      // the porch at our front door
+    for (let f = 1; f < 4; f++) for (const q of [-2.8, 0.2, 3.2]) pane(to, 'z', W0, -1, q - 0.6, q + 0.6, f * FL + 0.55, f * FL + 1.9);
     strip(to, 'window', a, -1.47, mat.stucco, null, 1); strip(to, 'tower', -1.47, ZS + 0.02, mat.stucco, mat.coal, 1); strip(to, 'balcony', ZS + 0.02, b, mat.stucco, null, 1);
     hip(cap, W0 - 0.1, X1 + 0.75, a, b, EAVES, 1); hip(cap, W0 - 0.1, X1 + 1.1, -1.75, 1.95, EAVES + 0.25, 1.25);
     merge(cap); cap.visible = false;
   }
-  for (const [low, tall] of Object.values(wings)) { merge(low); merge(tall); tall.traverse(o => { if (o.isMesh) o.castShadow = false; }); }      // their shadow would lie over our rooms
-  const rise = () => { for (const k in wings) { const g = wings[k][1], v = ease(wingK[k]); g.visible = v > 0.01; g.scale.y = Math.max(0.01, v); g.position.y = (F + LOW) * (1 - g.scale.y); } };
+  /* The clear copy of a tall part. First only its depth is drawn, then its colors: so just one thin layer lies over the rooms, however much of the house is before them. Fingers go through it. */
+  const clear = new Map(), depth = new T.MeshBasicMaterial({ colorWrite: false, transparent: true });
+  const glassy = m => { if (!clear.has(m)) { const c = m.clone(); Object.assign(c, { transparent: true, opacity: 0.13, depthWrite: false }); clear.set(m, c); } return clear.get(m); };
+  for (const k in wings) {
+    const [low, tall] = wings[k], g = ghosts[k] = group(); merge(low); merge(tall);
+    tall.traverse(o => { if (!o.isMesh) return; o.castShadow = false;      // its shadow would lie over our rooms
+      for (const [m, n] of [[depth, 5], [glassy(o.material), 6]]) { const c = new T.Mesh(o.geometry, m); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.renderOrder = n; c.raycast = () => {}; g.add(c); } });
+    g.visible = false;
+  }
 
   /* ---------- the furniture ---------- */
 
@@ -528,7 +570,7 @@ function makeApartment(T, kit) {
 
   merge(body); for (const g of Object.values(tops)) merge(g);
   const lights = [[-4.7, 0], [2.5, 0], [2.5, -3], [1.8, 3.2], [-4, 3.2]].map(([x, z]) => { const l = new T.PointLight('#ffc978', 0, 6, 1.6); l.position.set(x, F + 2, z); return l; });
-  const all = group(body, ...Object.values(tops), ...Object.values(wings).flat(), cap, puffRoot, ...lights, ...lamps);
+  const all = group(body, ...Object.values(tops), ...Object.values(wings).flat(), ...Object.values(ghosts), cap, puffRoot, ...lights, ...lamps);
 
   /* ---------- what happens when it is touched ---------- */
 
@@ -596,10 +638,9 @@ function makeApartment(T, kit) {
 
   /* Every frame. true: something moves, draw again. */
   const stove = slots.find(s => s.part.id === 'stove'), potSlot = slots.find(s => s.part.id === 'pot');
-  let clock = 0, next = 0, fresh = true;
+  let clock = 0, next = 0;
   const live = (dt, done) => {
     let busy = false;
-    for (const k in wings) if (wingK[k] !== wingGoal[k]) { wingK[k] += Math.sign(wingGoal[k] - wingK[k]) * Math.min(dt / 0.55, Math.abs(wingGoal[k] - wingK[k])); rise(); busy = true; }
     clock += dt;
     for (const s of slots) for (const a of s.acts) if (a.on && a.run && done) { a.run(dt); busy = true; }
     const hot = done && stove.acts[0].on;
@@ -636,9 +677,10 @@ function makeApartment(T, kit) {
   const face = (c, at_) => {
     const from = [c.x, c.y, c.z], to = [[at_.x, at_.y, at_.z]];
     for (const x of [W0 + 0.3, -3, 1, X1 - 0.2]) for (const z of [Z0 + 0.1, 0, Z1 - 0.1]) to.push([x, F + 0.1, z]);
-    for (const k in wings) wingGoal[k] = cap.visible || !to.some(p => crosses(from, p, wingBox[k])) ? 1 : 0;
-    for (const k in wings) if (!wingGoal[k] && wingK[k] && from.every((v, i) => v > wingBox[k][0][i] - 1 && v < wingBox[k][1][i] + 1)) { wingK[k] = 0; rise(); }      // the camera is in it: away at once
-    if (fresh) { fresh = false; Object.assign(wingK, wingGoal); rise(); }
+    for (const k in wings) {      // what stands before the rooms turns clear at once, and is away when the camera is in it (the owner's wish: no movement)
+      const [lo, hi] = wingBox[k], solid = cap.visible || !to.some(p => crosses(from, p, wingBox[k]));
+      wings[k][1].visible = solid; ghosts[k].visible = !solid && !from.every((v, i) => v > lo[i] - 0.5 && v < hi[i] + 0.5);
+    }
     const w = cap.visible, high = { N: w || c.z > Z0, S: w || c.z < Z1, W: w || c.x > X0, E: w || c.x < X1, K: c.z < ZS };
     for (const k in tops) tops[k].visible = high[k];
     for (const s of slots) if (s.up) s.up.visible = !s.on || high[s.side];
@@ -646,6 +688,6 @@ function makeApartment(T, kit) {
 
   return {
     body: all, slots, mat, cap, tap, live, face, reset, cook, setPlate() {},
-    night(k) { mat.glass.emissiveIntensity = 0.85 * k; mat.glass2.emissiveIntensity = 0.7 * k; mat.glass.opacity = 0.4 + 0.25 * k; for (const l of lights) l.intensity = 5 * k; },
+    night(k) { mat.glass.emissiveIntensity = 0.85 * k; mat.glass2.emissiveIntensity = glassy(mat.glass2).emissiveIntensity = 0.7 * k; mat.glass.opacity = 0.4 + 0.25 * k; for (const l of lights) l.intensity = 5 * k; },
   };
 }

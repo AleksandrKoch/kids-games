@@ -214,6 +214,15 @@ a.tile:active { transform: translateY(5px); }
 /* Round corners over the canvas, and the white veil between the garage and the road. */
 #bframe { grid-area: desk; z-index: 6; pointer-events: none; position: relative; overflow: hidden; }
 #bframe::before { content: ""; position: absolute; inset: 0; border-radius: 24px; box-shadow: 0 0 0 12px var(--sky); background: rgb(255 255 255 / var(--veil, 0)); }
+/* The arrows from room to room in the apartment. */
+#bnav { grid-area: desk; z-index: 6; pointer-events: none; position: relative; }
+#bnav button { position: absolute; width: 68px; height: 68px; border-radius: 50%; background: rgb(255 255 255 / .88); box-shadow: 0 4px 0 #0d2a4640; display: grid; place-items: center; pointer-events: auto; color: var(--deep); }
+#bnav button[hidden] { display: none; }
+#bnav button:active { background: var(--sun); }
+#bnav svg { width: 44px; height: 44px; }
+#bnav [data-way=up] { top: 12px; left: calc(50% - 34px); } #bnav [data-way=down] { bottom: 14px; left: calc(50% - 34px); }
+#bnav [data-way=left] { left: 12px; top: calc(50% - 34px); } #bnav [data-way=right] { right: 12px; top: calc(50% - 34px); }
+#bnav [data-way=up] svg { transform: rotate(-90deg); } #bnav [data-way=down] svg { transform: rotate(90deg); } #bnav [data-way=left] svg { transform: rotate(180deg); }
 #bside { grid-area: side; display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 24px; padding: 8px; }
 #build:not([data-phase=build]) #bshelf, #build:not([data-phase=paint]) :is(#bcolors, #bgo, #bhouse), #build:is([data-model=house], [data-model=apartment]) #bgo, #build:not([data-model=house], [data-model=apartment]) #bhouse, #build:not([data-model=apartment]) #bwhole, #build:not([data-phase=drive]) :is(#bdash, #bpedal) { display: none; }
 #bshelf { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; }

@@ -411,7 +411,7 @@ const LEVEL_ART = [
 ];
 
 let building = null;      // 'car', 'truck', 'bus', 'house', 'apartment' or 'plane'
-const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait') }, {
+const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait'), nav: $('bnav') }, {
   save: state => { Store.put({ id: 'build-' + builder.id, state }); again('bagain', state.on.length); },
   said: name => say(name, true),
   built: () => { say('Great job!', true); confetti(document.body); },
@@ -439,6 +439,7 @@ $('bhint').onclick = () => builder.hint();
 onAgain('bagain', () => builder.start(builder.level), () => builder.phase && !builder.busy);
 $('bgo').onclick = () => builder.drive();
 $('bwhole').onclick = () => builder.whole();
+for (const b of $('bnav').children) { b.innerHTML = art('<path d="M17 8l16 16-16 16" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>'); b.onclick = () => builder.walk(b.dataset.way); }
 $('broof').onclick = () => builder.roof();
 $('bnight').onclick = () => builder.setNight(!builder.night);
 $('bhome').onclick = () => builder.home();

@@ -293,6 +293,7 @@ class Builder {
   far([az, el, r, at]) { return [az, el, r * this.model.zoom, at]; }
 
   placeCamera() {
+    this.arrows();
     const c = this.cam, r = c.r * Math.max(1, 1.22 / this.camera.aspect), az = c.az * RAD, el = c.el * RAD;
     this.camera.position.set(c.x + r * Math.cos(el) * Math.cos(az), c.y + r * Math.sin(el), c.z + r * Math.cos(el) * Math.sin(az));
     this.camera.lookAt(c.x, c.y, c.z);
@@ -629,6 +630,38 @@ class Builder {
   /* The whole apartment again, after a look into a room. */
   whole() { if (this.busy || !this.model.flat) return; if (this.lid) this.storeys(false); else this.look(this.model.views[this.phase === 'build' ? 'rest' : 'paint']); }
 
+  /* The arrows at the edges: from room to room. Where an arrow leads: the nearest room on that side of the picture; the arrow back always leads to where we came from. */
+  way(dir) {
+    const g = this.goal, t = this.trail, az = g.az * RAD;
+    if (t && dir === t.back && t.at === this.spot()) return t;
+    const gap = w => Math.hypot(w[1][0] - g.x, w[1][1] - g.z), here = g.r < 14 ? this.model.walk.reduce((a, b) => gap(b) < gap(a) ? b : a) : null, [x, z] = here ? here[1] : [g.x, g.z];
+    let best = null, least = Infinity;
+    for (const w of this.model.walk) {
+      const dx = w[1][0] - x, dz = w[1][1] - z, d = Math.hypot(dx, dz), right = dx * Math.sin(az) - dz * Math.cos(az), up = -dx * Math.cos(az) - dz * Math.sin(az);
+      const c = { up, down: -up, right, left: -right }[dir] / d;
+      const far = d * (2 - c) + (w[3] || 0);
+      if (w !== here && d > 0.8 && c > 0.7 && far < least) { least = far; best = w; }
+    }
+    return best && { name: best[0], view: best[2] };
+  }
+  spot() { const g = this.goal; return [g.az, g.el, g.r, g.x, g.y, g.z].map(v => v.toFixed(2)).join(); }
+  walk(dir) {
+    if (this.busy || this.held || this.lid || !this.model?.walk) return;
+    const to = this.way(dir), g = this.goal;
+    if (!to) return;
+    const room = g.r < 14 && this.model.walk.find(w => w[2][0] === ((g.az + 540) % 360 + 360) % 360 - 180 && w[2][3][0] === g.x && w[2][3][2] === g.z);
+    const from = { name: room ? room[0] : '', view: [g.az, g.el, g.r, [g.x, g.y, g.z]], back: { up: 'down', down: 'up', left: 'right', right: 'left' }[dir] };
+    Sound.click(); this.look(to.view); this.trail = { ...from, at: this.spot() };
+    if (to.name) this.on.said(to.name);
+  }
+  /* Only the arrows that lead somewhere are seen. */
+  arrows() {
+    const on = this.model.walk && !this.lid && !this.held && (this.phase === 'build' || this.phase === 'paint'), key = on ? this.spot() + this.id + (this.trail?.at || '') : '';
+    if (key === this.arrowKey) return;
+    this.arrowKey = key;
+    for (const b of this.el.nav.children) b.hidden = !on || !this.way(b.dataset.way);
+  }
+
   /* The dump bed: slowly up, with the hum of the pump, and down again. Turns around half way too. */
   tip(slot, open) {
     if (slot.opened === open) return;
@@ -962,7 +995,7 @@ function makeRoad(T, { box, mesh, group, std, merge }, yard = false) {
   for (const z of [2.7, -2.7]) flat(160, 0.18, c.curb, 0.004, z);
   const put = (o, x, z) => {
     if (yard && z < -2.8 && z > -20 && Math.abs(((x % LOOP) + LOOP) % LOOP - LOOP / 2) < (yard === true ? 14 : yard)) return;
-    if (yard && z < -20) z = -42;
+    if (yard && z < -20) z = yard === true ? -42 : -66;
     o.position.z = z; things.push([o, x]); if (o.isGroup) merge(o); root.add(o); };
   for (let i = 0; i < 21; i++) { const o = mesh(box(1.7, 0.012, 0.13, 0.005), c.line, 0, 0.006, 0); o.castShadow = false; put(o, i * 4, -1.35); }
 

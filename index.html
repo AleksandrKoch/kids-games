@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = 'bdf6776', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = '9409266', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=bdf6776">
+  <link rel="stylesheet" href="app.css?v=9409266">
 </head>
 <body>
   <main id="menu"></main>
@@ -117,6 +117,7 @@
     </aside>
     <canvas id="bcanvas"></canvas>
     <div id="bframe"></div>
+    <div id="bnav"><button data-way="up" aria-label="The room above" hidden></button><button data-way="left" aria-label="The room to the left" hidden></button><button data-way="right" aria-label="The room to the right" hidden></button><button data-way="down" aria-label="The room below" hidden></button></div>
     <div id="bhand" hidden></div>
   </main>
 
@@ -264,33 +265,33 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=bdf6776"></script>
-  <script src="art-vehicles.js?v=bdf6776"></script>
-  <script src="art-animals.js?v=bdf6776"></script>
-  <script src="art-people.js?v=bdf6776"></script>
-  <script src="art-food.js?v=bdf6776"></script>
-  <script src="art-plants.js?v=bdf6776"></script>
-  <script src="art-buildings.js?v=bdf6776"></script>
-  <script src="art-places.js?v=bdf6776"></script>
-  <script src="sound.js?v=bdf6776"></script>
-  <script src="paint.js?v=bdf6776"></script>
-  <script src="puzzle.js?v=bdf6776"></script>
-  <script src="car.js?v=bdf6776"></script>
-  <script src="truck.js?v=bdf6776"></script>
-  <script src="bus.js?v=bdf6776"></script>
-  <script src="plane.js?v=bdf6776"></script>
-  <script src="house.js?v=bdf6776"></script>
-  <script src="apartment.js?v=bdf6776"></script>
-  <script src="steam.js?v=bdf6776"></script>
-  <script src="train.js?v=bdf6776"></script>
-  <script src="city.js?v=bdf6776"></script>
-  <script src="build.js?v=bdf6776"></script>
-  <script src="drive.js?v=bdf6776"></script>
-  <script src="words.js?v=bdf6776"></script>
-  <script src="words-more.js?v=bdf6776"></script>
-  <script src="write.js?v=bdf6776"></script>
-  <script src="photos.js?v=bdf6776"></script>
-  <script src="stickers.js?v=bdf6776"></script>
-  <script src="app.js?v=bdf6776"></script>
+  <script src="pictures.js?v=9409266"></script>
+  <script src="art-vehicles.js?v=9409266"></script>
+  <script src="art-animals.js?v=9409266"></script>
+  <script src="art-people.js?v=9409266"></script>
+  <script src="art-food.js?v=9409266"></script>
+  <script src="art-plants.js?v=9409266"></script>
+  <script src="art-buildings.js?v=9409266"></script>
+  <script src="art-places.js?v=9409266"></script>
+  <script src="sound.js?v=9409266"></script>
+  <script src="paint.js?v=9409266"></script>
+  <script src="puzzle.js?v=9409266"></script>
+  <script src="car.js?v=9409266"></script>
+  <script src="truck.js?v=9409266"></script>
+  <script src="bus.js?v=9409266"></script>
+  <script src="plane.js?v=9409266"></script>
+  <script src="house.js?v=9409266"></script>
+  <script src="apartment.js?v=9409266"></script>
+  <script src="steam.js?v=9409266"></script>
+  <script src="train.js?v=9409266"></script>
+  <script src="city.js?v=9409266"></script>
+  <script src="build.js?v=9409266"></script>
+  <script src="drive.js?v=9409266"></script>
+  <script src="words.js?v=9409266"></script>
+  <script src="words-more.js?v=9409266"></script>
+  <script src="write.js?v=9409266"></script>
+  <script src="photos.js?v=9409266"></script>
+  <script src="stickers.js?v=9409266"></script>
+  <script src="app.js?v=9409266"></script>
 </body>
 </html>
