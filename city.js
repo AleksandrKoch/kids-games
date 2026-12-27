@@ -143,7 +143,7 @@ class Traffic {
 
 function cityModels(T, kit) {
   const K = trainModels(T, kit), { M, B, ball, group, mesh, merge } = K, { slab, std } = kit;
-  const X = { brick: M.brick, cream: M.cream, teal: M.teal, yellow: std('#ffd25a', 0.7), blue: std('#6ea8f0', 0.7), pink: std('#ff9cc0', 0.7), mint: std('#9bdcb0', 0.7), red: M.roof, navy: M.blue, purple: M.purple, green: M.green, dirt: std('#d9b27c', 1), crane: std('#ffb400', 0.45) };
+  const X = { brick: M.brick, cream: M.cream, teal: M.teal, yellow: std('#ffd25a', 0.7), blue: std('#6ea8f0', 0.7), pink: std('#ff9cc0', 0.7), mint: std('#9bdcb0', 0.7), red: M.roof, navy: M.blue, purple: M.purple, green: M.green, dirt: std('#d9b27c', 1), pad: std('#f4f7fa', 0.9), rim: std('#7f97ad', 0.9), crane: std('#ffb400', 0.45) };
   const rod = (r, h, m, x, y, z, n = 14) => mesh(new T.CylinderGeometry(r, r, h, n), m, x, y, z);
   /* w window, b balcony, d door, r roof, f flat roof. far: a plain one for the finished city. */
   const block = (k, color, far = false, lit = false) => {
@@ -324,6 +324,9 @@ class City {
     s.top = s.free ? 5.5 : Math.max(...s.goal.cells.map(c => c[1])) + 1;
     const ground = K.group(K.B(4.8, 0.1, 4.8, K.X.dirt, p.x, 0.05, p.z, 0.03));
     for (const [x, z] of [[-2, 2.05], [2.1, 2.05], [2.1, -2]]) ground.add(K.mesh(new T.ConeGeometry(0.13, 0.4, 14), K.M.orange, p.x + x, 0.3, p.z + z), K.B(0.32, 0.04, 0.32, K.M.orange, p.x + x, 0.12, p.z + z, 0));
+    // the foundation: a light plate wherever a block stands on the ground, so the child sees at once where the house begins
+    const feet = s.free ? Array.from({ length: s.w * s.d }, (_, i) => [i % s.w, 0, Math.floor(i / s.w)]) : s.goal.cells.filter(c => !c[1]);
+    for (const c of feet) { const at = this.spot(c); ground.add(K.B(0.97, 0.05, 0.97, K.X.rim, at.x, 0.085, at.z, 0), K.B(0.83, 0.05, 0.83, K.X.pad, at.x, 0.092, at.z, 0)); }
     root.add(K.merge(ground));
     const c = this.crane = K.crane(s.top + 1.9, 7.2); c.g.position.set(p.x - 1.7, 0.1, p.z - 1.5); root.add(c.g);
     this.scene.add(root);
@@ -427,7 +430,10 @@ class City {
     this.el.go.classList.toggle('off', !this.site.blocks.size);
     if (!this.sized) this.resize();
   }
-  paint(c) { if (WALLS.includes(c)) this.state.wall = c; else this.state.roof = c; this.showColors(); this.save(); for (const t of this.fleet) t.load.forEach((b, i) => { if (b) { this.dispose(b.o); this.loadBlock(t, i, b.k, this.color(b.k)); } }); }
+  paint(c) { if (WALLS.includes(c)) this.state.wall = c; else this.state.roof = c; this.showColors(); this.save(); for (const t of this.fleet) t.load.forEach((b, i) => { if (b) { this.dispose(b.o); this.loadBlock(t, i, b.k, this.color(b.k)); } });
+    const j = this.job;
+    if (j?.stage === 'hang') { const o = this.K.merge(this.K.block(j.k, j.c = this.color(j.k))); o.position.copy(j.o.position); o.scale.copy(j.o.scale); this.dispose(j.o); this.scene.add(j.o = o); }      // the block on the hook too
+  }
 
   /* ---------- state ---------- */
 
@@ -471,16 +477,53 @@ class City {
     this.idle = 0; this.endHelp();
     if (this.finger !== null || e.button || !this.phase) return;
     this.finger = e.pointerId; this.press = { ...this.point(e), lift: e.pointerType === 'touch' ? 40 : 0 }; this.press.x0 = this.press.x; this.press.y0 = this.press.y;
+    this.press.far = 0;
     if (this.phase !== 'build') return;
-    this.press.block = this.blockAt(this.press.x, this.press.y);
-    if (this.press.block) { this.want = this.press; this.fetch(); return; }
-    if (this.site.free) {      // the uppermost block of a column can be taken off again
+    const j = this.waiting(), { x, y } = this.press, mine = j && j === this.job && (this.surface(j, x, y) || this.touches(j, x, y));
+    this.press.block = mine ? null : this.blockAt(x, y);
+    if (this.press.block) {
+      if (j && j === this.job) { if (j.stage === 'fetch') this.job = null; else j.stage = 'back'; }      // another block instead of the one on the hook
+      this.want = this.press; this.fetch(); return;
+    }
+    if (this.site.free && !j) {      // the uppermost block of a column can be taken off again
       let best = null, near = 1e9;
       const ray = this.aimRay(this.press.x, this.press.y), hit = new this.T.Vector3();
       for (const [key, b] of this.site.blocks) { const [x, y, z] = b.cell, box = new this.T.Box3().setFromCenterAndSize(b.o.position.clone().add(new this.T.Vector3(0, 0.45, 0)), new this.T.Vector3(1, 0.95, 1)); if (ray.intersectBox(box, hit)) { const d = hit.distanceTo(ray.origin); if (d < near) { near = d; best = this.site.blocks.has([x, y + 1, z].join()) ? null : key; } } }
       this.press.key = best;
     }
   }
+  /* Two ways to build: hold a block and lead it to its place, or touch the block, then touch the place. In the second way the block
+     hangs a little above its truck (stage hang) and waits. This is the job that waits so, or will as soon as the hook is there. */
+  waiting() {
+    const j = this.job;
+    if (j && !j.demo && j.press !== this.press && (j.stage === 'fetch' || j.stage === 'hang' || (j.stage === 'shake' && j.stay))) return j;
+    return this.want && this.want !== this.press ? this.want : null;
+  }
+  /* Only a touch, also with a hand that slips a little? */
+  short(h) { return h.far < 0.6 * this.unit() && h.x > -1e3; }
+  touches(j, x, y) { const m = this.toScreen(this.base(j).add(new this.T.Vector3(0, 0.45 * j.size, 0))); return j.stage !== 'fetch' && Math.hypot(m.x - x, m.y - y) < 0.5 * this.unit(); }
+  /* The place whose ground, or the top of the block under it, was touched, if this block belongs there. */
+  surface(j, x, y) {
+    const { origin: o, direction: d } = this.aimRay(x, y);
+    for (const c of this.places().sort((a, b) => b[1] - a[1])) {
+      const p = this.spot(c), k = (p.y - o.y) / d.y;
+      if (Math.abs(o.x + d.x * k - p.x) <= 0.5 && Math.abs(o.z + d.z * k - p.z) <= 0.5) return this.site.free || (c[3] === j.k && c[4] === j.c) ? { cell: [c[0], c[1], c[2], j.k, j.c], good: true } : null;
+    }
+    return null;
+  }
+  /* The second touch, while the block hangs: to its place, a shake of the head, or back when the block itself is touched. */
+  sendTo(j, h) {
+    const own = !this.surface(j, h.x, h.y) && this.touches(j, h.x, h.y);
+    if (own && j.truck) { j.stage = 'back'; return; }
+    const place = own ? { cell: j.cell, good: true } : this.surface(j, h.x, h.y) || this.target({ ...j, press: { ...h, lift: 0 } });
+    if (!place) { this.tap(h); return; }
+    if (!place.good) { j.stage = 'shake'; j.stay = true; j.t = 0; j.from = this.hook.clone(); Sound.bump(); return; }
+    // straight up, over everything that stands there, and down
+    j.high = Math.max(this.spot(place.cell).y, ...[...this.site.blocks.values()].map(b => this.spot(b.cell).y + 1)) + 0.15 + this.high(j.k);
+    this.frame.position.copy(this.spot(place.cell)).y += 0.5; this.scene.add(this.frame);
+    this.putAt(j, place);
+  }
+  putAt(j, place) { j.place = place; j.stage = 'place'; this.site.blocks.set(place.cell.slice(0, 3).join(), { cell: place.cell, o: j.o }); this.keep(); this.showColors(); }
   /* The block on a truck under the finger, or close beside it. */
   blockAt(x, y) {
     let best = null, far = 0.75 * this.unit();
@@ -492,13 +535,16 @@ class City {
     this.idle = 0;
     if (!d) return;
     Object.assign(d, p);
-    if (Math.hypot(p.x - d.x0, p.y - d.y0) > 10) d.moved = true;
+    d.far = Math.max(d.far, Math.hypot(p.x - d.x0, p.y - d.y0));
+    if (d.far > 10) d.moved = true;
+    const j = this.job;
+    if (d.moved && !d.block && j && j === this.waiting() && j.stage !== 'fetch') { j.press = d; j.stage = 'carry'; j.led = true; }      // the hanging block is led by hand after all
     if (d.key && d.moved && this.phase === 'build') { d.block = { key: d.key }; d.key = null; this.want = d; this.fetch(); }
   }
 
   /* ---------- the crane at work ---------- */
 
-  /* job: the block the crane is busy with. Stages: fetch (the hook goes to it), carry (it follows the hand), place, shake, back.
+  /* job: the block the crane is busy with. Stages: fetch (the hook goes to it), carry (it follows the hand), hang (it waits for the touch on its place), place, shake, back.
      The hook always glides towards a point, so nothing ever jumps; the block hangs on the hook. */
   fetch() {
     const w = this.want;
@@ -506,7 +552,7 @@ class City {
     this.want = null;
     const { truck, i, key } = w.block, b = key ? this.site.blocks.get(key) : truck.load[i];
     if (!b || (truck && truck.state !== 'here')) return;
-    this.job = { press: w, truck, i, key, o: b.o, k: b.k || b.cell[3], c: b.c || b.cell[4], cell: b.cell, stage: 'fetch', size: key ? 1 : SMALL };
+    this.job = { press: w, truck, i, key, o: b.o, k: b.k || b.cell[3], c: b.c || b.cell[4], cell: b.cell, stage: 'fetch', size: key ? 1 : SMALL, aim: w.aim };
   }
   base(j) { return j.o.getWorldPosition(new this.T.Vector3()); }
   stepCrane(dt) {
@@ -519,7 +565,7 @@ class City {
         const p = this.base(j).add(V(0, tall * j.size, 0)), far = flat(p, this.hook);
         to = p.clone().add(V(0, Math.min(1.6, far * 0.5), 0)); soft = 0.085;
         if (j.demo) soft = 0.2;
-        if (!held && !j.press.moved) { this.job = null; return; }      // only a touch: nothing is taken
+        if (!held && !j.press.moved && !this.short(j.press)) { this.job = null; return; }      // the touch was broken off
         if (this.hook.distanceTo(p) < 0.1) {
           this.scene.attach(j.o); j.o.rotation.set(0, 0, 0); j.stage = j.demo ? 'show' : 'carry'; j.up = Math.max(this.spot(j.demo || j.cell || [0, 0, 0]).y + 1.1, this.hook.y - tall + 0.8); Sound.pick();
           if (j.key) { this.site.blocks.delete(j.key); this.keep(); } else j.truck.load[j.i] = null;
@@ -536,10 +582,15 @@ class City {
           to.y += tall;
         } else {
           this.frame.removeFromParent(); to = this.hook;
-          if (place?.good) { j.stage = 'place'; this.site.blocks.set(place.cell.slice(0, 3).join(), { cell: place.cell, o: j.o }); this.keep(); this.showColors(); }
+          if (this.short(h)) { j.stage = 'hang'; if (j.led) j.aim = h; j.led = false; }
+          else if (place?.good) this.putAt(j, place);
           else if (place) { j.stage = 'shake'; j.t = 0; j.from = this.hook.clone(); Sound.bump(); }
           else j.stage = 'back';
         }
+      } else if (j.stage === 'hang') {
+        const p = j.truck ? j.truck.o.localToWorld(V(-0.08 - j.i * 1.08, 0.44, 0)) : this.spot(j.cell);
+        to = p.add(V(0, 0.5 + tall, 0)); soft = 0.15;
+        if (j.aim) { const h = j.aim; j.aim = null; this.sendTo(j, h); }
       } else if (j.stage === 'show') {      // help: up, over the place, down, a wait, and back to the truck
         const p = this.spot(j.demo).add(V(0, tall, 0)), high = j.up + tall;
         soft = 0.22;
@@ -549,10 +600,15 @@ class City {
       } else if (j.stage === 'place') {
         const p = this.spot(j.place.cell).add(V(0, tall, 0));
         to = p.clone().add(V(0, Math.min(0.9, flat(p, this.hook) * 0.9), 0));
+        if (j.high) {
+          soft = 0.12;
+          if (flat(p, this.hook) < 0.06) j.high = 0; else { to = p.clone().setY(j.high); if (this.hook.y < j.high - 0.3) { to.x = this.hook.x; to.z = this.hook.z; } }
+        }
+        if (this.hook.y - p.y < 0.5 && !j.high) this.frame.removeFromParent();
         if (this.hook.distanceTo(p) < 0.025) { this.landed(j); return; }
       } else if (j.stage === 'shake') {      // not its place: a shake of the head
         j.t += dt; to = j.from.clone().add(V(0.22 * Math.sin(j.t * 17), 0.15, 0)); soft = 0.05;
-        if (j.t > 0.55) j.stage = 'back';
+        if (j.t > 0.55) { j.stage = j.stay ? 'hang' : 'back'; j.stay = false; }
       } else {
         if (j.demo && this.helping) soft = 0.2;
         const p = j.truck ? j.truck.o.localToWorld(V(-0.08 - j.i * 1.08, 0.44 + tall * SMALL, 0)) : this.rest;
@@ -610,8 +666,13 @@ class City {
     const d = this.press; this.press = null;
     if (!d) return;
     if (e.type === 'pointerup') Object.assign(d, this.point(e)); else { d.x = d.y = -1e4; }
-    if (this.want === d) this.want = null;
-    if (e.type === 'pointerup' && !d.moved && !d.block) this.tap(d);
+    d.far = Math.max(d.far, Math.hypot(d.x - d.x0, d.y - d.y0));
+    if (this.want === d && !this.short(d)) this.want = null;
+    if (e.type !== 'pointerup' || d.moved || d.block) return;
+    const j = this.phase === 'build' && this.waiting();
+    if (j) j.aim = d;
+    else if (d.key) { d.block = { key: d.key }; d.key = null; this.want = d; this.fetch(); }
+    else this.tap(d);
   }
   letGo() {
     const j = this.job;
@@ -705,7 +766,8 @@ class City {
   /* The help button shows the finished house on the site, half transparent, until the next touch. With it comes a second
      button: the crane does one step by itself and takes the block back to its truck, so that the child does it. */
   help() {
-    if (this.phase !== 'build' || this.finger !== null || this.site.free || (this.job && !this.job.demo)) return;
+    if (this.phase !== 'build' || this.finger !== null || this.site.free || (this.job && !this.job.demo && this.job.stage !== 'hang')) return;
+    if (this.job?.stage === 'hang') this.job.stage = 'back';
     const on = this.helping === 'show';
     this.endHelp(); this.idle = 0;
     if (on) return;
@@ -780,7 +842,8 @@ class City {
     this.loop = requestAnimationFrame(t => this.tick(t));
     const dt = Math.min(0.06, (now - (this.last || now)) / 1000);
     if (this.lost || !this.w || !this.phase) { this.last = now; return; }
-    if (!this.job && !this.tweens.size && !this.moving && this.speed.lengthSq() < 1e-3 && now - this.last < 31) return;      // only the cars move: 30 pictures a second are enough
+    const calm = !this.job || (this.job.stage === 'hang' && !this.job.aim);
+    if (calm && !this.tweens.size && !this.moving && this.speed.lengthSq() < 1e-3 && now - this.last < 31) return;      // only the cars move: 30 pictures a second are enough
     if (now - this.last > 55 && now - this.last < 400) this.slow++; else if (this.slow) this.slow -= 0.25;
     if (this.slow > 40 && this.sharp > 1) { this.sharp -= 0.5; this.slow = 0; this.resize(); }      // a tired tablet: fewer points, the same speed
     this.last = now;
@@ -796,7 +859,7 @@ class City {
     this.moving = false;
     for (const q in this.goal) { const d = this.goal[q] - this.cam[q]; if (Math.abs(d) > 2e-3) { this.cam[q] += d * k; if (Math.abs(d) > 0.08) this.moving = true; } }
     if (this.stepping && !this.job) this.beginStep();
-    if (this.phase === 'build' && !this.job && !this.helping && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > 45) { this.idle = 0; wave(this.el.help); } }
+    if (this.phase === 'build' && calm && !this.helping && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > 45) { this.idle = 0; wave(this.el.help); } }
     this.K.M.glow.opacity = 0.55 + 0.2 * Math.sin(now / 320);
     this.look3(this.cam);
     const c = this.cam, near = c.d < 45, half = near ? 17 : 34, cam = this.sun.shadow.camera;
