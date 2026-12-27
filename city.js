@@ -199,7 +199,7 @@ class City {
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === this.finger) this.up(e); });
     new ResizeObserver(() => this.resize()).observe(el.desk);
     el.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
-    el.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.renderer = null; if (this.isOpen) { this.make(); this.load(this.state); } });
+    el.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.renderer = this.sides = this.edge = null; if (this.isOpen) { this.make(); this.load(this.state); } });
   }
 
   async open(state, demo) {
@@ -232,8 +232,43 @@ class City {
     s.add(sun, sun.target, new T.HemisphereLight('#fff', '#b9c4d0', 0.8));
     this.camera = new T.PerspectiveCamera(30, 1, 0.5, 260);
     this.K = cityModels(T, kit); this.ray = new T.Raycaster(); this.cam = null; this.town = this.site = this.crane = null; this.sharp = 2; this.slow = 0;
-    const glow = this.K.M.glow; glow.depthTest = false; glow.color.set('#ffa800');
-    this.frame = this.K.mesh(new T.BoxGeometry(1.03, 1.03, 1.03), glow); this.frame.castShadow = this.frame.receiveShadow = false; this.frame.renderOrder = 5;
+    this.frame = new T.Group(); this.glass = {};
+  }
+
+  /* The place where the block will stand glows: a block of yellow glass of the same shape (a wall, one with a balcony, a pointed or
+     a flat roof). Every side has its own shade, as if the light came from above, and the edges are drawn: so it looks solid. */
+  showFrame(cell, k) {
+    const kind = k === 'r' || k === 'f' || k === 'b' ? k : 'w', g = this.glass[kind] ||= this.glassBlock(kind);
+    if (this.frame.children[0] !== g) { this.frame.clear(); this.frame.add(g); }
+    this.frame.position.copy(this.spot(cell)); this.scene.add(this.frame);
+  }
+  glassBlock(kind) {
+    const T = this.T, V = (x, y, z) => new T.Vector3(x, y, z), g = new T.Group(), rods = new T.Group(), spots = [], colors = [], edges = new Map();
+    this.sides ||= new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false });
+    this.edge ||= new T.MeshBasicMaterial({ color: '#d97800', toneMapped: false });
+    const solid = (pts, faces) => {
+      const mid = pts.reduce((a, p) => a.add(p), V(0, 0, 0)).divideScalar(pts.length);
+      for (const f of faces) {
+        const p = f.map(i => pts[i]), n = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).normalize();
+        if (n.dot(p[0].clone().sub(mid)) < 0) n.negate();
+        const c = new T.Color(n.y > 0.4 ? (n.z < -0.1 ? '#ffd95a' : '#fff0a0') : Math.abs(n.x) > 0.5 ? '#f0960a' : '#ffc928');
+        for (let i = 1; i < p.length - 1; i++) for (const q of [p[0], p[i], p[i + 1]]) { spots.push(q.x, q.y, q.z); colors.push(c.r, c.g, c.b); }
+        f.forEach((a, i) => { const b = f[(i + 1) % f.length], s = [pts[a], pts[b]]; edges.set([a, b].sort((x, y) => x - y).join() + '/' + pts.id, s); });
+      }
+    };
+    const box = (x, y0, y1, z0, z1, id) => solid(Object.assign([V(-x, y0, z0), V(x, y0, z0), V(x, y0, z1), V(-x, y0, z1), V(-x, y1, z0), V(x, y1, z0), V(x, y1, z1), V(-x, y1, z1)], { id }), [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [1, 2, 6, 5], [0, 3, 7, 4]]);
+    if (kind === 'r') solid([V(-0.52, 0, -0.58), V(0.52, 0, -0.58), V(0.52, 0, 0.58), V(-0.52, 0, 0.58), V(-0.52, 0.76, 0), V(0.52, 0.76, 0)], [[0, 1, 2, 3], [3, 2, 5, 4], [1, 0, 4, 5], [1, 2, 5], [0, 3, 4]]);
+    else if (kind === 'f') box(0.53, 0, 0.25, -0.53, 0.53, 0);
+    else { box(0.505, 0, 1, -0.505, 0.505, 0); if (kind === 'b') box(0.42, 0.16, 0.5, 0.505, 0.81, 1); }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    for (const [a, b] of edges.values()) {
+      const m = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, a.distanceTo(b), 8), this.edge); m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
+      const end = new T.Mesh(new T.SphereGeometry(0.02, 8, 6), this.edge); end.position.copy(a); rods.add(m, end);
+    }
+    g.add(this.K.merge(rods), new T.Mesh(geo, this.sides));
+    g.traverse(o => { o.castShadow = o.receiveShadow = false; });
+    return g;
   }
 
   /* A picture of the house for the card. */
@@ -245,7 +280,7 @@ class City {
     this.sized = false;
     return c.toDataURL();
   }
-  dispose(o) { o?.removeFromParent(); o?.traverse(m => { if (m.isMesh && m.geometry !== this.frame.geometry) m.geometry.dispose(); }); }
+  dispose(o) { o?.removeFromParent(); o?.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); }
 
   /* ---------- the city ---------- */
 
@@ -520,7 +555,7 @@ class City {
     if (!place.good) { j.stage = 'shake'; j.stay = true; j.t = 0; j.from = this.hook.clone(); Sound.bump(); return; }
     // straight up, over everything that stands there, and down
     j.high = Math.max(this.spot(place.cell).y, ...[...this.site.blocks.values()].map(b => this.spot(b.cell).y + 1)) + 0.15 + this.high(j.k);
-    this.frame.position.copy(this.spot(place.cell)).y += 0.5; this.scene.add(this.frame);
+    this.showFrame(place.cell, j.k);
     this.putAt(j, place);
   }
   putAt(j, place) { j.place = place; j.stage = 'place'; this.site.blocks.set(place.cell.slice(0, 3).join(), { cell: place.cell, o: j.o }); this.keep(); this.showColors(); }
@@ -577,7 +612,7 @@ class City {
           to = this.overGround(h.x, h.y - h.lift);
           if (place) {      // drawn to the place, the more the nearer, never at once
             const p = this.spot(place.cell).add(V(0, 0.3, 0)), k = Math.max(0, 1 - place.far / 1.25); to.lerp(p, 0.55 * k * k * (3 - 2 * k));
-            this.frame.position.copy(this.spot(place.cell)).y += 0.5; this.scene.add(this.frame);
+            this.showFrame(place.cell, j.k);
           } else this.frame.removeFromParent();
           to.y += tall;
         } else {
@@ -795,7 +830,7 @@ class City {
       const i = truck.load.findIndex(b => b && b.k === c[3] && b.c === c[4]);
       if (i < 0) continue;
       const b = truck.load[i];
-      this.stepping = false; this.frame.position.copy(this.spot(c)).y += 0.5; this.scene.add(this.frame);
+      this.stepping = false; this.showFrame(c, c[3]);
       this.job = { press: { moved: true }, truck, i, o: b.o, k: b.k, c: b.c, stage: 'fetch', size: SMALL, demo: c };
       return;
     }
@@ -860,7 +895,7 @@ class City {
     for (const q in this.goal) { const d = this.goal[q] - this.cam[q]; if (Math.abs(d) > 2e-3) { this.cam[q] += d * k; if (Math.abs(d) > 0.08) this.moving = true; } }
     if (this.stepping && !this.job) this.beginStep();
     if (this.phase === 'build' && calm && !this.helping && !document.querySelector('dialog[open]')) { this.idle += dt; if (this.idle > 45) { this.idle = 0; wave(this.el.help); } }
-    this.K.M.glow.opacity = 0.55 + 0.2 * Math.sin(now / 320);
+    if (this.sides) this.sides.opacity = 0.5 + 0.12 * Math.sin(now / 320);
     this.look3(this.cam);
     const c = this.cam, near = c.d < 45, half = near ? 17 : 34, cam = this.sun.shadow.camera;
     if (cam.right !== half) { Object.assign(cam, { left: -half, right: half, top: half * 0.9, bottom: -half * 0.9, near: 1, far: 120 }); cam.updateProjectionMatrix(); }
