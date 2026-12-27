@@ -2,15 +2,6 @@
    beside it in the order of their numbers. A sticker goes to the place with its own number.
    The numbers are mixed anew in every game. A wrong place: the sticker just glides back. */
 
-/* The photos, 1600 x 1200 in photos/<id>.jpg, only without copyright (CC0 or public domain). `from`: where each was found.
-   points: corners on a sheet of 800 x 600; pieces: which corners make a piece, 20 to 30 of them, all clockwise and without gaps
-   (tools/check-stickers.py checks this). An id is a save key: do not rename it, and do not change the pieces of a photo that is published. */
-const PHOTOS = [
-  { id: 'dog', name: 'Dog', from: 'https://www.rawpixel.com/image/3296612 (CC0)',
-    points: [[146,82],[164,65],[217,57],[238,30],[297,23],[344,43],[361,72],[387,76],[399,122],[454,152],[526,230],[584,305],[632,380],[651,460],[634,526],[572,546],[486,557],[481,575],[409,573],[404,547],[355,544],[353,523],[311,522],[316,487],[364,473],[342,395],[302,350],[280,292],[274,248],[249,204],[214,178],[162,152],[156,110],[216,104],[284,70],[267,114],[336,132],[402,214],[372,202],[274,176],[332,260],[462,242],[514,316],[372,326],[444,395],[424,446],[558,400],[502,440],[580,480],[500,506],[424,510]],
-    pieces: [[0,1,2,33,32],[32,33,30,31],[2,3,34,35,33],[3,4,5,34],[5,6,36,34],[6,7,8,36],[36,8,37,38],[33,35,39,29,30],[35,34,36,39],[39,36,38,40,28,29],[8,9,41,37],[9,10,42,41],[10,11,42],[28,40,43,27],[40,38,37,41,43],[43,41,42,44],[27,43,25,26],[25,43,44,45,24],[42,11,12,46],[44,42,46,47],[46,12,13,48],[47,46,48,49],[48,13,14,15],[49,48,15,16],[45,44,47,49,50],[50,49,16,17,18,19],[24,45,50,19,20,21],[23,24,21,22]] },
-];
-const photoUrl = p => `photos/${p.id}.jpg`;
 const NUMBER_WORDS = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 const numberWord = n => NUMBER_WORDS[n - 1] || (n === 30 ? 'thirty' : 'twenty ' + NUMBER_WORDS[n - 21]);
 

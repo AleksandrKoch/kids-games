@@ -437,6 +437,8 @@ dialog div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
 @media (prefers-reduced-motion: reduce) { .on [class^="w-"] { animation: none; } }
 
 /* ---------- sticker game ---------- */
+.grid.groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (orientation: portrait) { .grid.groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 #stickers {
   position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden; grid-template: "top top" auto "desk tray" minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 29vw, 420px);
   padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));

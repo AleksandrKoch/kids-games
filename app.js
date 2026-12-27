@@ -2,7 +2,7 @@
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
    #write: the writing game: words in a new random order every time, nothing is saved.
-   #stickers: the photos of the sticker game; #stickers-<photo>: one of them, saved under this name.
+   #stickers: the groups of photos of the sticker game; #stickers-<group>: its photos; #stickers-<photo>: one of them, saved under this name.
    #drive: the driving game, saved as drive; #drive-tune: the same with sliders for the camera.
    #city: the city game, saved as city; #city-full: a full district by chance, to try the speed, not saved.
    #railway: the train game, saved as railway (train is a picture).
@@ -735,18 +735,22 @@ const sticking = new Stickers({ root: $('stickers'), board: $('sboard'), photo: 
     sheet.wins++;
     Store.put({ id: 'stickers-' + sheet.photo.id, wins: sheet.wins, state: null });
     say(sheet.photo.name);
-    party('Great job!', photoUrl(sheet.photo), 'Play again', () => sticking.start(), 'More stickers', () => { location.hash = 'stickers'; });
+    party('Great job!', photoUrl(sheet.photo), 'Play again', () => sticking.start(), 'More stickers', () => { location.hash = 'stickers-' + sheet.photo.group; });
   },
 });
-async function showPhotos() {
-  const saved = await Promise.all(PHOTOS.map(p => Store.get('stickers-' + p.id)));
-  if (route() !== 'stickers') return;
-  $('menu').innerHTML = top_('#', 'Pick a photo') + '<div class="grid">' + PHOTOS.map((p, i) =>
-    `<div class="cell"><a class="tile sheet" href="#stickers-${p.id}"><img src="${photoUrl(p)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins ? STAR : ''}</span></a></div>`).join('') + '</div>';
+function showGroups() {
+  $('menu').innerHTML = top_('#', 'Pick stickers') + '<div class="grid groups">' + PHOTO_GROUPS.map(g =>
+    `<a class="tile sheet" href="#stickers-${g.id}"><img src="${thumbUrl(PHOTOS.find(p => p.group === g.id))}" alt=""><span class="name"><span>${g.name}</span></span></a>`).join('') + '</div>';
+}
+async function showPhotos(group) {
+  const all = PHOTOS.filter(p => p.group === group.id), saved = await Promise.all(all.map(p => Store.get('stickers-' + p.id)));
+  if (route() !== 'stickers-' + group.id) return;
+  $('menu').innerHTML = top_('#stickers', group.name) + '<div class="grid">' + all.map((p, i) =>
+    `<div class="cell"><a class="tile sheet" href="#stickers-${p.id}"><img src="${thumbUrl(p)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins ? STAR : ''}</span></a></div>`).join('') + '</div>';
 }
 async function openStickers(photo) {
   const g = sheet = { photo, wins: 0 };
-  $('sname').textContent = photo.name;
+  $('sname').textContent = photo.name; $('sback').href = '#stickers-' + photo.group;
   photo.pieces.forEach((_, i) => Sound.voice(voiceFile(numberWord(i + 1))).catch(() => {}));
   const rec = await Store.get('stickers-' + photo.id);
   if (sheet !== g) return;
@@ -789,7 +793,8 @@ function go() {
   if (c) (jig ? showPuzzles : showPictures)(c);
   else if (jig || r === 'coloring') showCategories(jig);
   else if (r === 'build') showModels();
-  else if (r === 'stickers') showPhotos();
+  else if (r === 'stickers') showGroups();
+  else if (PHOTO_GROUPS.some(g => 'stickers-' + g.id === r)) showPhotos(PHOTO_GROUPS.find(g => 'stickers-' + g.id === r));
   else showHome();
 }
 addEventListener('hashchange', go);
