@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = '30526fe', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = 'bdf6776', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=30526fe">
+  <link rel="stylesheet" href="app.css?v=bdf6776">
 </head>
 <body>
   <main id="menu"></main>
@@ -90,7 +90,7 @@
 
   <main id="build" hidden>
     <header>
-      <a class="btn" id="bback" href="#build" aria-label="Back: car, truck, bus, house or airplane"></a>
+      <a class="btn" id="bback" href="#build" aria-label="Back: car, truck, bus, house, apartment or airplane"></a>
       <h1 id="bname">Build a car</h1>
       <button class="btn" id="blevel" aria-label="Choose how hard, start again"></button>
       <button class="btn again" id="bagain" aria-label="Start over: take it all apart"></button>
@@ -110,6 +110,7 @@
       <button id="bgo" aria-label="Drive"></button>
       <div id="bhouse">
         <button id="broof" aria-label="Take the roof off, put it back"></button>
+        <button id="bwhole" aria-label="See the whole apartment"></button>
         <button id="bnight" aria-label="Day and night"></button>
       </div>
       <button id="bpedal" aria-label="Go. Hold it down"></button>
@@ -263,32 +264,33 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=30526fe"></script>
-  <script src="art-vehicles.js?v=30526fe"></script>
-  <script src="art-animals.js?v=30526fe"></script>
-  <script src="art-people.js?v=30526fe"></script>
-  <script src="art-food.js?v=30526fe"></script>
-  <script src="art-plants.js?v=30526fe"></script>
-  <script src="art-buildings.js?v=30526fe"></script>
-  <script src="art-places.js?v=30526fe"></script>
-  <script src="sound.js?v=30526fe"></script>
-  <script src="paint.js?v=30526fe"></script>
-  <script src="puzzle.js?v=30526fe"></script>
-  <script src="car.js?v=30526fe"></script>
-  <script src="truck.js?v=30526fe"></script>
-  <script src="bus.js?v=30526fe"></script>
-  <script src="plane.js?v=30526fe"></script>
-  <script src="house.js?v=30526fe"></script>
-  <script src="steam.js?v=30526fe"></script>
-  <script src="train.js?v=30526fe"></script>
-  <script src="city.js?v=30526fe"></script>
-  <script src="build.js?v=30526fe"></script>
-  <script src="drive.js?v=30526fe"></script>
-  <script src="words.js?v=30526fe"></script>
-  <script src="words-more.js?v=30526fe"></script>
-  <script src="write.js?v=30526fe"></script>
-  <script src="photos.js?v=30526fe"></script>
-  <script src="stickers.js?v=30526fe"></script>
-  <script src="app.js?v=30526fe"></script>
+  <script src="pictures.js?v=bdf6776"></script>
+  <script src="art-vehicles.js?v=bdf6776"></script>
+  <script src="art-animals.js?v=bdf6776"></script>
+  <script src="art-people.js?v=bdf6776"></script>
+  <script src="art-food.js?v=bdf6776"></script>
+  <script src="art-plants.js?v=bdf6776"></script>
+  <script src="art-buildings.js?v=bdf6776"></script>
+  <script src="art-places.js?v=bdf6776"></script>
+  <script src="sound.js?v=bdf6776"></script>
+  <script src="paint.js?v=bdf6776"></script>
+  <script src="puzzle.js?v=bdf6776"></script>
+  <script src="car.js?v=bdf6776"></script>
+  <script src="truck.js?v=bdf6776"></script>
+  <script src="bus.js?v=bdf6776"></script>
+  <script src="plane.js?v=bdf6776"></script>
+  <script src="house.js?v=bdf6776"></script>
+  <script src="apartment.js?v=bdf6776"></script>
+  <script src="steam.js?v=bdf6776"></script>
+  <script src="train.js?v=bdf6776"></script>
+  <script src="city.js?v=bdf6776"></script>
+  <script src="build.js?v=bdf6776"></script>
+  <script src="drive.js?v=bdf6776"></script>
+  <script src="words.js?v=bdf6776"></script>
+  <script src="words-more.js?v=bdf6776"></script>
+  <script src="write.js?v=bdf6776"></script>
+  <script src="photos.js?v=bdf6776"></script>
+  <script src="stickers.js?v=bdf6776"></script>
+  <script src="app.js?v=bdf6776"></script>
 </body>
 </html>

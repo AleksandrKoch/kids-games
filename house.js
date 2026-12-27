@@ -1,7 +1,7 @@
 /* The house of the building game: a plot with a one-storey house, its furniture, a garage and a yard.
    The same scale as the car (which stands on the driveway): +x right, +y up, +z towards the street.
    Slot ids are saved: do not rename them. at: what the camera looks at. lid: goes up with the roof button.
-   whole: the child puts one piece, the others follow by themselves. pic: the place whose piece is on the shelf. */
+   whole: the child puts one piece, the others follow by themselves, or with 'together' all go in at the same moment. pic: the place whose piece is on the shelf. */
 
 const HOUSE_PARTS = (() => {
   const UP = [0, 1, 0], slot = (az, el, r, at, n = UP) => ({ view: [az, el, r, at], n });
@@ -19,8 +19,8 @@ const HOUSE_PARTS = (() => {
   return [
     { id: 'foundation', name: 'Foundation', needs: [], thumb: [65, 35], slots: [slot(75, 42, 15, [-2.5, 0.3, -1])] },
     floor('living', 'Living room', [-1.5, 0.3, -1]), floor('kitchen', 'Kitchen', [-2, 0.3, -2]), floor('bedroom', 'Bedroom', [-4, 0.3, -1]), floor('bathroom', 'Bathroom', [-4.5, 0.3, -2]),
-    { id: 'wall', name: 'Outside wall', needs: ['living', 'kitchen', 'bedroom', 'bathroom'], thumb: [70, 18], slots: [0, 1, 2, 3].map(() => slot(68, 46, 15, [-3, 0.8, -1.6])) },
-    { id: 'inner', name: 'Inside wall', needs: ['wall'], thumb: [65, 20], slots: [0, 1, 2].map(() => slot(75, 56, 13, [-3, 0.8, -1.6])) },
+    { id: 'wall', name: 'Outside walls', whole: 'together', needs: ['living', 'kitchen', 'bedroom', 'bathroom'], thumb: [70, 18], slots: [0, 1, 2, 3].map(() => slot(68, 46, 15, [-3, 0.8, -1.6])) },
+    { id: 'inner', name: 'Inside walls', whole: 'together', needs: ['wall'], thumb: [65, 20], slots: [0, 1, 2].map(() => slot(75, 56, 13, [-3, 0.8, -1.6])) },
     { id: 'window', name: 'Window', needs: ['wall'], thumb: [75, 10], slots: [front(-5.1, 1.4, 1.4), front(-0.1, 1.4, 1.4), slot(172, 18, 9, [-7.2, 1.4, 0.3], [-1, 0, 0]), slot(-98, 18, 9, [-1.3, 1.4, -4.6], [0, 0, -1]), slot(-98, 18, 9, [-5.6, 1.4, -4.6], [0, 0, -1])] },
     { id: 'fdoor', name: 'Front door', needs: ['wall'], thumb: [75, 10], slots: [front(-1.8, 1.2, 1.4)] },
     ...furniture,

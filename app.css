@@ -215,7 +215,7 @@ a.tile:active { transform: translateY(5px); }
 #bframe { grid-area: desk; z-index: 6; pointer-events: none; position: relative; overflow: hidden; }
 #bframe::before { content: ""; position: absolute; inset: 0; border-radius: 24px; box-shadow: 0 0 0 12px var(--sky); background: rgb(255 255 255 / var(--veil, 0)); }
 #bside { grid-area: side; display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 24px; padding: 8px; }
-#build:not([data-phase=build]) #bshelf, #build:not([data-phase=paint]) :is(#bcolors, #bgo, #bhouse), #build[data-model=house] #bgo, #build:not([data-model=house]) #bhouse, #build:not([data-phase=drive]) :is(#bdash, #bpedal) { display: none; }
+#build:not([data-phase=build]) #bshelf, #build:not([data-phase=paint]) :is(#bcolors, #bgo, #bhouse), #build:is([data-model=house], [data-model=apartment]) #bgo, #build:not([data-model=house], [data-model=apartment]) #bhouse, #build:not([data-model=apartment]) #bwhole, #build:not([data-phase=drive]) :is(#bdash, #bpedal) { display: none; }
 #bshelf { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .part { position: relative; border-radius: 16px; background: #b5d5ec; cursor: grab; display: grid; place-items: center; min-height: 0; }
 .part img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; min-height: 0; }
@@ -238,6 +238,7 @@ a.tile:active { transform: translateY(5px); }
 #bdash button:active, #bdash .held, .night #blights, .playing #bradio { background: var(--sun); }
 #bdash svg, #bhouse svg { width: 68px; height: 68px; }
 #bhouse { flex: none; height: 110px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+[data-model=apartment] #bhouse { grid-template-columns: repeat(3, 1fr); } [data-model=apartment] #bhouse svg { width: 48px; height: 48px; }
 #bhouse button { border-radius: 20px; background: #dcebf6; display: grid; place-items: center; }
 #bhouse button:active, .night #bnight, .open #broof { background: var(--sun); }
 #bhand { position: absolute; left: -17px; top: -4px; z-index: 7; width: 76px; pointer-events: none; }
@@ -254,7 +255,7 @@ a.tile:active { transform: translateY(5px); }
   #bcolors { grid-template-columns: repeat(7, 1fr); }
   #bcolors button { width: min(58px, 11vw); height: min(58px, 11vw); }
   #bgo, #bpedal, #bhouse { width: 150px; height: auto; }
-  #bhouse { grid-template-columns: 1fr; }
+  #bhouse, [data-model=apartment] #bhouse { grid-template-columns: 1fr; }
 }
 
 /* ---------- volume ---------- */
