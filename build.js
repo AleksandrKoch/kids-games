@@ -30,6 +30,8 @@ class Builder {
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => this.up(e));
     addEventListener('blur', () => { if (this.gas) this.pedal(false); this.horn(false); });
     new ResizeObserver(() => this.resize()).observe(el.root);
+    document.addEventListener('visibilitychange', () => this.fresh());
+    for (const t of ['pageshow', 'focus']) addEventListener(t, () => this.fresh());
     // iPadOS may take the graphics memory of a page in the background: build everything again
     el.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
     el.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; if (this.isOpen) this.rebuild(); });
@@ -49,10 +51,14 @@ class Builder {
     this.use(id);
     this.load(state);
     this.el.wait.hidden = true; this.el.canvas.style.visibility = '';
-    this.last = 0;
+    this.last = 0; this.fresh();
     this.loop ||= requestAnimationFrame(t => this.tick(t));
     return true;
   }
+
+  /* The iPad sometimes does not show a picture that was drawn only once: the apartment stayed blank until something moved. So after opening, resizing and coming back
+     many pictures are drawn one after the other, and later one every second even if nothing changes (`tick`). */
+  fresh() { this.again = 45; this.dirty = true; }
 
   close() {
     this.turn = (this.turn || 0) + 1;
@@ -196,7 +202,7 @@ class Builder {
     this.camera.aspect = d.width / d.height;
     // the picture fits the desk, but reaches beyond it over the whole canvas
     this.camera.setViewOffset(d.width, d.height, -this.box.x, -this.box.y, a.width, a.height);
-    this.dirty = true;
+    this.fresh();
   }
 
   /* ---------- state ---------- */
@@ -883,8 +889,9 @@ class Builder {
       if (this.idle > (this.level ? 40 : 18)) this.hint();
     }
     if (this.held) { this.glowMat.opacity = 0.42 + 0.2 * Math.sin(now / 260); this.dirty = true; }
-    if (!this.dirty) return;
-    this.dirty = false;
+    if (this.again > 0) { this.again--; this.dirty = true; }
+    if (!this.dirty && now - (this.drawn || 0) < 1000) return;
+    this.dirty = false; this.drawn = now;
     this.placeCamera();
     this.carry();
     this.draw();
