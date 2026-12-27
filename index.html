@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>Color and puzzle</title>
-  <meta name="claude:search" content="A coloring game for young children, made for iPad and Apple Pencil. The child picks one of 70 pictures (vehicles, animals, people, fruits and vegetables, plants, buildings, landscapes) and colors it with a marker or pencil, freely, inside the lines, or by tapping to fill. Undo can be held to play the drawing backwards. A hint button faintly shows suggested colors. Bright blue screen with a white sheet of paper. The same pictures are also jigsaw puzzles of 12 or 48 pieces, optionally turned. A third game is in 3D: the child puts a car together part by part (engine, hood, seats, doors, wheels), paints it and drives it. In another game the child traces the letters of short words; a voice names every letter and says the word, and its picture appears.">
+  <meta name="claude:search" content="A coloring game for young children, made for iPad and Apple Pencil. The child picks one of 70 pictures (vehicles, animals, people, fruits and vegetables, plants, buildings, landscapes) and colors it with a marker or pencil, freely, inside the lines, or by tapping to fill. Undo can be held to play the drawing backwards. A hint button faintly shows suggested colors. Bright blue screen with a white sheet of paper. The same pictures are also jigsaw puzzles of 12 or 48 pieces, optionally turned. A third game is in 3D: the child puts a car together part by part (engine, hood, seats, doors, wheels), paints it and drives it. In another game the child traces the letters of short words; a voice names every letter and says the word, and its picture appears. In a sticker game the child matches numbers from 1 to about 30: numbered stickers go to their places on a photo.">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#38a3e8">
@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = '61a8241', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = '6ae2ef6', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=61a8241">
+  <link rel="stylesheet" href="app.css?v=6ae2ef6">
 </head>
 <body>
   <main id="menu"></main>
@@ -212,6 +212,18 @@
       <button id="wnext" aria-label="Next word" hidden></button>
     </div>
   </main>
+  <main id="stickers" hidden>
+    <header>
+      <a class="btn" id="sback" href="#stickers" aria-label="Back to the photos"></a>
+      <h1 id="sname"></h1>
+      <button class="btn" id="sagain" aria-label="Start over"></button>
+      <button class="btn help" id="shelp" aria-label="Help: one sticker and its place"></button>
+      <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
+    </header>
+    <div id="sdesk"><div id="ssheet"><img id="sphoto" alt=""><svg id="sboard" viewBox="0 0 800 600"></svg></div></div>
+    <aside id="stray"></aside>
+    <div id="slayer"></div>
+  </main>
   <dialog id="clevels">
     <h2>How will you build?</h2>
     <div id="clevellist"></div>
@@ -246,28 +258,29 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=61a8241"></script>
-  <script src="art-vehicles.js?v=61a8241"></script>
-  <script src="art-animals.js?v=61a8241"></script>
-  <script src="art-people.js?v=61a8241"></script>
-  <script src="art-food.js?v=61a8241"></script>
-  <script src="art-plants.js?v=61a8241"></script>
-  <script src="art-buildings.js?v=61a8241"></script>
-  <script src="art-places.js?v=61a8241"></script>
-  <script src="sound.js?v=61a8241"></script>
-  <script src="paint.js?v=61a8241"></script>
-  <script src="puzzle.js?v=61a8241"></script>
-  <script src="car.js?v=61a8241"></script>
-  <script src="truck.js?v=61a8241"></script>
-  <script src="plane.js?v=61a8241"></script>
-  <script src="house.js?v=61a8241"></script>
-  <script src="steam.js?v=61a8241"></script>
-  <script src="train.js?v=61a8241"></script>
-  <script src="city.js?v=61a8241"></script>
-  <script src="build.js?v=61a8241"></script>
-  <script src="drive.js?v=61a8241"></script>
-  <script src="words.js?v=61a8241"></script>
-  <script src="write.js?v=61a8241"></script>
-  <script src="app.js?v=61a8241"></script>
+  <script src="pictures.js?v=6ae2ef6"></script>
+  <script src="art-vehicles.js?v=6ae2ef6"></script>
+  <script src="art-animals.js?v=6ae2ef6"></script>
+  <script src="art-people.js?v=6ae2ef6"></script>
+  <script src="art-food.js?v=6ae2ef6"></script>
+  <script src="art-plants.js?v=6ae2ef6"></script>
+  <script src="art-buildings.js?v=6ae2ef6"></script>
+  <script src="art-places.js?v=6ae2ef6"></script>
+  <script src="sound.js?v=6ae2ef6"></script>
+  <script src="paint.js?v=6ae2ef6"></script>
+  <script src="puzzle.js?v=6ae2ef6"></script>
+  <script src="car.js?v=6ae2ef6"></script>
+  <script src="truck.js?v=6ae2ef6"></script>
+  <script src="plane.js?v=6ae2ef6"></script>
+  <script src="house.js?v=6ae2ef6"></script>
+  <script src="steam.js?v=6ae2ef6"></script>
+  <script src="train.js?v=6ae2ef6"></script>
+  <script src="city.js?v=6ae2ef6"></script>
+  <script src="build.js?v=6ae2ef6"></script>
+  <script src="drive.js?v=6ae2ef6"></script>
+  <script src="words.js?v=6ae2ef6"></script>
+  <script src="write.js?v=6ae2ef6"></script>
+  <script src="stickers.js?v=6ae2ef6"></script>
+  <script src="app.js?v=6ae2ef6"></script>
 </body>
 </html>

@@ -68,6 +68,7 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:nth-child(5) { background: #ffd9a8; }
 .modes .tile:nth-child(6) { background: #d9d2f7; }
 .modes .tile:nth-child(7) { background: #c3f0ea; }
+.modes .tile:nth-child(8) { background: #fff3c4; }
 .home .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1040px; margin-inline: auto; }
 .home .modes .tile { width: min(245px, calc(33.3% - 14px)); }
 @media (max-width: 600px) { .home .modes .tile { width: calc(50% - 10px); } }
@@ -434,6 +435,32 @@ dialog div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
 .on .w-shake { animation: wshake .5s ease-in-out 6; } @keyframes wshake { 25% { transform: translateX(-2.5px); } 75% { transform: translateX(2.5px); } }
 .on .w-zz { animation-name: wup; animation-duration: 1.6s; }
 @media (prefers-reduced-motion: reduce) { .on [class^="w-"] { animation: none; } }
+
+/* ---------- sticker game ---------- */
+#stickers {
+  position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden; grid-template: "top top" auto "desk tray" minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 29vw, 420px);
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+#stickers header { grid-area: top; display: flex; align-items: center; gap: 10px; }
+#sname { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
+#stickers header > .help { visibility: visible; }
+#sdesk { grid-area: desk; container-type: size; display: grid; place-items: center; }
+#ssheet { position: relative; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4/3; border-radius: 18px; overflow: hidden; background: #fff; }
+#sphoto, #sboard { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #sphoto { pointer-events: none; }
+#stickers, #stickers * { touch-action: none; -webkit-user-select: none; user-select: none; }
+#sboard polygon { fill: #fff; stroke: #6b7a8c; stroke-width: 1.6; stroke-linejoin: round; }
+#sboard text { font-family: Fredoka, Arial, sans-serif; font-weight: 600; fill: #22223b; text-anchor: middle; }
+#sboard .set polygon { fill: #fff; fill-opacity: 0; stroke: #fff; stroke-opacity: .6; } #sboard .set text { display: none; } #sboard .fresh polygon { animation: sfresh .5s; } @keyframes sfresh { from { fill-opacity: .6; } }
+.whole #sboard polygon { stroke-opacity: 0 !important; transition: stroke-opacity .8s; }
+#sboard .show polygon { animation: sglow 1s 4; } @keyframes sglow { 50% { fill: var(--sun); } }
+#stray { grid-area: tray; display: grid; padding: 6px; background: #fff; border-radius: 24px; }
+.peel { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; border-radius: 12px; cursor: grab; }
+.peel > div { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; pointer-events: none; }
+.peel b { flex: none; height: 20px; font-size: 19px; line-height: 19px; pointer-events: none; }
+.peel.out > div::after, .peel.gone > div::after { content: ""; width: 46%; aspect-ratio: 1; border-radius: 10px; border: 2px dashed #c4d3df; } .peel.gone b { opacity: .3; }
+.peel.show { animation: speel 1s 4; } @keyframes speel { 50% { background: var(--sun); } }
+.sticker { display: block; pointer-events: none; } #slayer { position: absolute; inset: 0; z-index: 5; pointer-events: none; } #slayer .sticker { position: absolute; left: 0; top: 0; } #slayer .up { filter: drop-shadow(0 8px 7px #0d2a4680); }
+@media (max-aspect-ratio: 1/1) { #stickers { grid-template: "top" auto "desk" minmax(0, 1.45fr) "tray" minmax(0, 1fr) / minmax(0, 1fr); } }
 
 /* The whole game is on the device: it opens without internet. */
 .kept-mark { display: none; position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); align-items: center; gap: 8px; color: #fff; font-size: 15px; opacity: .9; } .kept .kept-mark { display: flex; } .kept-mark svg { width: 34px; height: 34px; }
