@@ -27,6 +27,8 @@ const ICON = {
     <path fill="#fff" d="M208 254 C190 256 182 270 164 273 C142 275 122 280 119 290 C119 299 132 299 144 296 C164 292 184 292 206 289"/></g></svg>`,
   hintbtn: line('<path d="M9 18h6M10 21.5h4M8.500 15C6.500 13.500 5 11.500 5 9a7 7 0 0114 0c0 2.500-1.500 4.500-3.500 6z"/>'),
   prev: line('<path d="M15 5l-7 7 7 7"/>'), next: line('<path d="M9 5l7 7-7 7"/>'),
+  /* How hard: steps going up. The round arrow (turn) always means: start over. */
+  level: line('<path d="M3 20h18M5.500 20v-5h4.500v5M10 20v-9.500h4.500V20M14.500 20V5H19v15"/>'),
   turn: line('<path d="M19.500 12a7.500 7.500 0 11-2.200-5.300L20 9.500"/><path d="M20 4v5.500h-5.500"/>'),
   done: line('<path d="M4 13l5 5L20 6"/>'),
   mute: line('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>'),
@@ -277,6 +279,13 @@ function ask(text, yes, label = 'Erase') {
   $('ask').showModal();
 }
 
+/* The button "start over" of a game: pale while there is nothing to take apart. The level and all earlier work stay. */
+const again = (id, begun) => $(id).classList.toggle('ready', !!begun);
+function onAgain(id, yes, can = () => true) {
+  $(id).innerHTML = ICON.turn;
+  $(id).onclick = () => { if ($(id).classList.contains('ready') && can()) ask('Start over?', yes, 'Start over'); };
+}
+
 /* ---------- coloring screen ---------- */
 
 /* ---------- puzzles ---------- */
@@ -308,7 +317,7 @@ let game = null;   // { pic, wins }
 const puzzle = new Puzzle({
   root: $('puzzle'), board: $('board'), cuts: $('pcuts'), strip: $('pstrip'), roll: $('proll'), tray: $('ptray'), layer: $('player'), full: $('pfull'), knobs: [$('pleft'), $('pright')],
 }, {
-  save: state => { Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state }); showLevel(); },
+  save: state => { Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state }); showLevel(); showPuzzleAgain(); },
   win: level => {
     if (!game.wins.includes(level)) game.wins.push(level);
     Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state: null });
@@ -325,15 +334,18 @@ async function openPuzzle(p) {
   $('pprev').disabled = !i; $('pnext').disabled = i === all.length - 1;
   $('pprev').onclick = () => { say(all[i - 1].name); location.hash = 'puzzle-' + all[i - 1].id; };
   $('pnext').onclick = () => { say(all[i + 1].name); location.hash = 'puzzle-' + all[i + 1].id; };
-  puzzle.close(); showLevel();
+  puzzle.close(); showLevel(); again('pagain', false);
   const rec = await Store.get('puzzle-' + p.id);
   if (game !== g) return;
   g.wins = rec?.wins || [];
   await puzzle.open(p, rec?.state);
   if (game !== g) return;
-  showLevel();
+  showLevel(); showPuzzleAgain();
   if (!rec?.state) askLevel();
 }
+
+const showPuzzleAgain = () => again('pagain', puzzle.pieces.some(p => p.where !== 'tray'));
+onAgain('pagain', () => { puzzle.start(puzzle.level); again('pagain', false); }, () => puzzle.level != null && !puzzle.busy);
 
 function showLevel() {
   const l = LEVELS[puzzle.level];
@@ -388,19 +400,19 @@ const LEVEL_ART = [
 
 let building = null;      // 'car', 'truck', 'house' or 'plane'
 const builder = new Builder({ root: $('build'), desk: $('bdesk'), shelf: $('bshelf'), canvas: $('bcanvas'), hand: $('bhand'), wait: $('bwait') }, {
-  save: state => Store.put({ id: 'build-' + builder.id, state }),
+  save: state => { Store.put({ id: 'build-' + builder.id, state }); again('bagain', state.on.length); },
   said: name => say(name, true),
   built: () => { say('Great job!', true); confetti(document.body); },
   phase: p => { $('bhint').hidden = p !== 'build'; markColor(); },
 });
 
 async function openBuild(id) {
-  building = id;
+  building = id; again('bagain', false);
   $('bname').textContent = BUILD_MODELS[id].title;
   for (const p of BUILD_MODELS[id].parts) Sound.voice(voiceFile(p.name)).catch(() => {});      // so a part is named at once
   const rec = await Store.get('build-' + id);
   if (building !== id) return;
-  try { await builder.open(rec?.state, id); } catch (e) {      // say what is wrong instead of jumping back to the menu
+  try { await builder.open(rec?.state, id); if (building === id) again('bagain', builder.car?.slots.some(s => s.on)); } catch (e) {      // say what is wrong instead of jumping back to the menu
     console.error(e);
     $('bwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
@@ -409,9 +421,10 @@ async function openBuild(id) {
 const markColor = () => document.querySelectorAll('#bcolors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === builder.color));
 $('bcolors').innerHTML = COLORS.map(([n, c]) => `<button data-color="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('');
 $('bcolors').onclick = e => { const b = e.target.closest('button'); if (b) { builder.setColor(b.dataset.color); markColor(); } };
-$('bback').innerHTML = ICON.back; $('blevel').innerHTML = ICON.turn; $('bhint').innerHTML = ICON.hintbtn;
+$('bback').innerHTML = ICON.back; $('blevel').innerHTML = ICON.level; $('bhint').innerHTML = ICON.hintbtn;
 for (const k of ['roof', 'night', 'horn', 'lights', 'radio', 'home', 'go', 'pedal', 'hand']) $('b' + k).innerHTML = BUILD_ICON[k];
 $('bhint').onclick = () => builder.hint();
+onAgain('bagain', () => builder.start(builder.level), () => builder.phase && !builder.busy);
 $('bgo').onclick = () => builder.drive();
 $('broof').onclick = () => builder.roof();
 $('bnight').onclick = () => builder.setNight(!builder.night);
@@ -572,24 +585,26 @@ function party(text, image, more, moreFn, pick, pickFn) {
 
 let trains = false;
 const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), knobs: [$('tleft'), $('tright')], drag: $('tdrag'), help: $('thelp') }, {
-  save: state => Store.put({ id: 'railway', state }),
+  save: state => { Store.put({ id: 'railway', state }); showTrainAgain(state); },
   say: word => say(word, true),
   joy: () => confetti(document.body),
   home: () => { location.hash = ''; },
 });
+const showTrainAgain = st => again('tagain', (TRAIN_LEVELS[st.level].free ? st.free : st.pieces)?.length);
+onAgain('tagain', () => railway.restart(), () => { if (railway.phase !== 'build') return false; railway.letGo(); return true; });
 async function openTrain() {
-  trains = true;
+  trains = true; again('tagain', false);
   for (const w of ['Play more', 'Stop']) Sound.voice(voiceFile(w)).catch(() => {});
   const rec = await Store.get('railway');
   if (!trains) return;
-  try { await railway.open(rec?.state); } catch (e) {
+  try { await railway.open(rec?.state); if (trains) showTrainAgain(railway.state); } catch (e) {
     console.error(e);
     $('twait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
 }
 $('tstep').innerHTML = art(`<path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#9a6238" stroke-width="15" stroke-dasharray="4 4"/><path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#5d6673" stroke-width="9"/><path d="M7 41C7 22 20 9 39 9" fill="none" stroke="#ffe9a8" stroke-width="5"/><g transform="translate(20 17) scale(.62)">${BUILD_ICON.hand.replace(/<\/?svg[^>]*>/g, '')}</g>`);
 $('tleft').innerHTML = $('pleft').innerHTML; $('tright').innerHTML = $('pright').innerHTML;
-$('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.turn; $('thelp').innerHTML = ICON.help; $('thand').innerHTML = BUILD_ICON.hand;
+$('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.level; $('thelp').innerHTML = ICON.help; $('thand').innerHTML = BUILD_ICON.hand;
 $('tgo').innerHTML = BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_ICON.horn.replace('<svg', '<svg class="toot"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"');
 {
   const [more, stop] = $('tmore').children;
@@ -617,22 +632,23 @@ $('tlevellist').onclick = e => { const b = e.target.closest('button'); if (b) { 
 
 let cities = null;
 const city = new City({ root: $('city'), desk: $('cdesk'), colors: $('ccolors'), canvas: $('ccanvas'), card: $('ccard'), hand: $('chand'), wait: $('cwait'), go: $('cgo'), more: $('cmore'), prev: $('cprev'), next: $('cnext'), fps: $('cfps'), help: $('chelp') }, {
-  save: state => Store.put({ id: 'city', state }),
+  save: state => { Store.put({ id: 'city', state }); again('cagain', state.put.length); },
   say: word => say(word, true),
   joy: () => confetti(document.body),
   home: () => { location.hash = ''; },
 });
+onAgain('cagain', () => city.restart(), () => { if (city.phase === 'build') city.letGo(); return city.phase === 'build'; });
 async function openCity(name) {
-  cities = name; $('cfps').textContent = '';
+  cities = name; again('cagain', false); $('cfps').textContent = '';
   for (const w of ['Play more', 'Stop']) Sound.voice(voiceFile(w)).catch(() => {});
   const demo = name === 'city-full', rec = demo ? { state: cityDemo() } : await Store.get('city');
   if (cities !== name) return;
-  try { await city.open(rec?.state, demo); } catch (e) {
+  try { await city.open(rec?.state, demo); if (cities === name) again('cagain', city.state.put.length); } catch (e) {
     console.error(e);
     $('cwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
 }
-$('cback').innerHTML = ICON.back; $('clevel').innerHTML = ICON.turn; $('chelp').innerHTML = ICON.help; $('chand').innerHTML = BUILD_ICON.hand; $('cprev').innerHTML = ICON.prev; $('cnext').innerHTML = ICON.next; $('cgo').innerHTML = ICON.done;
+$('cback').innerHTML = ICON.back; $('clevel').innerHTML = ICON.level; $('chelp').innerHTML = ICON.help; $('chand').innerHTML = BUILD_ICON.hand; $('cprev').innerHTML = ICON.prev; $('cnext').innerHTML = ICON.next; $('cgo').innerHTML = ICON.done;
 $('clook').innerHTML = line('<path d="M3 20.500h18M5 20V9l5-4 5 4v11M15 12h5v8M8.500 11h3M8.500 15h3"/>');
 $('cbuild').innerHTML = art('<path d="M12 43V9M20 43V9M12 16l8 7-8 7 8 7M4 13h40M4 13l12-8 20 8M36 13v9" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 23h14v13H29z" fill="#fff"/>');
 $('cstep').innerHTML = art(`<path d="M9 44V6M4 11h38M9 6l28 5M31 11v7" fill="none" stroke="#22223b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 18h18v15H22z" fill="#ef6a4c" stroke="#22223b" stroke-width="3" stroke-linejoin="round"/><g transform="translate(20 17) scale(.62)">${BUILD_ICON.hand.replace(/<\/?svg[^>]*>/g, '')}</g>`);
@@ -730,12 +746,12 @@ $('wback').innerHTML = ICON.back; $('whelp').innerHTML = ICON.help; $('wnext').i
 let sheet = null;   // { photo, wins }
 const sticking = new Stickers({ root: $('stickers'), board: $('sboard'), photo: $('sphoto'), tray: $('stray'), layer: $('slayer') }, {
   say: word => say(word),
-  save: state => Store.put({ id: 'stickers-' + sheet.photo.id, wins: sheet.wins, state }),
+  save: state => { Store.put({ id: 'stickers-' + sheet.photo.id, wins: sheet.wins, state }); again('sagain', state.set.length); },
   win: () => {
     sheet.wins++;
     Store.put({ id: 'stickers-' + sheet.photo.id, wins: sheet.wins, state: null });
     say(sheet.photo.name);
-    party('Great job!', photoUrl(sheet.photo), 'Play again', () => sticking.start(), 'More stickers', () => { location.hash = 'stickers-' + sheet.photo.group; });
+    party('Great job!', photoUrl(sheet.photo), 'Play again', () => { sticking.start(); again('sagain', false); }, 'More stickers', () => { location.hash = 'stickers-' + sheet.photo.group; });
   },
 });
 function showGroups() {
@@ -749,16 +765,17 @@ async function showPhotos(group) {
     `<div class="cell"><a class="tile sheet" href="#stickers-${p.id}"><img src="${thumbUrl(p)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins ? STAR : ''}</span></a></div>`).join('') + '</div>';
 }
 async function openStickers(photo) {
-  const g = sheet = { photo, wins: 0 };
+  const g = sheet = { photo, wins: 0 }; again('sagain', false);
   $('sname').textContent = photo.name; $('sback').href = '#stickers-' + photo.group;
   photo.pieces.forEach((_, i) => Sound.voice(voiceFile(numberWord(i + 1))).catch(() => {}));
   const rec = await Store.get('stickers-' + photo.id);
   if (sheet !== g) return;
   g.wins = rec?.wins || 0;
   await sticking.open(photo, rec?.state);
+  if (sheet === g) again('sagain', sticking.pieces.some(p => p.set));
 }
 $('sback').innerHTML = ICON.back; $('shelp').innerHTML = ICON.help; $('shelp').onclick = () => sticking.help();
-$('sagain').innerHTML = ICON.turn; $('sagain').onclick = () => { if (sticking.pieces.some(p => p.set)) ask('Start over?', () => { sticking.start(); sticking.save(); }, 'Start over'); };
+onAgain('sagain', () => { sticking.start(); sticking.save(); }, () => !sticking.over);
 
 /* ---------- router ---------- */
 

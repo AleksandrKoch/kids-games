@@ -443,6 +443,14 @@ class City {
   }
   start(level) { this.state = this.fresh(level, this.state); this.save(); this.load(this.state); }
 
+  /* Only this site from the beginning, the same house again: the finished houses stay. */
+  restart() {
+    this.letGo();
+    if (this.phase !== 'build') return;      // the last block was just landing: the house is finished
+    this.state.put = []; this.save();
+    this.startSite(true); this.setPhase('build');
+  }
+
   setPhase(p) {
     this.endHelp(); this.phase = p; this.idle = 0; this.el.root.dataset.phase = p; this.el.card.classList.remove('large');
     const many = this.state.towns.length > 1 && p === 'town';

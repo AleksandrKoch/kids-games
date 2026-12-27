@@ -459,6 +459,14 @@ class Railway {
   }
   start(level) { this.on.save(this.state = this.fresh(level, this.state)); this.load(this.state); }
 
+  /* Only this board from the beginning: the laid pieces go back to the shelf, the journey so far stays. */
+  restart() {
+    this.letGo();
+    if (this.phase !== 'build') return;
+    for (const key of [...this.boards.now.pieces.keys()]) this.lift(key);
+    this.begin(); this.save();
+  }
+
   /* The train waits at the beginning of the board. */
   begin() {
     const { now, before } = this.boards;

@@ -91,6 +91,7 @@ a.tile:active { transform: translateY(5px); }
 }
 .btn:active, .btn.held { transform: translateY(3px); }
 .btn:disabled, .btn.off { opacity: .45; cursor: default; transform: none; }
+.again:not(.ready), main:is(#train, #city):not([data-phase=build]) > header > .again { opacity: .45; pointer-events: none; }
 .btn svg { width: 30px; height: 30px; flex: none; }
 #undo, .vol { touch-action: none; }
 #undo.held { background: var(--sun); }

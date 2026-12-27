@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = '3da6fe1', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = '8d1e967', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=3da6fe1">
+  <link rel="stylesheet" href="app.css?v=8d1e967">
 </head>
 <body>
   <main id="menu"></main>
@@ -74,6 +74,7 @@
       <a class="btn" id="pback" href="#puzzle" aria-label="Back to puzzles"></a>
       <h1 id="pname"></h1>
       <button class="btn" id="plevel" aria-label="Choose how hard, start again"></button>
+      <button class="btn again" id="pagain" aria-label="Start over: this puzzle"></button>
       <button class="btn" id="phint" aria-label="Show the finished picture"></button>
       <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
       <button class="btn" id="pprev" aria-label="Previous puzzle"></button>
@@ -92,6 +93,7 @@
       <a class="btn" id="bback" href="#build" aria-label="Back: car, truck, house or airplane"></a>
       <h1 id="bname">Build a car</h1>
       <button class="btn" id="blevel" aria-label="Choose how hard, start again"></button>
+      <button class="btn again" id="bagain" aria-label="Start over: take it all apart"></button>
       <button class="btn" id="bhint" aria-label="Show me one step"></button>
       <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
     </header>
@@ -130,6 +132,7 @@
       <a class="btn" id="tback" href="#" aria-label="Back to the games"></a>
       <h1 id="tname">Train</h1>
       <button class="btn" id="tlevel" aria-label="Choose how hard, a new board"></button>
+      <button class="btn again" id="tagain" aria-label="Start over: this board"></button>
       <button class="btn help" id="thelp" aria-label="Help: the finished track" aria-pressed="false"></button>
       <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
     </header>
@@ -156,6 +159,7 @@
       <h1>City</h1>
       <button class="btn" id="clook" aria-label="Look at the whole city"></button>
       <button class="btn" id="clevel" aria-label="Choose how hard, a new house"></button>
+      <button class="btn again" id="cagain" aria-label="Start over: this house"></button>
       <button class="btn help" id="chelp" aria-label="Help: the finished house" aria-pressed="false"></button>
       <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
     </header>
@@ -216,7 +220,7 @@
     <header>
       <a class="btn" id="sback" href="#stickers" aria-label="Back to the photos"></a>
       <h1 id="sname"></h1>
-      <button class="btn" id="sagain" aria-label="Start over"></button>
+      <button class="btn again" id="sagain" aria-label="Start over: all stickers off"></button>
       <button class="btn help" id="shelp" aria-label="Help: one sticker and its place"></button>
       <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
     </header>
@@ -258,31 +262,31 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=3da6fe1"></script>
-  <script src="art-vehicles.js?v=3da6fe1"></script>
-  <script src="art-animals.js?v=3da6fe1"></script>
-  <script src="art-people.js?v=3da6fe1"></script>
-  <script src="art-food.js?v=3da6fe1"></script>
-  <script src="art-plants.js?v=3da6fe1"></script>
-  <script src="art-buildings.js?v=3da6fe1"></script>
-  <script src="art-places.js?v=3da6fe1"></script>
-  <script src="sound.js?v=3da6fe1"></script>
-  <script src="paint.js?v=3da6fe1"></script>
-  <script src="puzzle.js?v=3da6fe1"></script>
-  <script src="car.js?v=3da6fe1"></script>
-  <script src="truck.js?v=3da6fe1"></script>
-  <script src="plane.js?v=3da6fe1"></script>
-  <script src="house.js?v=3da6fe1"></script>
-  <script src="steam.js?v=3da6fe1"></script>
-  <script src="train.js?v=3da6fe1"></script>
-  <script src="city.js?v=3da6fe1"></script>
-  <script src="build.js?v=3da6fe1"></script>
-  <script src="drive.js?v=3da6fe1"></script>
-  <script src="words.js?v=3da6fe1"></script>
-  <script src="words-more.js?v=3da6fe1"></script>
-  <script src="write.js?v=3da6fe1"></script>
-  <script src="photos.js?v=3da6fe1"></script>
-  <script src="stickers.js?v=3da6fe1"></script>
-  <script src="app.js?v=3da6fe1"></script>
+  <script src="pictures.js?v=8d1e967"></script>
+  <script src="art-vehicles.js?v=8d1e967"></script>
+  <script src="art-animals.js?v=8d1e967"></script>
+  <script src="art-people.js?v=8d1e967"></script>
+  <script src="art-food.js?v=8d1e967"></script>
+  <script src="art-plants.js?v=8d1e967"></script>
+  <script src="art-buildings.js?v=8d1e967"></script>
+  <script src="art-places.js?v=8d1e967"></script>
+  <script src="sound.js?v=8d1e967"></script>
+  <script src="paint.js?v=8d1e967"></script>
+  <script src="puzzle.js?v=8d1e967"></script>
+  <script src="car.js?v=8d1e967"></script>
+  <script src="truck.js?v=8d1e967"></script>
+  <script src="plane.js?v=8d1e967"></script>
+  <script src="house.js?v=8d1e967"></script>
+  <script src="steam.js?v=8d1e967"></script>
+  <script src="train.js?v=8d1e967"></script>
+  <script src="city.js?v=8d1e967"></script>
+  <script src="build.js?v=8d1e967"></script>
+  <script src="drive.js?v=8d1e967"></script>
+  <script src="words.js?v=8d1e967"></script>
+  <script src="words-more.js?v=8d1e967"></script>
+  <script src="write.js?v=8d1e967"></script>
+  <script src="photos.js?v=8d1e967"></script>
+  <script src="stickers.js?v=8d1e967"></script>
+  <script src="app.js?v=8d1e967"></script>
 </body>
 </html>
