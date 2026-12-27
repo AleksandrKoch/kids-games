@@ -289,6 +289,8 @@ class Builder {
     const c = this.cam, r = c.r * Math.max(1, 1.22 / this.camera.aspect), az = c.az * RAD, el = c.el * RAD;
     this.camera.position.set(c.x + r * Math.cos(el) * Math.cos(az), c.y + r * Math.sin(el), c.z + r * Math.cos(el) * Math.sin(az));
     this.camera.lookAt(c.x, c.y, c.z);
+    // from behind a wall (a long bus, or the iPad upright) nothing of that wall stands in the way
+    for (const [w, x, z] of this.garage.walls) w.visible = this.camera.position.x * x + this.camera.position.z * z < this.garage.size;
     this.camera.updateMatrixWorld();
   }
 
@@ -446,7 +448,7 @@ class Builder {
   /* The other pieces of the lawn, the fence or the driveway come one after another, the nearest first. */
   follow(list, last) {
     const gap = 0.14, sec = 0.3;
-    if (!this.held) this.look(this.model.views.rest);
+    if (!this.held) this.look(this.far(this.model.views.rest));
     list.forEach((s, i) => {
       const from = s.pos.clone().addScaledVector(s.n, this.slide), all = i * gap + sec;
       this.tween(all, t => {
@@ -549,7 +551,8 @@ class Builder {
     if (id === 'radio') { this.music(!this.playing); return; }
     const flap = slot.part.swings ? this.car.slots.find(s => s.id === slot.part.swings + slot.index) : slot;
     if (flap.part.id === 'bed') { this.tip(flap, !flap.opened); return; }
-    if (this.phase !== 'paint' || !['door', 'hood', 'trunk'].includes(flap.part.id)) return;
+    if (flap.part.id === 'sign') { this.swing(flap, !flap.opened); return; }      // on the road too
+    if (this.phase !== 'paint' || !['door', 'hood', 'trunk', 'rear'].includes(flap.part.id)) return;
     this.swing(flap, !flap.opened);
   }
   /* The fans of the airplane take a few turns. */
@@ -612,7 +615,7 @@ class Builder {
     if (slot.part.id === 'bed') { this.tip(slot, open); return; }
     if (slot.opened === open) return;
     slot.opened = open;
-    const id = slot.part.id, axis = id === 'door' ? 'y' : 'z', a = slot.pivot.rotation[axis], b = !open ? 0 : { hood: 0.95, trunk: -1, door: 1.05 * (slot.index ? -1 : 1) }[id];
+    const id = slot.part.id, axis = id === 'hood' || id === 'trunk' ? 'z' : 'y', a = slot.pivot.rotation[axis], b = !open ? 0 : { hood: 0.95, trunk: -1, door: 1.05 * (slot.index ? -1 : 1), rear: -1.5, sign: -Math.PI / 2 }[id];
     const all = slots.filter(s => s === slot || (s.part.swings === id && s.index === slot.index));
     if (open) Sound.pick(); else Sound.snap();
     this.tween(0.5, t => { for (const s of all) s.pivot.rotation[axis] = a + (b - a) * ease(t); });
@@ -785,6 +788,11 @@ class Builder {
       if (Math.abs(d) > 1e-3) { this.cam[q] += d * k; this.dirty = true; } else this.cam[q] = this.goal[q];
     }
     if (this.phase === 'drive') { if (this.flight) this.flyStep(dt); else this.driveStep(dt); }
+    if (this.car.flash) {      // the red lights of the bus, as long as its stop sign is out
+      const out = this.phase !== 'build' && this.car.slots.some(s => s.part.id === 'sign' && s.opened);
+      if (out || this.flashing) { this.car.flash(out ? now / 1000 : -1); this.dirty = true; }
+      this.flashing = out;
+    }
     if (this.car.blink && this.nightK && this.phase !== 'build') { this.car.blink(now / 1000); this.dirty = true; }
     if (this.rocks?.root.visible && this.rocks.step(dt, this.bed || 0, this.phase === 'drive' ? this.speed * dt : 0, () => Sound.tone('sine', 90 + 70 * Math.random(), 50, 0, 0.09, 0.16))) this.dirty = true;
     if (this.phase === 'build' && !this.held && !this.busy && !document.querySelector('dialog[open]')) {
@@ -902,7 +910,7 @@ function makeGarage(T, { box, mesh, group, std, merge }, big = false) {
   front.remove(door);
   for (const g of [front, back, right, left]) merge(g);
   front.add(door); root.add(lift);
-  return { root, lift, door };
+  return { root, lift, door, size: W, walls: [[front, 1, 0], [back, -1, 0], [right, 0, 1], [left, 0, -1]] };
 }
 
 /* ---------- the road ---------- */
