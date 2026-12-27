@@ -396,7 +396,7 @@ class Builder {
 
   /* Two fingers on the desk (or the mouse wheel) bring the apartment nearer or farther. */
   spread(p) { const k = this.pinch; k.a = p; this.near(k.r * k.d / Math.max(30, Math.hypot(k.a.x - k.b.x, k.a.y - k.b.y))); }
-  near(r) { this.goal.r = Math.max(4.5, Math.min(38, r)); this.dirty = true; }
+  near(r) { this.goal.r = Math.max(2.2, Math.min(38, r)); this.dirty = true; }
 
   move(e) {
     if (this.pinch && e.pointerId === this.pinch.id) { this.pinch.b = this.point(e); this.spread(this.pinch.a); return; }
