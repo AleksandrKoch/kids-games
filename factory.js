@@ -40,7 +40,7 @@ function factoryChoices(step, right, show, hard) {
 }
 
 class Factory {
-  /* el: { root, desk, canvas, shelf, card, wait, drag, park, prev, next, line, count, help }; on: { save, say, joy } */
+  /* el: { root, desk, canvas, shelf, card, wait, drag, park, ride, prev, next, line, count, help }; on: { save, say, joy, ride } */
   constructor(el, on) {
     this.el = el; this.on = on; this.phase = null; this.tweens = new Set(); this.finger = null;
     el.shelf.addEventListener('pointerdown', e => this.take(e));
@@ -172,7 +172,7 @@ class Factory {
 
   dispose(o) { if (!o) return; o.removeFromParent(); o.traverse(m => m.isMesh && m.geometry.dispose()); }
   setPhase(p) {
-    this.phase = p; this.el.root.dataset.phase = p; this.hall.visible = p === 'line'; this.lot.visible = p === 'park'; this.table.visible = p === 'order';
+    this.el.ride.hidden = true; this.chosen = null; this.phase = p; this.el.root.dataset.phase = p; this.hall.visible = p === 'line'; this.lot.visible = p === 'park'; this.table.visible = p === 'order';
     this.scene.background = new this.T.Color({ line: '#cfdde8', park: '#a9dcf7', order: '#dcebf6' }[p]);
     if (this.car) this.car.g.visible = p === 'line';
     for (const c of this.parked) c.visible = p === 'park';
@@ -375,10 +375,10 @@ class Factory {
   }
   showArrows() { const last = Math.ceil(this.state.cars.length / FA_LOT) - 1; this.el.prev.hidden = this.lotNo <= 0; this.el.next.hidden = this.lotNo >= last; }
   /* A visit to the parking lots, by the button. */
-  toPark() {
+  toPark(lot = 1e9) {
     if (this.busy || !this.state.cars.length || this.phase === 'park') return;
     if (this.phase === 'order') this.look(false);
-    Sound.click(); this.lotNo = Math.ceil(this.state.cars.length / FA_LOT) - 1; this.fillLot(); this.setPhase('park'); this.showArrows(); this.on.say('Parking lot');
+    Sound.click(); this.lotNo = Math.min(lot, Math.ceil(this.state.cars.length / FA_LOT) - 1); this.fillLot(); this.setPhase('park'); this.showArrows(); this.on.say('Parking lot');
   }
   visit(d) { if (this.busy || this.phase !== 'park') return; const last = Math.ceil(this.state.cars.length / FA_LOT) - 1, n = Math.max(0, Math.min(last, this.lotNo + d)); if (n === this.lotNo) return; Sound.click(); this.lotNo = n; this.fillLot(); this.setPhase('park'); this.showArrows(); }
   toLine() {
@@ -394,7 +394,11 @@ class Factory {
     let best = null, near = 1e9; for (const g of this.parked) { const b = new T.Box3().setFromObject(g).expandByScalar(0.15), hit = ray.ray.intersectBox(b, new T.Vector3()), d = hit && hit.distanceTo(ray.ray.origin); if (hit && d < near) { near = d; best = g; } }
     if (!best) return;
     this.on.say(factoryName(best.userData.v)); this.live(best);
+    // the steering wheel above it: this one can be driven
+    const p = best.position.clone(); p.y += FACTORY_BODY[best.userData.v.body].roof + 0.5; p.project(this.camera);
+    this.chosen = best.userData.v; const b = this.el.ride; b.style.left = Math.max(60, Math.min(a.width - 60, (p.x + 1) / 2 * a.width)) + 'px'; b.style.top = Math.max(110, (1 - p.y) / 2 * a.height) + 'px'; b.hidden = true; void b.offsetWidth; b.hidden = false;
   }
+  ride() { if (this.phase !== 'park' || !this.chosen) return; Sound.click(); this.on.ride(this.chosen, this.lotNo); }
   /* A parked vehicle shows what it can do: what stands on its roof and its own body move, each in its own way. All of it ends as it began. */
   live(g) {
     if (g.userData.busy) return; g.userData.busy = true;

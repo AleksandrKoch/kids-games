@@ -3,7 +3,7 @@
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
    #write: the writing game: words in a new random order every time, nothing is saved.
    #stickers: the groups of photos of the sticker game; #stickers-<group>: its photos; #stickers-<photo>: one of them, saved under this name.
-   #drive: the driving game, saved as drive; #drive-tune: the same with sliders for the camera.
+   #drive: the driving game, saved as drive; #drive-car: the same from the parking lot of the factory (its car is saved as drive-car); #drive-tune: with sliders for the camera.
    #factory: the car factory, saved as factory;
    #city: the city game, saved as city; #city-full: a full district by chance, to try the speed, not saved.
    #railway: the train game, saved as railway (train is a picture).
@@ -723,24 +723,26 @@ $('clevellist').onclick = e => { const b = e.target.closest('button'); if (b) { 
 
 /* ---------- the car factory ---------- */
 
-let working = false;
-const factory = new Factory({ root: $('factory'), desk: $('fadesk'), canvas: $('facanvas'), shelf: $('fashelf'), card: $('facard'), wait: $('fawait'), drag: $('fadrag'), park: $('fapark'), count: $('fapark').firstElementChild, prev: $('faprev'), next: $('fanext'), help: $('fahelp') }, {
+let working = false, backToLot = null;      // the parking lot from which one drove away
+const factory = new Factory({ root: $('factory'), desk: $('fadesk'), canvas: $('facanvas'), shelf: $('fashelf'), card: $('facard'), wait: $('fawait'), drag: $('fadrag'), park: $('fapark'), ride: $('faride'), count: $('fapark').firstElementChild, prev: $('faprev'), next: $('fanext'), help: $('fahelp') }, {
   save: state => { Store.put({ id: 'factory', state }); again('faagain', state.at); },
   say: word => say(word, true),
   joy: () => confetti(document.body),
+  ride: async (v, lot) => { backToLot = lot; await Store.put({ id: 'drive-car', state: v }); location.hash = '#drive-car'; },
 });
 onAgain('faagain', () => factory.restart(), () => factory.phase === 'line' && !factory.busy);
 async function openFactory() {
   working = true; again('faagain', false);
   const rec = await Store.get('factory');
   if (!working) return;
-  try { await factory.open(rec?.state); if (working) again('faagain', factory.state.at); } catch (e) {
+  try { await factory.open(rec?.state); if (working) { again('faagain', factory.state.at); if (backToLot !== null) factory.toPark(backToLot); backToLot = null; } } catch (e) {
     console.error(e);
     $('fawait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
 }
 $('faback').innerHTML = ICON.back; $('falevel').innerHTML = ICON.level; $('fahelp').innerHTML = ICON.help; $('faprev').innerHTML = ICON.prev; $('fanext').innerHTML = ICON.next;
 $('fapark').insertAdjacentHTML('afterbegin', art('<path d="M7 5h34v38H7z" fill="#2370dc" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M19 36V13h8a7 7 0 010 14h-8" fill="none" stroke="#fff" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/>'));
+$('faride').innerHTML = art('<g fill="none" stroke="#22223b" stroke-width="5" stroke-linecap="round"><circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="4" fill="#22223b"/><path d="M7 21h34M24 26v16"/></g>'); $('faride').onclick = () => factory.ride();
 $('faline').innerHTML = art('<path d="M4 34h40" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/><g fill="#fff"><circle cx="11" cy="41" r="3.500"/><circle cx="24" cy="41" r="3.500"/><circle cx="37" cy="41" r="3.500"/></g><path d="M38 28V17L27 8l-11 4v7M11 21h10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
 {
   const dots = (n, c) => Array.from({ length: n }, (_, i) => `<circle cx="${100 + (i - (n - 1) / 2) * 26}" cy="88" r="9" fill="${c}" stroke="#22223b" stroke-width="3"/>`).join(''), pic = inner => `<svg viewBox="0 0 200 110" aria-hidden="true"><rect x="3" y="3" width="194" height="104" rx="14" fill="#cfdde8"/>${inner}</svg>`, car = c => `<g transform="translate(52 20) scale(1.05)"><path d="M4 34V22q0-6 6-7l12-2 9-12q2-3 6-3h22q4 0 7 3l12 12 12 3q6 1 6 7v11z" fill="${c}" stroke="#22223b" stroke-width="4" stroke-linejoin="round"/><path d="M28 13l7-9h11v9zM52 4h7l9 9H52z" fill="#c9ecff"/><circle cx="24" cy="35" r="9" fill="#3a3f4d"/><circle cx="24" cy="35" r="3.500" fill="#e8edf3"/><circle cx="74" cy="35" r="9" fill="#3a3f4d"/><circle cx="74" cy="35" r="3.500" fill="#e8edf3"/></g>`;
@@ -779,22 +781,25 @@ $('pick').onclick = () => { $('party').close(); onPick(); };
 /* ---------- driving ---------- */
 
 let roads = null;
-const driving = new Drive({ root: $('drive'), desk: $('ddesk'), canvas: $('dcanvas'), wait: $('dwait'), go: $('dgo'), stop: $('dstop'), boom: $('dboom'), again: $('dagain'), more: $('dmore') }, {
+const driving = new Drive({ root: $('drive'), desk: $('ddesk'), canvas: $('dcanvas'), wait: $('dwait'), go: $('dgo'), stop: $('dstop'), boom: $('dboom'), again: $('dagain'), more: $('dmore'), auto: $('dauto') }, {
   save: state => Store.put({ id: 'drive', state }),
   say: word => say(word, true),
-  home: () => { location.hash = ''; },
+  home: () => { location.hash = $('dback').getAttribute('href'); },
 });
 async function openDrive(name) {
+  $('dback').href = name === 'drive-car' ? '#factory' : '#';      // from the parking lot, and back to it
   roads = name; $('dtune').hidden = name !== 'drive-tune';
-  for (const w of ['Play more', 'Stop', 'Crash', 'Start again']) Sound.voice(voiceFile(w)).catch(() => {});
-  const [rec, car] = await Promise.all([Store.get('drive'), Store.get('build-car')]);
+  for (const w of ['Play more', 'Stop', 'Go', 'Turn left', 'Turn right', 'Crash', 'Start again']) Sound.voice(voiceFile(w)).catch(() => {});
+  const [rec, car, mine] = await Promise.all([Store.get('drive'), Store.get('build-car'), Store.get('drive-car')]);
   if (roads !== name) return;
-  try { await driving.open(rec?.state, car?.state); } catch (e) {
+  try { await driving.open(rec?.state, mine?.state ? { factory: mine.state } : car?.state); } catch (e) {
     console.error(e);
     $('dwait').textContent = `The 3D game cannot start here. ${e?.message || e} (${navigator.userAgent.match(/Version\/[\d.]+|Chrome\/[\d.]+/)?.[0] || 'unknown browser'})`;
   }
 }
 $('dback').innerHTML = ICON.back;
+$('dauto').innerHTML = art('<circle cx="24" cy="24" r="20" fill="none" stroke="#22223b" stroke-width="5"/><g class="man" fill="none" stroke="#22223b" stroke-width="5" stroke-linecap="round"><circle cx="24" cy="24" r="4" fill="#22223b"/><path d="M6 21h36M24 26v17"/></g><g class="bot" stroke="#22223b" stroke-width="2.500" stroke-linejoin="round"><path d="M24 14V9" stroke-linecap="round"/><circle cx="24" cy="9" r="2.500" fill="#e3342f"/><rect x="12" y="15" width="24" height="18" rx="5" fill="#fff"/><circle cx="19" cy="22" r="2.500" fill="#2370dc"/><circle cx="29" cy="22" r="2.500" fill="#2370dc"/><path d="M19 28h10" stroke-linecap="round"/></g>');
+$('dauto').onclick = () => driving.setAuto(!driving.auto);
 $('dgo').innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#2fa84a" stroke="#fff" stroke-width="6"/><path d="M50 16l24 27H60v13H40V43H26z" fill="#fff"/><text x="50" y="80" text-anchor="middle" font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="25" fill="#fff">GO</text></svg>';
 $('dstop').innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M31 4h38l27 27v38L69 96H31L4 69V31z" fill="#d6202a" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><text x="50" y="61" text-anchor="middle" font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="31" fill="#fff">STOP</text></svg>';
 $('dboom').innerHTML = (() => {
@@ -873,7 +878,7 @@ function go() {
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
   const make = /^build-(car|truck|bus|house|apartment|plane)$/.exec(r)?.[1];
-  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune)?$/.test(r); $('drive').hidden = !road; $('factory').hidden = r !== 'factory'; $('write').hidden = r !== 'write'; const photo = PHOTOS.find(x => 'stickers-' + x.id === r); $('stickers').hidden = !photo; $('menu').hidden = !!photo || r === 'write' || !!p || !!make || r === 'railway' || r === 'factory' || town || road;
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune|-car)?$/.test(r); $('drive').hidden = !road; $('factory').hidden = r !== 'factory'; $('write').hidden = r !== 'write'; const photo = PHOTOS.find(x => 'stickers-' + x.id === r); $('stickers').hidden = !photo; $('menu').hidden = !!photo || r === 'write' || !!p || !!make || r === 'railway' || r === 'factory' || town || road;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
