@@ -1,7 +1,8 @@
 /* The car factory (the owner's idea): a vehicle comes on the conveyor, at each station the child chooses one part, as on the picture of the order, and the robot arm puts it in.
    A finished vehicle drives to its place on the parking lot, and the next order comes. Nothing is ever late, nothing can be lost: a wrong part is shown over the vehicle, the arm shakes it and takes it back. */
 
-const FACTORY_STEPS = ['body', 'wheels', 'paint', 'seats', 'side', 'top'];
+const FACTORY_STEPS = ['body', 'wheels', 'seats', 'top', 'paint', 'side'];      // the roof before the paint (the owner's wish); the seats before the roof, they come in from above
+const FACTORY_SAVED = ['body', 'wheels', 'paint', 'seats', 'side', 'top'];      // the order in which a finished vehicle is saved: never change it
 const FACTORY_LEVELS = [
   { name: '5 parts', steps: FACTORY_STEPS.filter(s => s !== 'seats'), show: 4 },
   { name: '6 parts', steps: FACTORY_STEPS, show: 5 },
@@ -140,8 +141,8 @@ class Factory {
     still.add(B(6, 4, 7, K.ground('#dfeaf2'), -27, 2, 7.2, 0), B(0.2, 3, 4, X.black, -23.95, 1.5, 7.2, 0), B(6.2, 0.4, 7.2, X.blue, -27, 4.1, 7.2, 0));
     g.add(merge(still)); g.visible = false; return g;
   }
-  /* The place of the i-th vehicle: from the back to the front, from the left to the right. */
-  place(i) { return new this.T.Vector3(-9 + (i % 3) * 7.8 + 0.3, 0.03, -5 + Math.floor(i / 3) * 4.4); }
+  /* The place of the i-th vehicle: from the back to the front, in each row from the right to the left (the owner's wish): they come from the left at the front, so the way is always free. */
+  place(i) { return new this.T.Vector3(-9 + (2 - i % 3) * 7.8 + 0.3, 0.03, -5 + Math.floor(i / 3) * 4.4); }
 
   /* The turntable on which the order is seen from all sides. */
   makeTable() {
@@ -158,6 +159,9 @@ class Factory {
     this.letGo(); this.tweens.clear(); this.quiet();
     this.dispose(this.shown); this.shown = null; for (const g of this.parked) this.dispose(g); this.parked = [];
     this.state = state?.have ? { ...state } : this.newCar({ level: 0, cars: [], order: null });
+    // a vehicle begun when the stations had another order: it goes on at the first part that is missing
+    const steps = this.level.steps, h = this.state.have, first = steps.findIndex(s => !h[s]), at = first < 0 ? steps.length : first;
+    if (at !== this.state.at) { this.state.have = Object.fromEntries(Object.entries(h).filter(([s]) => steps.indexOf(s) < at)); this.state.at = at; this.state.choices = null; }
     this.busy = false; this.wrong = null; this.el.root.dataset.busy = ''; this.el.card.classList.remove('done'); this.lotNo = Math.max(0, Math.ceil(this.state.cars.length / FA_LOT) - 1);
     this.showLine(); this.fresh = 45;
     if (!state?.have) this.save();
@@ -301,7 +305,8 @@ class Factory {
     else part = this.model(s, id, kind).g;
     const carrier = this.F.group(part); carrier.position.copy(car); this.scene.add(carrier);
     if (!grip) { const b = new T.Box3().setFromObject(part).translate(car.clone().negate()); grip = V((b.min.x + b.max.x) / 2, b.max.y, s === 'side' ? b.max.z - 0.1 : (b.min.z + b.max.z) / 2); if (s === 'top') grip.x = S.bar[0] + 0.001; }
-    lift = V(0, paint ? S.roof + 1.1 : s === 'side' ? S.roof - grip.y + 0.9 : 1.15, s === 'side' ? 0.5 : 0);
+    const stands = this.state.have.top, tall = !stands || stands === 'plain' ? 0 : FA_TALL[stands] || 0.35, over = x => S.roof + 1 + tall * Math.max(0, Math.min(1, 2.2 - Math.abs(x - S.deck[0]) / 0.7));      // the spray gun goes over what stands on the roof
+    lift = V(0, paint ? S.roof + 1.1 : s === 'side' ? S.roof - grip.y + 0.9 : 1.15, s === 'side' ? 0.5 : paint ? -1.2 : 0);
     const big = s === 'body' || s === 'top' || s === 'seats', from = big ? V(0, 3.9 - grip.y + 1.2, -0.6) : table.clone().sub(car).sub(grip);      // large parts come from above, small ones from the table
     const put = o => { carrier.position.copy(car).add(o); this.reach(arm, carrier.position.clone().add(grip)); }, mix = (a, b, t) => a.clone().lerp(b, t), steps = [];
     const start = arm.at || rest, first = car.clone().add(from).add(grip);
@@ -314,9 +319,9 @@ class Factory {
       const L = S.long / 2 + 0.2, c0 = this.car.paint.color.clone(), c1 = this.F.color('paint', id).color; let n = 0;
       steps.push([0.25, t => put(mix(lift, V(-L, lift.y, 0.3), ease(t))), () => { FlatSound.start('factory-spray', 'sizzle'); }]);
       steps.push([1.9, t => {
-        const k = t * 3, o = V(-L * Math.cos(Math.PI * k), S.roof + 1.0, 0.55 * Math.sin(k * 5)); put(o); this.car.paint.color.lerpColors(c0, c1, ease(t));
+        const k = t * 3, x = -L * Math.cos(Math.PI * k), o = V(x, over(x), 0.4 * Math.sin(k * 5)); put(o); this.car.paint.color.lerpColors(c0, c1, ease(t));
         for (; n < t * 30; n++) this.puff(car.clone().add(V(o.x + (Math.random() - 0.5) * 0.7, S.roof * (0.3 + 0.75 * Math.random()) + 0.1, (Math.random() - 0.3) * 2)), c1);
-      }, () => { FlatSound.stop('factory-spray'); this.tint(id); }], [0.4, t => put(mix(V(L, S.roof + 1, 0), V(0, S.roof + 1.4, -1), ease(t))), () => { hum(false); this.dispose(carrier); }]);
+      }, () => { FlatSound.stop('factory-spray'); this.tint(id); }], [0.4, t => put(mix(V(L, S.roof + 1, 0), V(0, S.roof + 1.4, -1.2), ease(t))), () => { hum(false); this.dispose(carrier); }]);
     } else {
       steps.push([0.42, t => put(mix(lift, V(0, 0, s === 'side' ? 0.0 : 0), ease(t)))]);
       steps.push([0.05, () => {}, () => { hum(false); Sound.snap(); this.dispose(carrier); this.fit(s, id); if (s === 'wheels') this.slideWheels(); else this.settle(); }]);
@@ -336,7 +341,7 @@ class Factory {
   /* It hoots, flashes, and drives off the conveyor to its place on the parking lot. Then the next vehicle begins. */
   finish() {
     const st = this.state, v = { ...st.have }, name = factoryName(v), car = this.car; this.busy = true; this.el.root.dataset.busy = 1; this.el.card.classList.add('done');
-    st.cars.push(FACTORY_STEPS.map(s => v[s] || '')); const n = st.cars.length - 1; this.state = this.newCar(st); this.cardKey = null; this.save();
+    st.cars.push(FACTORY_SAVED.map(s => v[s] || '')); const n = st.cars.length - 1; this.state = this.newCar(st); this.cardKey = null; this.save();
     this.on.joy(); this.on.say(name); this.flash(3);
     this.tween(0.6, () => {}, () => { this.honk(); });
     this.tween(1.5, () => {}, () => {
@@ -365,7 +370,7 @@ class Factory {
     const first = this.lotNo * FA_LOT;
     this.state.cars.slice(first, first + FA_LOT).forEach((c, i) => {
       if (first + i >= upTo) return;
-      const v = Object.fromEntries(FACTORY_STEPS.map((s, k) => [s, c[k] || undefined])), g = this.F.vehicle(v, true).g; g.position.copy(this.place(i)); g.userData.v = v; this.scene.add(g); this.parked.push(g);
+      const v = Object.fromEntries(FACTORY_SAVED.map((s, k) => [s, c[k] || undefined])), g = this.F.vehicle(v, true).g; g.position.copy(this.place(i)); g.userData.v = v; this.scene.add(g); this.parked.push(g);
     });
   }
   showArrows() { const last = Math.ceil(this.state.cars.length / FA_LOT) - 1; this.el.prev.hidden = this.lotNo <= 0; this.el.next.hidden = this.lotNo >= last; }
