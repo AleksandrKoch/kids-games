@@ -143,12 +143,18 @@ function cubeSections(pic) {
   return pic;
 }
 
-/* A small flat picture of the cubes for the menu. */
+/* A small flat picture of the cubes for the menu, drawn once and kept as a photo. (As SVG the 24 pictures had over 100 000 shapes, and the menu was very slow.) */
 function cubeThumb(pic) {
   if (pic.thumb) return pic.thumb;
-  const { w, h, cells, bg } = cubeSections(pic), u = Math.min(300 / (w + 1), 215 / (h + 1)), D = 5, each = fn => cells.map((c, i) => c ? fn(i % w, Math.floor(i / w), CUBE_COLORS[c]) : '').join('');
-  const rays = Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, b = a + Math.PI / 12; return `<path d="M200 150L${200 + 400 * Math.cos(a)} ${150 + 400 * Math.sin(a)}L${200 + 400 * Math.cos(b)} ${150 + 400 * Math.sin(b)}Z"/>`; }).join('');
-  const behind = Array.from({ length: D }, (_, k) => D - k).map(d => `<g transform="translate(${-d * 0.24} ${d * 0.2})">${each((x, y, c) => `<path d="M${x} ${y}h1v1h-1z" fill="${c}" stroke="${c}" stroke-width=".04"/>`)}<g fill="#0a1030" opacity="${d % 2 ? 0.3 : 0.24}">${each((x, y) => `<path d="M${x} ${y}h1.02v1.02h-1.02z"/>`)}</g></g>`).join('');
-  const front = each((x, y, c) => `<rect x="${x + 0.03}" y="${y + 0.03}" width=".94" height=".94" rx=".14" fill="${c}"/><path d="M${x + 0.12} ${y + 0.13}h.76" stroke="#fff" stroke-width=".09" stroke-linecap="round" opacity=".4"/>`);
-  return pic.thumb = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 400 300"><defs><radialGradient id="g"><stop stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></radialGradient></defs><path d="M0 0h400v300H0z" fill="url(#g)"/><g fill="#fff" opacity=".16">${rays}</g><ellipse cx="200" cy="278" rx="120" ry="10" fill="#0a1030" opacity=".18"/><g transform="translate(204 146) rotate(-5) scale(${u}) translate(${-w / 2} ${-h / 2})">${behind}<g fill="#0a1030">${each((x, y, c) => `<path d="M${x} ${y}h1v1h-1z" fill="${c}"/>`)}</g><g opacity=".3">${each((x, y) => `<path d="M${x} ${y}h1v1h-1z" fill="#0a1030"/>`)}</g>${front}</g></svg>`);
+  const { w, h, cells, bg } = cubeSections(pic), c = document.createElement('canvas'), g = c.getContext('2d'), u = Math.min(300 / (w + 1), 215 / (h + 1)), D = 5; c.width = 560; c.height = 420; g.scale(1.4, 1.4);
+  const each = fn => cells.forEach((l, i) => { if (l) fn(i % w, Math.floor(i / w), CUBE_COLORS[l]); }), glow = g.createRadialGradient(200, 150, 0, 200, 150, 200);
+  glow.addColorStop(0, bg[0]); glow.addColorStop(1, bg[1]); g.fillStyle = glow; g.fillRect(0, 0, 400, 300); g.fillStyle = 'rgba(255,255,255,.16)';
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(200, 150); g.arc(200, 150, 400, a, a + Math.PI / 12); g.fill(); }
+  g.fillStyle = 'rgba(10,16,48,.18)'; g.beginPath(); g.ellipse(200, 278, 120, 10, 0, 0, 7); g.fill();
+  g.translate(204, 146); g.rotate(-5 * Math.PI / 180); g.scale(u, u); g.translate(-w / 2, -h / 2);
+  for (let d = D; d > 0; d--) { g.save(); g.translate(-d * 0.24, d * 0.2); each((x, y, l) => { g.fillStyle = l; g.fillRect(x, y, 1.03, 1.03); }); g.fillStyle = `rgba(10,16,48,${d % 2 ? 0.3 : 0.24})`; g.beginPath(); each((x, y) => g.rect(x, y, 1, 1)); g.fill(); g.restore(); }
+  each((x, y, l) => { g.fillStyle = l; g.fillRect(x, y, 1.02, 1.02); }); g.fillStyle = 'rgba(10,16,48,.45)'; g.beginPath(); each((x, y) => g.rect(x, y, 1, 1)); g.fill();
+  each((x, y, l) => { g.fillStyle = l; g.fillRect(x + 0.04, y + 0.04, 0.92, 0.92); });
+  g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 0.09; g.beginPath(); each((x, y) => { g.moveTo(x + 0.12, y + 0.13); g.lineTo(x + 0.88, y + 0.13); }); g.stroke();
+  pic.thumb = c.toDataURL('image/jpeg', 0.9); c.width = 0; return pic.thumb;
 }
