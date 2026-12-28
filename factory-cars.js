@@ -3,7 +3,7 @@
    These ids are saved: do not rename them. What a choice is called is what the voice says. */
 
 const FACTORY = {
-  body: { car: 'Car', van: 'Van', fire: 'Truck', bus: 'Bus', sport: 'Sports car', jeep: 'Jeep', pickup: 'Pickup truck', double: 'Double-decker bus', dump: 'Dump truck', tanker: 'Tanker truck' },
+  body: { car: 'Car', van: 'Van', fire: 'Truck', bus: 'Bus', sport: 'Sports car', jeep: 'Jeep', pickup: 'Pickup truck', double: 'Double-decker bus', dump: 'Dump truck', tanker: 'Tanker truck', garbage: 'Garbage truck', mixer: 'Cement mixer', tow: 'Tow truck', tractor: 'Tractor', open: 'Convertible' },
   paint: { red: ['#e3342f', 'Red'], orange: ['#ff8c1a', 'Orange'], yellow: ['#ffc81f', 'Yellow'], green: ['#2fa84a', 'Green'], blue: ['#2370dc', 'Blue'], purple: ['#8a5fd3', 'Purple'], pink: ['#ff7eb6', 'Pink'], white: ['#ffffff', 'White'], black: ['#2b2e38', 'Black'], sky: ['#6fd0f5', 'Light blue'], lime: ['#a6dd3c', 'Light green'], brown: ['#8a5630', 'Brown'] },
   seats: { red: ['#d93a35', 'Red'], orange: ['#ff9430', 'Orange'], yellow: ['#ffd23f', 'Yellow'], green: ['#3fae58', 'Green'], blue: ['#3a7fe0', 'Blue'], purple: ['#9168d6', 'Purple'], pink: ['#ff8fc0', 'Pink'], brown: ['#91603a', 'Brown'] },
   wheels: { plain: 'Wheels', star: 'Wheels', red: 'Wheels', yellow: 'Wheels', blue: 'Wheels', rough: 'Wheels', green: 'Wheels', gold: 'Wheels', white: 'Wheels', smile: 'Wheels' },
@@ -26,7 +26,12 @@ const FACTORY_KINDS = [
   { name: 'Safari jeep', body: ['jeep'], paint: ['green', 'lime', 'brown', 'orange'], side: ['paw'], top: ['rack', 'ladder'] },
   { name: 'Pizza van', body: ['van', 'car'], paint: ['red', 'green', 'white', 'yellow'], side: ['heart', 'checks', 'flame'], top: ['pizza'] },
   { name: 'Hot dog truck', body: ['van', 'pickup'], paint: ['orange', 'yellow', 'red', 'sky'], side: ['star', 'stripe', 'flame'], top: ['hotdog'] },
-  { name: 'Beach car', body: ['jeep', 'pickup', 'van'], paint: ['sky', 'yellow', 'pink', 'lime'], side: ['flower', 'stripe'], top: ['surf'] },
+  { name: 'Garbage truck', body: ['garbage'], paint: ['green', 'white', 'lime', 'orange'], side: ['paw', 'stripe', 'flower'], top: ['beacon'] },
+  { name: 'Cement mixer', body: ['mixer'], paint: ['orange', 'yellow', 'white', 'blue'], side: ['stripe', 'checks', 'star'], top: ['beacon'] },
+  { name: 'Tow truck', body: ['tow'], paint: ['yellow', 'red', 'blue', 'sky'], side: ['bolt', 'checks', 'stripe'], top: ['beacon', 'lights'] },
+  { name: 'Tractor', body: ['tractor'], paint: ['green', 'red', 'blue'], side: ['flower', 'star', 'paw'], top: ['plain', 'beacon'] },
+  { name: 'Convertible', body: ['open'], paint: ['red', 'pink', 'sky', 'yellow', 'white'], side: ['heart', 'crown', 'stripe'], top: ['plain'] },
+  { name: 'Beach car', body: ['jeep', 'pickup', 'van', 'open'], paint: ['sky', 'yellow', 'pink', 'lime'], side: ['flower', 'stripe'], top: ['surf'] },
   { name: 'Delivery van', body: ['van'], paint: ['brown', 'blue', 'purple'], side: ['stripe', 'heart'], top: ['gift'] },
   { name: 'News van', body: ['van'], paint: ['white', 'black', 'blue', 'sky'], side: ['bolt', 'note'], top: ['dish'] },
   { name: 'Music bus', body: ['bus', 'double'], paint: ['purple', 'pink', 'black', 'orange'], side: ['note'], top: ['dish', 'propeller', 'plain'] },
@@ -48,11 +53,24 @@ const FACTORY_BODY = {
   double: { long: 6.4, half: 0.95, wheels: [-2, 2], r: 0.48, belt: 1.12, roof: 3, seats: [1.9, 1.05, 0.2, -0.65, -1.5, -2.35], upper: 2.02, side: [0, 0.76, 0.52, 2.6], bar: [2.3, 3.1], deck: [-0.5, 3.1, 3.4] },
   dump: { long: 5.6, half: 0.95, wheels: [-1.55, 1.8], r: 0.58, belt: 1.3, roof: 2.3, y0: 0.5, seats: [1.72], side: [-1, 1.76, 0.56, 1.8], bar: [1.85, 2.4], deck: [1.82, 2.4, 1.2] },
   tanker: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [-1, 1.82, 0.56, 1.8], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  garbage: { long: 6.2, half: 0.95, wheels: [-1.75, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [-0.5, 1.86, 0.76, 2.4], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  mixer: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [0.08, 0.82, 0.5, 2.1], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  tow: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [0.08, 0.82, 0.5, 2.1], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  // big: the size of the rear wheels; face: how far out the picture on the side is; lid: half the width of the roof
+  tractor: { long: 3.9, half: 1, wheels: [-0.85, 1.35], r: 0.46, big: 0.82, belt: 1.24, roof: 2.42, seats: [-0.5], side: [0.78, 1.14, 0.44, 1.0], face: 0.47, lid: 0.76, bar: [-0.55, 2.55], deck: [-0.55, 2.55, 1.4] },
+  open: { long: 4.3, half: 0.87, wheels: [-1.35, 1.35], r: 0.42, belt: 0.98, roof: 1.46, seats: [0.12, -0.6], seat: [-0.08, 0.86], side: [0, 0.66, 0.46, 1.5], bar: [-1.62, 1.03], deck: [-1.62, 1.03, 0.9] },
   bus: { long: 6.6, half: 0.95, wheels: [-2.05, 2.05], r: 0.48, belt: 1.12, roof: 2.3, seats: [1.9, 1.05, 0.2, -0.65, -1.5, -2.35], side: [0, 0.76, 0.52, 2.7], bar: [2.4, 2.4], deck: [-0.6, 2.4, 3.6] },
 };
 
 function factoryModels(T, kit) {
-  const K = trainModels(T, kit), { slab, mesh, group, std, merge } = kit, { M, B, rod, ball } = K;
+  const K = trainModels(T, kit), { slab, mesh, group, std } = kit, { M, B, rod, ball } = K;
+  /* Parts that move when a parked vehicle is touched: in a holder of their own, which stays when everything else is melted together. The inner group is what moves. */
+  const mover = (name, x, y, z, ...parts) => { const inside = kit.merge(group(...parts)), o = group(inside); o.position.set(x, y, z); o.userData.move = name; return o; };
+  const merge = g => {
+    const list = []; g.updateMatrixWorld(true); g.traverse(o => { if (o.userData.move) list.push(o); });
+    const back = g.matrixWorld.clone().invert(); for (const o of list) { const m = back.clone().multiply(o.matrixWorld); o.removeFromParent(); m.decompose(o.position, o.quaternion, o.scale); }
+    kit.merge(g); if (list.length) g.add(...list); return g;
+  };
   const X = {
     primer: std('#aeb7c4', 0.75), tyre: std('#23252d', 0.85), steel: std('#c4cbd4', 0.28, 0.75), black: std('#262a35', 0.55), grey: std('#7f8894', 0.5, 0.3), pane: std('#bfe6fb', 0.06, 0, { transparent: true, opacity: 0.32, depthWrite: false }),
     lamp: std('#fff6d6', 0.2, 0, { emissive: '#ffe9a0', emissiveIntensity: 0.25 }), tail: std('#c81e1e', 0.3, 0, { emissive: '#ff2010', emissiveIntensity: 0.2 }), tan: std('#e0a458', 0.85), cream: std('#fff3df', 0.6), suede: std('#8a5a34', 0.8), gold: std('#ffc928', 0.4),
@@ -147,6 +165,42 @@ function factoryModels(T, kit) {
       g.add(B(0.05, 0.2, 1.0, X.black, L + 0.01, 0.76, 0, 0)); lights(0.8); door(1.08, 0.5, 1.1); door(-0.44, 0.5, 1.1);
       twice(g, s => g.add(B(0.14, 0.22, 0.14, m, 0.98, 1.28, s * (h + 0.08)), B(0.14, 0.03, 0.03, X.steel, -0.24, 1.0, s * (h + 0.012), 0)));
     }
+    if (kind === 'open') {
+      shell([[L + 0.02, 0.78, 0.14], [1.04, 0.97, 0.1], [-0.95, 0.97, 0.03], [-1.4, 1.03, 0.12], [-L + 0.03, 0.92, 0.13]]);
+      screen([1.02, 0.98], [0.56, 1.44]); twice(g, s => g.add(lean([1.04, 0.96], [0.56, 1.46], 0.07, 0.07, X.steel).translateZ(s * (h - 0.1)), B(1.95, 0.12, 0.09, m, 0.02, 1.0, s * (h - 0.06), 0.03))); g.add(B(0.07, 0.06, 2 * h - 0.14, X.steel, 0.56, 1.46, 0, 0.02)); wheel(0.6, 1.1);
+      door(0.8, 0.5, 0.96); door(-0.12, 0.5, 0.96); g.add(B(0.05, 0.14, 0.8, X.black, L + 0.02, 0.6, 0, 0)); lights(0.7);
+      twice(g, s => g.add(B(0.14, 0.12, 0.15, m, 0.84, 1.12, s * (h + 0.07)), B(0.13, 0.03, 0.03, X.steel, 0.02, 0.88, s * (h + 0.012), 0)));
+    }
+    if (kind === 'tractor') {
+      g.add(plate([[0.1, 0.74, 0.04], [1.86, 0.74, 0.06], [1.9, 1.36, 0.16], [0.1, 1.5, 0.05]], -0.46, 0.46, m, 0.04), B(1.5, 0.42, 1.24, m, -0.62, 1.02, 0, 0.04), B(1.5, 0.3, 0.5, X.black, -0.7, 0.72, 0), B(0.3, 0.16, 1.5, X.black, 1.35, 0.5, 0, 0.03), B(0.3, 0.16, 1.5, X.black, -0.85, 0.8, 0, 0.03));
+      g.add(B(0.04, 0.42, 0.66, X.black, 1.9, 1.04, 0, 0)); for (let i = 0; i < 4; i++) g.add(B(0.05, 0.03, 0.62, X.steel, 1.92, 0.9 + i * 0.1, 0, 0));
+      twice(g, s => { g.add(rod(0.09, 0.09, 0.06, X.lamp, 1.9, 1.24, s * 0.2, 'x'), B(0.05, 0.14, 0.12, X.tail, -1.38, 1.1, s * 0.5));
+        for (const x of [-1.3, 0.14]) g.add(B(0.08, 1.24, 0.08, m, x, 1.82, s * 0.62, 0.02)); const pane = B(1.36, 1.1, 0.02, X.pane, -0.58, 1.82, s * 0.62, 0); pane.castShadow = false; g.add(pane);
+        const arc = (q, n) => Array.from({ length: n }, (_, i) => { const a = Math.PI * (0.94 - 0.8 * i / (n - 1)); return [-0.85 + q * Math.cos(a), 0.82 + q * Math.sin(a)]; }); g.add(plate([...arc(0.98, 12), ...arc(0.89, 12).reverse()], s > 0 ? 0.62 : -1.04, s > 0 ? 1.04 : -0.62, m, 0)); });
+      const pane = B(0.02, 1.1, 1.2, X.pane, 0.14, 1.82, 0, 0); pane.castShadow = false; g.add(pane, rod(0.06, 0.07, 0.62, X.black, 1.25, 1.68, 0.26), rod(0.08, 0.08, 0.18, X.steel, 1.25, 1.56, 0.26)); wheel(-0.06, 1.44); g.children.at(-1).position.z = 0;
+      return merge(g);
+    }
+    if (['garbage', 'mixer', 'tow'].includes(kind)) {
+      const c = 1.42, b = S.belt, top = S.roof;
+      shell([[L, b, 0.1], [c, b, 0.02], [c - 0.02, b - 0.06, 0.02], [-L + (kind === 'garbage' ? 0.6 : 0), b - 0.06, 0.03], ...(kind === 'garbage' ? [[-L + 0.6, 0.8], [-L, 0.8]] : [])]);
+      walls([[c, b - 0.04], [L - 0.02, b - 0.04], [L - 0.14, top, 0.1], [c, top, 0.04]], [rect(c + 0.22, b + 0.1, L - 0.3, top - 0.14, 0.07)], [[c + 0.06, b + 0.03], [L - 0.12, b + 0.03], [L - 0.2, top - 0.08], [c + 0.06, top - 0.08]]);
+      screen([L - 0.07, b + 0.03], [L - 0.17, top - 0.04]); g.add(B(0.06, top - b, 2 * h - 0.2, m, c + 0.03, (top + b) / 2, 0, 0), B(0.06, 0.3, 1.1, X.black, L, 0.92, 0, 0)); wheel(L - 0.44, b + 0.14); lights(0.94); door(c + 0.1, 0.7, top - 0.08); door(L - 0.18, 0.95, b);
+      twice(g, s => g.add(B(0.1, 0.32, 0.14, X.black, L - 0.02, b + 0.5, s * (h + 0.09))));
+      if (kind === 'garbage') {
+        g.add(plate([[-2.18, 1.1, 0.03], [1.26, 1.1, 0.03], [1.26, 2.5, 0.16], [-2.18, 2.6, 0.06]], -h, h, m, 0.03), B(0.05, 1.2, 1.6, X.black, -2.2, 1.86, 0, 0));
+        twice(g, s => { for (const x of [-1.95, 1.05]) g.add(B(0.1, 1.24, 0.05, m, x, 1.82, s * (h + 0.02), 0.02)); });
+        for (const [x, y, z, q, c1] of [[-2.42, 1.2, -0.4, 0.27, X.black], [-2.45, 1.18, 0.12, 0.25, X.leaf], [-2.4, 1.2, 0.55, 0.23, X.black], [-2.36, 1.5, -0.1, 0.22, X.blue]]) g.add(ball(q, c1, x, y, z));
+        g.add(mover('hatch', -2.2, 2.56, 0, plate([[0, 0.02], [-0.5, -0.12, 0.1], [-0.86, -0.75, 0.1], [-0.86, -1.42, 0.03], [-0.7, -1.42], [-0.62, -0.75, 0.08], [-0.4, -0.3, 0.06], [0, -0.2]], -h + 0.02, h - 0.02, X.grey, 0.01), ...[1, -1].map(s => plate([[0, 0], [-0.5, -0.14], [-0.84, -0.75], [-0.84, -1.4], [-0.1, -1.4], [0, -0.4]], s * (h - 0.05) - 0.03, s * (h - 0.05) + 0.03, m, 0))));
+      } else if (kind === 'mixer') {
+        const shape = [[0.01, -1.42], [0.5, -1.38], [0.8, -0.55], [0.8, 0.2], [0.44, 1.3], [0.44, 1.46], [0.34, 1.46], [0.3, 1.2]], at = u => { for (let i = 1; i < 6; i++) if (u <= shape[i][1]) { const [r0, u0] = shape[i - 1], [r1, u1] = shape[i]; return r0 + (r1 - r0) * (u - u0) / (u1 - u0); } return 0.44; };
+        const helix = p => new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: 22 }, (_, i) => { const u = -1.2 + i * 2.4 / 21, a = p + i * 0.42, q = at(u) + 0.01; return new T.Vector3(q * Math.cos(a), u, q * Math.sin(a)); })), 50, 0.05, 5);
+        const drum = mover('drum', -0.92, 2.06, 0, mesh(new T.LatheGeometry(shape.map(([r, y]) => new T.Vector2(r, y)), 26), X.drum ||= std('#eef2f6', 0.4, 0, { side: T.DoubleSide })), mesh(helix(0), X.orange), mesh(helix(Math.PI), X.orange)); drum.rotation.z = 70 * Math.PI / 180; g.add(drum);
+        twice(g, s => g.add(lean([-2.2, 1.12], [-2.2, 2.3], 0.1, 0.12, X.grey).translateZ(s * 0.5), B(0.14, 0.5, 0.12, X.grey, 0.62, 1.36, s * 0.42, 0.02))); g.add(B(0.14, 0.1, 1.1, X.grey, -2.2, 2.0, 0, 0.02), B(3.6, 0.06, 1.7, X.grey, -0.9, 1.15, 0, 0)); const chute = lean([-2.45, 2.2], [-3.2, 1.35], 0.4, 0.06, X.steel); g.add(chute);
+      } else {
+        g.add(B(4.2, 0.05, 1.7, X.black, -0.85, 1.17, 0, 0), B(0.1, 0.9, 1.8, m, 1.18, 1.6, 0, 0.03)); twice(g, s => g.add(B(4.2, 0.2, 0.1, m, -0.9, 1.26, s * (h - 0.05), 0.03), B(0.9, 0.42, 0.42, X.steel, 0.55, 1.42, s * 0.66, 0.04)));
+        g.add(rod(0.34, 0.4, 0.3, X.black, -0.35, 1.34, 0), mover('crane', -0.35, 1.5, 0, ...[1, -1].map(s => lean([0, 0], [-2.3, 1.0], 0.12, 0.17, X.gold).translateZ(s * 0.2)), lean([-0.1, 0.0], [-1.5, 0.4], 0.12, 0.1, X.steel), B(0.16, 0.16, 0.6, X.black, -2.3, 1.0, 0, 0.03), rod(0.14, 0.14, 0.32, X.black, -2.3, 1.02, 0, 'z'), rod(0.02, 0.02, 0.62, X.black, -2.42, 0.7, 0), B(0.16, 0.14, 0.12, X.red, -2.42, 0.4, 0, 0.03), (() => { const o = mesh(new T.TorusGeometry(0.11, 0.035, 6, 14, Math.PI * 1.4), X.steel, -2.42, 0.23, 0); o.rotation.z = Math.PI * 0.8; return o; })()));
+      }
+    }
     if (kind === 'dump' || kind === 'tanker') {
       const c = kind === 'dump' ? 1.08 : 1.42, b = S.belt, top = S.roof;      // c: where the cab begins
       shell([[L, b, 0.1], [c, b, 0.02], [c - 0.02, b - 0.06, 0.02], [-L, b - 0.06, 0.03]]);
@@ -154,9 +208,12 @@ function factoryModels(T, kit) {
       screen([L - 0.07, b + 0.03], [L - 0.17, top - 0.04]); g.add(B(0.06, top - b, 2 * h - 0.2, m, c + 0.03, (top + b) / 2, 0, 0), B(0.06, 0.3, 1.1, X.black, L, 0.92, 0, 0)); wheel(L - 0.44, b + 0.14); lights(0.94); door(c + 0.1, 0.7, top - 0.08); door(L - 0.18, 0.95, b);
       twice(g, s => g.add(B(0.1, 0.32, 0.14, X.black, L - 0.02, b + 0.5, s * (h + 0.09)), rod(0.06, 0.06, 1.25, X.steel, c - 0.1, b + 0.62, s * (h - 0.14))));
       if (kind === 'dump') {
+        const bed = group(), all = g; { const g = bed;
         const side = [[-L + 0.1, 1.32], [0.72, 1.32], [0.84, 2.2, 0.04], [-L - 0.06, 2.2, 0.04]]; twice(g, s => { g.add(plate(side, s > 0 ? h - 0.1 : -h, s > 0 ? h : -h + 0.1, m, 0.015), B(3.66, 0.1, 0.16, m, -1.01, 2.2, s * (h - 0.04), 0.03)); for (const x of [-2.5, 0.52]) g.add(B(0.1, 0.8, 0.06, m, x, 1.76, s * (h + 0.02), 0.02)); });
         g.add(B(3.5, 0.08, 2 * h - 0.12, X.grey, -1.0, 1.34, 0, 0), B(0.1, 0.9, 2 * h - 0.1, m, 0.78, 1.76, 0, 0.02), B(0.1, 0.84, 2 * h - 0.1, m, -L + 0.02, 1.74, 0, 0.02), B(3.3, 0.4, 1.6, X.suede, -1.0, 1.66, 0, 0.1));
         for (const [x, z, q] of [[-2.2, 0.25, 0.4], [-1.5, -0.3, 0.48], [-0.8, 0.28, 0.5], [-0.1, -0.2, 0.44], [0.28, 0.4, 0.3], [-1.6, 0.5, 0.3], [-0.6, -0.55, 0.3], [-2.3, -0.5, 0.3]]) { const o = mesh(new T.IcosahedronGeometry(q, 0), x < -1 || z > 0.3 ? X.grey : X.primer, x, 1.96, z); o.rotation.set(x, z * 3, x); g.add(o); }
+        }
+        bed.position.set(L - 0.15, -1.3, 0); all.add(mover('bed', -L + 0.15, 1.3, 0, bed));      // it tips around its rear edge
       } else {
         const tank = mesh(new T.CylinderGeometry(1, 1, 4.1, 28).rotateZ(Math.PI / 2), m, -1.0, 1.82, 0); tank.scale.set(1, 0.62, 0.92); g.add(tank);
         for (const x of [-3.02, -2.3, 0.3, 1.02]) { const o = mesh(new T.CylinderGeometry(1, 1, 0.1, 28).rotateZ(Math.PI / 2), X.steel, x, 1.82, 0); o.scale.set(1, 0.65, 0.94); g.add(o); }
@@ -187,8 +244,8 @@ function factoryModels(T, kit) {
   };
   /* All four, each on its own turning point: { g, list }. */
   const wheels = (kind, id) => {
-    const S = FACTORY_BODY[kind], g = group(), list = [], one = wheel(id, S.r);
-    for (const x of S.wheels) for (const s of [1, -1]) { const o = one.clone(), turn = group(o); if (s < 0) o.rotation.y = Math.PI; turn.position.set(x, S.r, s * (S.half - 0.12)); g.add(turn); list.push(turn); }
+    const S = FACTORY_BODY[kind], g = group(), list = [], front = wheel(id, S.r), rear = S.big ? wheel(id, S.big) : front;
+    for (const x of S.wheels) for (const s of [1, -1]) { const back = x === S.wheels[0], o = (back ? rear : front).clone(), turn = group(o); if (s < 0) o.rotation.y = Math.PI; turn.position.set(x, back && S.big || S.r, s * (S.half - 0.12)); g.add(turn); list.push(turn); }
     return { g, list };
   };
 
@@ -215,26 +272,27 @@ function factoryModels(T, kit) {
     return merge(g);
   };
   /* On both sides of the vehicle. */
-  const side = (kind, id) => { const S = FACTORY_BODY[kind], [x, y, size, long] = S.side, k = ['stripe', 'checks'].includes(id) ? Math.min(size, 0.62) : size, g = group(); twice(g, s => { const o = sticker(id, long / k); o.scale.setScalar(k); o.position.set(x, y, s * (S.half + 0.008)); if (s < 0) o.rotation.y = Math.PI; g.add(o); }); return g; };
+  const side = (kind, id) => { const S = FACTORY_BODY[kind], [x, y, size, long] = S.side, k = ['stripe', 'checks'].includes(id) ? Math.min(size, 0.62) : size, g = group(); twice(g, s => { const o = sticker(id, long / k); o.scale.setScalar(k); o.position.set(x, y, s * ((S.face || S.half) + 0.008)); if (s < 0) o.rotation.y = Math.PI; g.add(o); }); return g; };
 
   /* What stands on the roof, around its foot. */
   const thing = (id, long = 1.4) => {
     const g = group(), bar = (l, m, x, y, z, a) => { const o = rod(0.03, 0.03, l, m, x, y, z, a); return o; };
     if (id === 'lights') g.add(B(0.3, 0.07, 1.2, X.black, 0, 0.035, 0), B(0.24, 0.16, 0.5, X.flashR, 0, 0.15, 0.31, 0.06), B(0.24, 0.16, 0.5, X.flashB, 0, 0.15, -0.31, 0.06), B(0.24, 0.14, 0.1, X.white, 0, 0.14, 0));
     if (id === 'beacon') g.add(rod(0.2, 0.22, 0.08, X.black, 0, 0.04, 0), rod(0.15, 0.17, 0.2, X.flashO, 0, 0.18, 0), ball(0.15, X.flashO, 0, 0.28, 0));
-    if (id === 'ladder') { const n = Math.round(long / 0.3); twice(g, s => g.add(B(long, 0.09, 0.06, X.steel, 0, 0.24, s * 0.27, 0), B(0.08, 0.2, 0.5, X.black, s * long * 0.36, 0.1, 0, 0))); for (let i = 0; i < n; i++) g.add(bar(0.5, X.steel, -long / 2 + (i + 0.5) * long / n, 0.24, 0, 'z')); g.rotation.z = 0.03; const up = group(g); return merge(up); }
+    if (id === 'ladder') { const base = g, x0 = -long / 2 + 0.2; { const g = group(); const n = Math.round(long / 0.3); twice(g, s => g.add(B(long, 0.09, 0.06, X.steel, 0, 0.24, s * 0.27, 0), B(0.08, 0.2, 0.5, X.black, s * long * 0.36, 0.1, 0, 0))); for (let i = 0; i < n; i++) g.add(bar(0.5, X.steel, -long / 2 + (i + 0.5) * long / n, 0.24, 0, 'z')); g.position.set(-x0, -0.2, 0); base.add(mover('ladder', x0, 0.2, 0, g)); } base.rotation.z = 0.03; return merge(group(base)); }
     if (id === 'rack') { const l = Math.min(long, 2.2); twice(g, s => g.add(bar(l, X.black, 0, 0.13, s * 0.5, 'x'), bar(1.0, X.black, s * l / 2, 0.13, 0, 'z'), rod(0.025, 0.025, 0.13, X.black, l / 2 - 0.05, 0.065, s * 0.5), rod(0.025, 0.025, 0.13, X.black, -l / 2 + 0.05, 0.065, s * 0.5))); g.add(B(l * 0.42, 0.3, 0.62, X.suede, -l * 0.22, 0.22, 0.08, 0.05), B(0.05, 0.31, 0.64, X.gold, -l * 0.3, 0.22, 0.08, 0), B(l * 0.36, 0.24, 0.5, X.leaf, l * 0.24, 0.19, -0.12, 0.05), B(l * 0.28, 0.2, 0.42, X.red, l * 0.2, 0.41, -0.05, 0.05)); }
     if (id === 'sign') g.add(B(0.3, 0.06, 0.8, X.black, 0, 0.03, 0), B(0.22, 0.28, 0.78, X.gold, 0, 0.19, 0, 0.05), ...[0, 1, 2, 3, 4, 5].flatMap(i => [1, -1].map(s => B(0.012, 0.07, 0.065, X.black, s * 0.116, i % 2 ? 0.2 : 0.13, -0.2 + i * 0.08, 0))), ...[1, -1].map(s => B(0.13, 0.13, 0.012, X.black, 0, 0.19, s * 0.396, 0)));
     if (id === 'cone') { const c = mesh(new T.ConeGeometry(0.26, 0.62, 18).rotateX(Math.PI), X.tan, 0, 0.4, 0); g.add(rod(0.2, 0.24, 0.1, X.white, 0, 0.05, 0), c, mesh(new T.TorusGeometry(0.25, 0.04, 6, 20).rotateX(Math.PI / 2), X.tan, 0, 0.7, 0), ball(0.29, X.pink, 0, 0.84, 0), ball(0.22, X.cream, 0, 1.12, 0), ball(0.08, X.red, 0, 1.36, 0)); }
     if (id === 'duck') { const b = ball(0.32, X.gold, 0, 0.28, 0); b.scale.set(1.25, 0.85, 1); const tail = mesh(new T.ConeGeometry(0.12, 0.26, 10), X.gold, -0.4, 0.4, 0); tail.rotation.z = 0.9; g.add(b, ball(0.22, X.gold, 0.24, 0.65, 0), B(0.2, 0.06, 0.18, X.orange, 0.47, 0.62, 0, 0.02), tail); twice(g, s => g.add(ball(0.035, X.black, 0.38, 0.72, s * 0.13))); }
     if (id === 'surf') { const l = Math.min(Math.max(long, 1.7), 2.5), o = plate(Array.from({ length: 28 }, (_, i) => { const a = i * Math.PI / 14; return [l / 2 * Math.cos(a), 0.31 * Math.sin(a) * (1 - 0.18 * Math.cos(a))]; }), -0.03, 0.03, X.gold, 0.02); o.rotation.x = -Math.PI / 2; o.position.y = 0.21; for (const x of [-0.36, 0.36]) g.add(B(0.07, 0.17, 0.84, X.black, x, 0.085, 0, 0.02)); g.add(o, B(l * 0.92, 0.015, 0.07, X.red, 0, 0.262, 0, 0), B(l * 0.7, 0.015, 0.05, X.blue, 0, 0.262, 0.12, 0), B(l * 0.7, 0.015, 0.05, X.blue, 0, 0.262, -0.12, 0)); }
-    if (id === 'gift') { g.add(B(0.72, 0.6, 0.72, X.red, 0, 0.3, 0, 0.03), B(0.78, 0.13, 0.78, X.red, 0, 0.62, 0, 0.03), B(0.15, 0.71, 0.8, X.gold, 0, 0.345, 0, 0), B(0.8, 0.71, 0.15, X.gold, 0, 0.345, 0, 0)); for (const s of [1, -1]) { const o = mesh(new T.TorusGeometry(0.13, 0.045, 6, 16), X.gold, s * 0.14, 0.8, 0); o.scale.y = 0.75; o.rotation.z = s * 0.5; g.add(o); } g.add(ball(0.07, X.gold, 0, 0.74, 0)); }
+    if (id === 'gift') { g.add(B(0.72, 0.6, 0.72, X.red, 0, 0.3, 0, 0.03), B(0.15, 0.58, 0.8, X.gold, 0, 0.29, 0, 0), B(0.8, 0.58, 0.15, X.gold, 0, 0.29, 0, 0), ball(0.24, X.gold, 0, 0.42, 0)); const lid = [B(0.78, 0.13, 0.78, X.red, 0, 0.62, 0, 0.03), B(0.15, 0.14, 0.81, X.gold, 0, 0.63, 0, 0), B(0.81, 0.14, 0.15, X.gold, 0, 0.63, 0, 0)]; for (const s of [1, -1]) { const o = mesh(new T.TorusGeometry(0.13, 0.045, 6, 16), X.gold, s * 0.14, 0.8, 0); o.scale.y = 0.75; o.rotation.z = s * 0.5; lid.push(o); } g.add(mover('gift', 0, 0, 0, ...lid, ball(0.07, X.gold, 0, 0.74, 0))); }
     if (id === 'pizza') { g.add(B(0.3, 0.12, 0.4, X.black, 0, 0.06, 0), rod(0.5, 0.5, 0.09, X.gold, 0, 0.6, 0, 'z'), mesh(new T.TorusGeometry(0.5, 0.075, 8, 28), X.tan, 0, 0.6, 0)); twice(g, s => { for (const [x, y] of [[-0.2, 0.18], [0.16, 0.24], [0.27, -0.08], [0.02, -0.03], [-0.27, -0.12], [0.06, -0.3]]) g.add(rod(0.085, 0.085, 0.03, X.red, x, 0.6 + y, s * 0.05, 'z')); for (const [x, y] of [[-0.03, 0.33], [-0.1, -0.2], [0.24, 0.1], [-0.35, 0.04]]) g.add(rod(0.035, 0.035, 0.03, X.leaf, x, 0.6 + y, s * 0.05, 'z')); }); }
     if (id === 'hotdog') { const pill = (q, l, m, y, z) => { const o = mesh(new T.CapsuleGeometry(q, l, 5, 14).rotateZ(Math.PI / 2), m, 0, y, z); g.add(o); }; g.add(B(0.7, 0.1, 0.5, X.black, 0, 0.05, 0)); pill(0.19, 0.95, X.tan, 0.28, 0.17); pill(0.19, 0.95, X.tan, 0.28, -0.17); pill(0.15, 1.2, X.red, 0.42, 0); for (let i = 0; i < 8; i++) { const o = B(0.2, 0.04, 0.05, X.gold, -0.56 + i * 0.16, 0.575, 0, 0.01); o.rotation.y = i % 2 ? 0.8 : -0.8; g.add(o); } }
-    if (id === 'propeller') { g.add(rod(0.24, 0.3, 0.12, X.blue, 0, 0.06, 0), rod(0.05, 0.05, 0.5, X.steel, 0, 0.35, 0), ball(0.1, X.red, 0, 0.64, 0)); [X.red, X.gold, X.leaf].forEach((m, i) => { const o = B(0.6, 0.04, 0.2, m, 0.36, 0, 0, 0.02), a = group(o); o.rotation.x = 0.35; a.position.y = 0.6; a.rotation.y = i * Math.PI * 2 / 3 + 0.3; g.add(a); }); }
-    if (id === 'rocket') { const o = group(rod(0.19, 0.21, 0.7, X.white, 0, 0, 0), mesh(new T.ConeGeometry(0.19, 0.38, 18), X.red, 0, 0.54, 0), rod(0.13, 0.17, 0.12, X.black, 0, -0.4, 0), rod(0.09, 0.09, 0.42, X.blue, 0, 0.12, 0, 'z')); for (let i = 0; i < 4; i++) { const a = group(B(0.2, 0.3, 0.04, X.red, 0.26, -0.24, 0, 0.01)); a.rotation.y = i * Math.PI / 2 + Math.PI / 4; o.add(a); } o.position.set(0, 0.6, 0); o.rotation.z = -0.6; g.add(B(0.5, 0.1, 0.5, X.black, 0, 0.05, 0), rod(0.05, 0.05, 0.4, X.grey, -0.04, 0.26, 0), o); }
-    if (id === 'dish') { const o = group(mesh(new T.SphereGeometry(0.62, 22, 8, 0, Math.PI * 2, 0, 0.85).rotateX(Math.PI), X.dish ||= std('#9fb4cc', 0.4, 0, { side: T.DoubleSide }), 0, 0.62, 0), rod(0.02, 0.02, 0.5, X.grey, 0, 0.25, 0), ball(0.07, X.red, 0, 0.5, 0)); o.position.set(0, 0.42, 0); o.rotation.set(0.75, 0, -0.35); g.add(rod(0.2, 0.26, 0.1, X.black, 0, 0.05, 0), rod(0.06, 0.06, 0.4, X.grey, 0, 0.25, 0), o); }
+    if (id === 'propeller') { g.add(rod(0.24, 0.3, 0.12, X.blue, 0, 0.06, 0), rod(0.05, 0.05, 0.5, X.steel, 0, 0.35, 0), ball(0.1, X.red, 0, 0.64, 0)); const wings = []; [X.red, X.gold, X.leaf].forEach((m, i) => { const o = B(0.6, 0.04, 0.2, m, 0.36, 0, 0, 0.02), a = group(o); o.rotation.x = 0.35; a.position.y = 0.6; a.rotation.y = i * Math.PI * 2 / 3 + 0.3; wings.push(a); }); g.add(mover('propeller', 0, 0, 0, ...wings)); }
+    if (id === 'rocket') { const o = group(rod(0.19, 0.21, 0.7, X.white, 0, 0, 0), mesh(new T.ConeGeometry(0.19, 0.38, 18), X.red, 0, 0.54, 0), rod(0.13, 0.17, 0.12, X.black, 0, -0.4, 0), rod(0.09, 0.09, 0.42, X.blue, 0, 0.12, 0, 'z')); for (let i = 0; i < 4; i++) { const a = group(B(0.2, 0.3, 0.04, X.red, 0.26, -0.24, 0, 0.01)); a.rotation.y = i * Math.PI / 2 + Math.PI / 4; o.add(a); } o.position.set(0, 0.6, 0); o.rotation.z = -0.6; g.add(B(0.5, 0.1, 0.5, X.black, 0, 0.05, 0), rod(0.05, 0.05, 0.4, X.grey, -0.04, 0.26, 0), mover('rocket', 0, 0, 0, o)); }
+    if (id === 'dish') { const o = group(mesh(new T.SphereGeometry(0.62, 22, 8, 0, Math.PI * 2, 0, 0.85).rotateX(Math.PI), X.dish ||= std('#9fb4cc', 0.4, 0, { side: T.DoubleSide }), 0, 0.62, 0), rod(0.02, 0.02, 0.5, X.grey, 0, 0.25, 0), ball(0.07, X.red, 0, 0.5, 0)); o.position.set(0, 0.42, 0); o.rotation.set(0.75, 0, -0.35); g.add(rod(0.2, 0.26, 0.1, X.black, 0, 0.05, 0), rod(0.06, 0.06, 0.4, X.grey, 0, 0.25, 0), mover('dish', 0, 0, 0, o)); }
     if (id === 'dino') { const b = ball(0.3, X.leaf, 0, 0.42, 0); b.scale.set(1.35, 0.9, 0.85); const neck = rod(0.1, 0.16, 0.5, X.leaf, 0.42, 0.72, 0), head = ball(0.16, X.leaf, 0.6, 1.0, 0), tail = mesh(new T.ConeGeometry(0.17, 0.62, 12), X.leaf, -0.56, 0.42, 0); neck.rotation.z = -0.4; head.scale.set(1.3, 0.9, 0.9); tail.rotation.z = 1.35; g.add(b, neck, head, tail); twice(g, s => { g.add(ball(0.035, X.black, 0.68, 1.06, s * 0.12)); for (const x of [-0.2, 0.2]) g.add(rod(0.085, 0.1, 0.26, X.leaf, x, 0.13, s * 0.14)); }); [[-0.42, 0.62], [-0.2, 0.72], [0.03, 0.76], [0.24, 0.8], [0.38, 0.98]].forEach(([x, y]) => g.add(mesh(new T.ConeGeometry(0.08, 0.17, 8), X.orange, x, y, 0))); }
+    if (['duck', 'dino', 'cone', 'pizza', 'hotdog', 'surf'].includes(id)) return group(mover(id, 0, 0, 0, g));      // these move as a whole
     return merge(g);
   };
   /* The roof in the paint of the vehicle, with what stands on it. */
@@ -242,8 +300,9 @@ function factoryModels(T, kit) {
     const S = FACTORY_BODY[kind], g = group(), h = S.half - 0.02, y = S.roof, low = id === 'lights' || id === 'sign' || id === 'beacon', [x, base] = low ? S.bar : S.deck;
     const roof = { car: [[-1.05, 1.6, 0.04], [0.47, 1.6, 0.04], [0.36, 1.71, 0.08], [-0.94, 1.71, 0.08]], van: [[-2.3, 2.08, 0.04], [1.04, 2.08, 0.04], [0.9, 2.2, 0.08], [-2.26, 2.2, 0.08]], fire: [[1.18, 2.1, 0.04], [2.9, 2.1, 0.04], [2.78, 2.23, 0.08], [1.22, 2.23, 0.08]], bus: [[-3.3, 2.28, 0.04], [3.18, 2.28, 0.04], [3.04, 2.41, 0.08], [-3.22, 2.41, 0.08]],
       sport: [[-0.78, 1.36, 0.03], [0.24, 1.36, 0.03], [0.14, 1.46, 0.07], [-0.66, 1.46, 0.07]], jeep: [[-2.02, 2.0, 0.03], [0.66, 2.0, 0.03], [0.62, 2.13, 0.05], [-1.98, 2.13, 0.05]], pickup: [[-0.56, 1.86, 0.03], [0.84, 1.86, 0.03], [0.7, 1.98, 0.08], [-0.5, 1.98, 0.08]],
-      double: [[-3.2, 2.98, 0.04], [3.04, 2.98, 0.04], [2.9, 3.11, 0.08], [-3.12, 3.11, 0.08]], dump: [[1.06, 2.28, 0.03], [2.7, 2.28, 0.03], [2.6, 2.4, 0.08], [1.1, 2.4, 0.08]], tanker: [[1.4, 2.18, 0.03], [3.0, 2.18, 0.03], [2.9, 2.3, 0.08], [1.44, 2.3, 0.08]] }[kind];
-    g.add(plate(roof, -h, h, m, 0.03));
+      double: [[-3.2, 2.98, 0.04], [3.04, 2.98, 0.04], [2.9, 3.11, 0.08], [-3.12, 3.11, 0.08]], dump: [[1.06, 2.28, 0.03], [2.7, 2.28, 0.03], [2.6, 2.4, 0.08], [1.1, 2.4, 0.08]], tractor: [[-1.46, 2.42, 0.03], [0.34, 2.42, 0.03], [0.26, 2.55, 0.06], [-1.38, 2.55, 0.06]] }[kind] || [[1.4, 2.18, 0.03], [3.0, 2.18, 0.03], [2.9, 2.3, 0.08], [1.44, 2.3, 0.08]], z = S.lid || h;
+    if (kind === 'open') [[-1.0, 1.12, 0.1], [-1.16, 1.14, 0.11], [-1.3, 1.11, 0.1]].forEach(([x, y, q], i) => g.add(rod(q, q, 1.5, i === 1 ? X.black : m, x, y, 0, 'z')));      // the open car: its soft roof lies folded behind the seats
+    else g.add(plate(roof, -z, z, m, 0.03));
     if (kind === 'fire') twice(g, s => { g.add(rod(0.025, 0.025, 3.9, X.steel, -0.95, 2.08, s * 0.86, 'x')); for (let i = 0; i < 5; i++) g.add(rod(0.02, 0.02, 0.2, X.steel, -2.8 + i * 0.93, 1.98, s * 0.86)); });
     if (kind === 'bus') g.add(B(0.7, 0.05, 0.7, X.grey, -2.5, 2.42, 0, 0.02));
     if (id !== 'plain') { const o = thing(id, S.deck[2]); o.position.set(x, base, 0); if (['car', 'sport'].includes(kind) && id === 'lights') o.scale.setScalar(0.92); g.add(o); }
@@ -256,5 +315,5 @@ function factoryModels(T, kit) {
     if (whole) { merge(g); list = []; }
     return { g, wheels: list };
   };
-  return { ...K, X, color, plate, body, seats, wheel, wheels, sticker, side, thing, top, vehicle, chair };
+  return { ...K, merge, X, color, plate, body, seats, wheel, wheels, sticker, side, thing, top, vehicle, chair };
 }

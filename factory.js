@@ -11,7 +11,7 @@ const FACTORY_LEVELS = [
 const FA_LOT = 9, FA_ROW = 3;                       // so many vehicles stand on one parking lot, in rows of three
 const FA_GAP = 10, FA_BELT = 0.5;                   // from station to station, and how high the conveyor is
 const FA_ALIKE = {                                  // what is easily mistaken: at 6 parts one of these is always among the choices
-  body: { car: ['sport', 'jeep'], sport: ['car'], jeep: ['car', 'pickup'], pickup: ['jeep', 'dump'], van: ['jeep', 'bus'], bus: ['double', 'van'], double: ['bus'], fire: ['tanker', 'dump'], dump: ['tanker', 'pickup'], tanker: ['dump', 'fire'] },
+  body: { car: ['sport', 'open'], open: ['car', 'sport'], tractor: ['jeep'], garbage: ['tanker', 'mixer'], mixer: ['tanker', 'dump'], tow: ['pickup', 'mixer'], sport: ['car', 'open'], jeep: ['car', 'pickup'], pickup: ['jeep', 'dump'], van: ['jeep', 'bus'], bus: ['double', 'van'], double: ['bus'], fire: ['tanker', 'dump'], dump: ['mixer', 'tow'], tanker: ['mixer', 'garbage'] },
   paint: { red: ['orange', 'pink'], orange: ['yellow', 'red'], yellow: ['orange', 'lime'], green: ['lime'], blue: ['purple', 'sky'], purple: ['blue', 'pink'], pink: ['purple', 'red'], white: ['yellow', 'sky'], black: ['brown', 'blue'], sky: ['blue'], lime: ['green', 'yellow'], brown: ['orange', 'black'] },
   seats: { red: ['orange', 'pink'], orange: ['yellow', 'red'], yellow: ['orange'], green: ['blue'], blue: ['purple'], purple: ['blue', 'pink'], pink: ['red', 'purple'], brown: ['orange'] },
   wheels: { plain: ['star', 'white'], star: ['plain', 'gold'], red: ['rough'], rough: ['red'], yellow: ['smile', 'gold'], blue: ['green'], green: ['blue'], gold: ['star', 'yellow'], white: ['plain'], smile: ['yellow'] },
@@ -231,7 +231,7 @@ class Factory {
   icon(step, id) {
     const key = step + id; if (this.icons[key]) return this.icons[key];
     const F = this.F, { X, B, rod, group } = F; let o, a;
-    if (step === 'body') { o = F.body(id, X.primer); const l = FACTORY_BODY[id].long; a = [[l * 0.03, 1.0, 0], [l * 0.6, 3.6, 14], l > 5.3 ? 28 : l > 4.7 ? 23 : 19.5]; if (id === 'double') { a[0][1] = 1.45; } }
+    if (step === 'body') { o = F.body(id, X.primer); const l = FACTORY_BODY[id].long; a = [[l * 0.03, 1.0, 0], [l * 0.6, 3.6, 14], l > 5.3 ? 28 : l > 4.7 ? 23 : 19.5]; if (id === 'double') a[0][1] = 1.45; a[2] *= 0.6; a.push(330, 196); }
     else if (step === 'wheels') { o = F.wheel(id, 1); a = [[0, 0, 0], [1.6, 0.8, 7], 21]; }
     else if (step === 'paint') { const m = F.color('paint', id); o = group(rod(0.8, 0.66, 1.3, X.steel, 0, 0, 0), rod(0.84, 0.84, 0.1, X.grey, 0, 0.66, 0), rod(0.74, 0.74, 0.1, m, 0, 0.7, 0), B(0.34, 0.7, 0.1, m, 0.2, 0.42, 0.77, 0.05), B(0.26, 0.4, 0.1, m, -0.14, 0.54, 0.78, 0.05), rod(0.52, 0.5, 0.5, m, 0, -0.22, 0.34)); a = [[0, 0.02, 0], [0, 4, 6.2], 19]; }
     else if (step === 'seats') { o = F.chair(F.color('seats', id)); o.rotation.y = -0.5; a = [[-0.02, 0.27, 0], [0, 1.2, 3], 18]; }
@@ -359,8 +359,8 @@ class Factory {
     const pts = [[-24, lane], [to.x - 6.5, lane], [to.x - 5.2, (lane + to.z) / 2 + 0.4], [to.x - 3.4, to.z], [to.x, to.z]].map(([x, z]) => new this.T.Vector3(x, 0.03, z)), path = new this.T.CatmullRomCurve3(to.z > 3 ? [pts[0], new this.T.Vector3(to.x - 5, 0.03, (lane + to.z) / 2 + 0.2), pts[4]] : pts, false, 'centripetal'), long = path.getLength();
     let gone = 0; g.position.copy(pts[0]);
     this.tween(Math.min(4.2, 1.6 + long / 11), t => { const k = 1 - (1 - t) ** 1.7, p = path.getPointAt(k), d = path.getTangentAt(k), ds = k * long - gone; gone = k * long; g.position.copy(p); g.rotation.y = Math.atan2(-d.z, d.x); for (const w of car.turns) w.rotation.z -= ds / 0.45; this.dirty = true; }, () => {
-      FlatSound.stop('factory-drive'); Sound.snap(); g.rotation.y = 0; this.F.merge(g); this.showCount(); this.flash(1);
-      this.tween(1.5, () => {}, () => { this.busy = false; this.el.root.dataset.busy = ''; this.toLine(); });
+      FlatSound.stop('factory-drive'); Sound.snap(); g.rotation.y = 0; this.F.merge(g); this.showCount(); this.live(g);
+      this.tween(2.4, () => {}, () => { this.busy = false; this.el.root.dataset.busy = ''; this.toLine(); });
     });
   }
 
@@ -393,7 +393,34 @@ class Factory {
     const T = this.T, a = this.el.desk.getBoundingClientRect(), ray = this.ray ||= new T.Raycaster(); ray.setFromCamera(new T.Vector2((e.clientX - a.left) / a.width * 2 - 1, 1 - (e.clientY - a.top) / a.height * 2), this.camera);
     let best = null, near = 1e9; for (const g of this.parked) { const b = new T.Box3().setFromObject(g).expandByScalar(0.15), hit = ray.ray.intersectBox(b, new T.Vector3()), d = hit && hit.distanceTo(ray.ray.origin); if (hit && d < near) { near = d; best = g; } }
     if (!best) return;
-    this.on.say(factoryName(best.userData.v)); this.honk(); this.flash(1.6); const y = best.position.y; this.tween(0.4, t => { best.position.y = y + 0.35 * Math.sin(Math.PI * t); }, () => { best.position.y = y; });
+    this.on.say(factoryName(best.userData.v)); this.live(best);
+  }
+  /* A parked vehicle shows what it can do: what stands on its roof and its own body move, each in its own way. All of it ends as it began. */
+  live(g) {
+    if (g.userData.busy) return; g.userData.busy = true;
+    const v = g.userData.v, y = g.position.y, x = g.position.x, V = (a, b, c) => new this.T.Vector3(a, b, c), up = t => ease(Math.min(1, 3.2 * Math.min(t, 1 - t))), sway = t => Math.sin(Math.PI * t), PI2 = 2 * Math.PI, S = FACTORY_BODY[v.body], back = S.wheels[0], tones = list => list.forEach(([a, b, at, len, vol = 0.09]) => Sound.tone('triangle', a, b, at, len, vol));
+    const part = {}; g.traverse(o => { if (o.userData.move) part[o.userData.move] = o.children[0]; });
+    let long = 1.2; const run = (sec, f) => { long = Math.max(long, sec); this.tween(sec, t => { f(t); this.dirty = true; }); }, smoke = (sec, at, color, n = 14) => { let k = 0; const c = new this.T.Color(color); run(sec, t => { for (; k < t * n; k++) this.puff(at(t).add(g.position), c); }); };
+    const top = part[v.top], acts = {
+      ladder: o => run(2.3, t => { o.rotation.z = 0.62 * up(t); }), propeller: o => run(2.2, t => { o.rotation.y = PI2 * 6 * ease(t); }), dish: o => run(2.2, t => { o.rotation.y = PI2 * ease(t); }), pizza: o => run(1.6, t => { o.rotation.y = PI2 * 2 * ease(t); }),
+      gift: o => { run(1.8, t => { o.position.y = 0.75 * up(t); o.rotation.y = 1.2 * up(t); }); tones([[660, 660, 0.1, 0.15], [830, 830, 0.24, 0.15], [990, 990, 0.38, 0.3]]); },
+      rocket: o => { run(2.3, t => { const k = up(t); o.position.set(1.5 * k, 2.2 * k, 0); }); smoke(1.9, () => V(S.deck[0] + top.position.x * 0.9 - 0.3, S.deck[1] + top.position.y * 0.9 + 0.2, 0), '#ffffff', 16); },
+      duck: o => { run(1.4, t => { o.rotation.y = 0.5 * Math.sin(PI2 * 3 * t) * sway(t); o.position.y = 0.16 * Math.abs(Math.sin(PI2 * 1.5 * t)); }); tones([[470, 330, 0.1, 0.16], [470, 320, 0.42, 0.2]]); },
+      dino: o => run(1.8, t => { o.position.y = 0.28 * Math.abs(Math.sin(PI2 * 1.5 * t)); o.rotation.z = 0.22 * Math.sin(PI2 * 3 * t) * sway(t); }), cone: o => run(1.5, t => { o.rotation.z = 0.24 * Math.sin(PI2 * 3 * t) * sway(t); }),
+      hotdog: o => run(1.6, t => { o.rotation.y = PI2 * ease(t); o.position.y = 0.3 * sway(t); }), surf: o => run(2, t => { o.rotation.x = 0.35 * Math.sin(PI2 * 2 * t) * sway(t); o.rotation.z = 0.2 * Math.sin(PI2 * 2 * t + 1) * sway(t); o.position.y = 0.18 * sway(t); }),
+    };
+    if (top) acts[v.top](top);
+    const hop = () => run(0.4, t => { g.position.y = y + 0.35 * sway(t); }), bodies = {
+      dump: () => { run(2.4, t => { part.bed.rotation.z = 0.62 * up(t); }); }, garbage: () => run(2.3, t => { part.hatch.rotation.z = -1.15 * up(t); }), mixer: () => run(2.4, t => { part.drum.rotation.y = PI2 * 2 * ease(t); }), tow: () => run(2.4, t => { part.crane.rotation.z = -0.38 * up(t); }),
+      sport: () => { run(1.3, t => { const a = 0.34 * sway(t), c = Math.cos(a), s = Math.sin(a); g.rotation.z = a; g.position.x = x + back * (1 - c) + S.r * s; g.position.y = y + S.r * (1 - c) - back * s; }); tones([[70, 170, 0, 0.5, 0.16], [170, 80, 0.5, 0.6, 0.14]]); smoke(0.9, () => V(back - 0.6, 0.25, (Math.random() - 0.5) * 1.6), '#ffffff', 10); },
+      jeep: () => run(1.3, t => { g.position.y = y + 0.32 * Math.abs(Math.sin(PI2 * 1.5 * t)) * (1 - 0.5 * t); g.rotation.z = 0.09 * Math.sin(PI2 * 1.5 * t) * (1 - t); }), pickup: () => run(1.2, t => { g.rotation.x = 0.07 * Math.sin(PI2 * 3 * t) * sway(t); }),
+      tractor: () => { run(1.6, t => { g.position.y = y + 0.035 * Math.abs(Math.sin(PI2 * 7 * t)) * sway(t); }); smoke(1.5, () => V(1.25, 2.1, 0.26), '#5a606c', 9); tones([0, 1, 2, 3, 4, 5, 6].map(i => [95, 70, i * 0.2, 0.12, 0.14])); }, tanker: () => { hop(); smoke(1.6, t => V(-3.2, 0.9 - 0.4 * (t * 6 % 1), 0), '#5cc4f5', 14); },
+    };
+    (bodies[v.body] || hop)();
+    if (['dump', 'garbage', 'mixer', 'tow'].includes(v.body) || v.top === 'ladder') { FlatSound.start('factory-arm', 'fan'); this.tween(2.2, () => {}, () => FlatSound.stop('factory-arm')); }
+    if (v.top === 'lights') tones([0, 1, 2, 3, 4, 5].map(i => i % 2 ? [440, 440, i * 0.32, 0.3, 0.07] : [587, 587, i * 0.32, 0.3, 0.07])); else if (!['sport', 'tractor'].includes(v.body)) this.honk();
+    this.flash(v.top === 'lights' || v.top === 'beacon' ? 2.2 : 1.2);
+    this.tween(long + 0.05, () => {}, () => { g.position.set(x, y, g.position.z); g.rotation.set(0, 0, 0); for (const k in part) { part[k].position.set(0, 0, 0); part[k].rotation.set(0, 0, 0); } g.userData.busy = false; });
   }
 
   /* Help: the right part hops on the shelf. */
