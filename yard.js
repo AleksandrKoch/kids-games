@@ -134,11 +134,24 @@ class Yard {
   model(p) {
     const o = this.K.tracks[p.type].clone(); o.traverse(m => { m.castShadow = p.type === 'b'; });
     if (p.type !== 'b') o.rotation.y = -p.rot * Math.PI / 2;
-    p.o = o; this.showWay(p); return o;
+    p.o = o; if (p.type === 'w') { o.children.at(-1).traverse(m => { m.castShadow = true; }); this.K.bendSwitch(o, p.bend = p.sel || 0, true); } return o;
   }
-  showWay(p) { if (p.type !== 'w') return; const ways = p.o.children.slice(-3); ways.forEach((w, i) => { w.visible = i - 1 === (p.sel || 0); }); this.dirty = true; }
+  /* The rails of a switch and its lever go over to the chosen way; for a train that comes from another side way they go over to that one, and back behind it. The chosen way (`sel`) stays. */
+  showWay(p) {
+    if (p.type !== 'w') return; const to = this.trainWay(p) ?? (p.sel || 0); if (to === (p.bending ? p.bending.to : p.bend)) return;
+    const from = p.bend; if (p.bending) this.tweens.delete(p.bending);
+    p.bending = this.tween(0.18 + 0.12 * Math.abs(to - from), q => { this.K.bendSwitch(p.o, p.bend = from + (to - from) * q * q * (3 - 2 * q)); }, () => { this.K.bendSwitch(p.o, p.bend = to); p.bending = null; }); p.bending.to = to;
+  }
+  /* The way of the train that is on this switch or just before it; undefined: no train. */
+  trainWay(p) {
+    const side = q => { const d = q.a === yardStem(p) ? q.b : q.a, k = (d - p.rot + 4) % 4; return k === 3 ? -1 : k; }, here = q => q.c === p.c && q.r === p.r;
+    for (const t of this.trains || []) {
+      if (!t) continue; const front = t.s + YARD_NOSE, back = t.s - t.long - 0.72, on = t.path.find(q => here(q) && q.at < front + (t.dir > 0 ? 0.4 : 0.1) && q.at + q.len > back - (t.dir > 0 ? 0 : 1.6)); if (on) return side(on);
+      if (t.dir > 0 && t.v > 0) { let q = t.path[t.path.length - 1], at = q.at + q.len; while (at < front + 1.6 && (q = this.next(q))) { if (here(q)) return side(q); at += q.len; } }
+    }
+  }
   lay({ type, rot, sel = 0 }, c, r) { const p = { type, rot, sel, c, r }; this.lift(cellKey(c, r)); this.root.add(this.model(p)); p.o.position.copy(this.spot(c, r)); this.pieces.set(cellKey(c, r), p); this.dirty = true; return p; }
-  lift(key) { const p = this.pieces.get(key); if (!p) return null; p.o.removeFromParent(); this.pieces.delete(key); if (this.sel === p) this.choose(null); this.dirty = true; return p; }
+  lift(key) { const p = this.pieces.get(key); if (!p) return null; p.o.removeFromParent(); if (p.type === 'w') { this.tweens.delete(p.bending); for (const k of [4, 5]) p.o.children[k].geometry.dispose(); } this.pieces.delete(key); if (this.sel === p) this.choose(null); this.dirty = true; return p; }
   /* Does a train stand on this cell? */
   /* What is at a side of a cell, for `fitTurn`. */
   around(c, r) { return d => { const x = c + SIDE_C[d], y = r + SIDE_R[d], q = this.pieceAt(x, y); return q ? (yardExit(q, (d + 2) % 4) === undefined ? 0 : 2) : this.land('s', x, y) || (x === YARD_RIVER && d % 2 === 0 && this.land('b', x, y)) ? 1 : 0; }; }
@@ -426,13 +439,13 @@ class Yard {
     if (p) { this.g.chosen.position.copy(this.spot(p.c, p.r)).setY(0.03); this.g.scene.add(this.g.chosen); } else this.g.chosen?.removeFromParent();
     this.showWays(); this.dirty = true;
   }
-  /* The buttons over a switch point where the ways really go on the screen. */
+  /* The buttons over a switch show its rails as they really lie on the screen. */
   showWays() {
     const p = this.sel; if (p?.type !== 'w' || !this.cam) return;
     const m = this.spot(p.c, p.r), o = this.g.toScreen(m), stem = this.g.toScreen(m.clone().add(new this.T.Vector3(SIDE_C[yardStem(p)] * RC / 2, 0, SIDE_R[yardStem(p)] * RC / 2)));
     [...this.y.ways.children].forEach((b, i) => {
       const d = yardWay(p, i - 1), q = this.g.toScreen(m.clone().add(new this.T.Vector3(SIDE_C[d] * RC / 2, 0, SIDE_R[d] * RC / 2)));
-      b.setAttribute('aria-pressed', (p.sel || 0) === i - 1); b.firstElementChild.style.transform = `rotate(${Math.atan2(q.y - o.y, q.x - o.x)}rad)`;
+      b.setAttribute('aria-pressed', (p.sel || 0) === i - 1); b.firstElementChild.style.transform = `rotate(${Math.atan2(o.y - stem.y, o.x - stem.x)}rad)`;
       b.style.order = Math.round(Math.abs(q.x - o.x) < 6 ? 0 : q.x - o.x);
     });
   }
@@ -603,6 +616,7 @@ class Yard {
     for (const t of [...this.tweens]) { if (!this.tweens.has(t)) continue; t.at = Math.min(1, t.at + dt / t.sec); t.step(t.at); if (t.at >= 1) { this.tweens.delete(t); t.end?.(); } this.dirty = true; }
     if (g.yard !== this) return;
     for (const t of this.trains) if (t) this.step(t, dt);
+    for (const p of this.pieces.values()) this.showWay(p);
     this.watch(); this.sounds(true);
     for (const p of g.puffs) if (p.age < p.life) {
       p.age += dt; const k = p.age / p.life, at = p.o.position; at.y += dt * 0.9; at.x += dt * p.x; at.z += dt * p.z;

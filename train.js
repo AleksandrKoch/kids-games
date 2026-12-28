@@ -171,7 +171,7 @@ function trainModels(T, kit) {
     white: std('#fff', 0.5), leaf: std('#3f9f4a', 0.85), leaf2: std('#5fb84a', 0.85), pine: std('#2f8a57', 0.85), rock: std('#9aa0a8', 0.95), redrock: std('#c9713f', 0.95), redrock2: std('#dd8a52', 0.95), snow: std('#fff', 0.8), roof: std('#d94f3d', 0.7), wall: std('#ffe3a6', 0.8), glass: std('#a5dcfa', 0.1), stone: std('#c9cdd4', 0.9),
     green: std('#35a853', 0.5), purple: std('#8e6fd1', 0.5), orange: std('#ff8c2e', 0.5), pink: std('#ff7eb6', 0.7), skin: std('#f4c79a', 0.7), brown: std('#7a4a2b', 0.8), asphalt: std('#5d6470', 0.95), line: std('#fff', 0.8), cream: std('#fff1d6', 0.85), teal: std('#4fb3a5', 0.8), brick: std('#c9694f', 0.9), hay: std('#e8c25a', 0.95), coal: std('#30323a', 0.9), smoke: std('#fff', 1, 0, { transparent: true, opacity: 0.85 }), soot: std('#26262a', 1, 0, { transparent: true, opacity: 0.72 }),
     alarm: std('#7a1512', 0.4, 0, { emissive: '#ff2010', emissiveIntensity: 0 }), alarm2: std('#7a1512', 0.4, 0, { emissive: '#ff2010', emissiveIntensity: 0 }),
-    way: std('#19b84a', 0.4, 0, { emissive: '#0fae3c', emissiveIntensity: 0.7 }),
+    rust: std('#8a5f49', 0.9, 0.1),
     glow: new T.MeshBasicMaterial({ color: '#ffc400', transparent: true, opacity: 0.42, depthWrite: false }),
   };
   const grounds = {};
@@ -191,23 +191,38 @@ function trainModels(T, kit) {
     if (type === 'b') { g.add(B(RC + 0.1, 0.07, 1, M.stone, 0, -0.005, 0)); for (const s of [1, -1]) { g.add(B(RC + 0.1, 0.07, 0.07, M.red, 0, 0.42, s * 0.5)); for (let i = 0; i < 5; i++) g.add(B(0.06, 0.42, 0.06, M.red, -0.75 + i * 0.375, 0.22, s * 0.5)); } }
     return merge(g);
   };
-  /* A switch: comes in from the left, goes out far (left of the train), straight on, or near. ways: the green arrows of each way; only the chosen one is seen. */
+  /* A switch: comes in from the left, goes out far (left of the train), straight on, or near. The rails themselves show the way (the owner's wish, no arrows), as in an old stub switch:
+     the first half of the rails bends over to one of three fixed tracks (`bend`: -1 left, 0 straight on, 1 right), the other two end in a gap and are rusty. A lever beside it leans to the same side. */
   const junction = () => {
-    const all = group(B(RC - 0.06, 0.02, RC - 0.06, M.stone, 0, 0.006, 0, 0)), flat = type => { const o = track(type); o.children.forEach(m => { m.updateMatrix(); }); return o; }, ways = [];
-    const left = flat('c'), right = flat('c'), on = flat('s'); left.rotation.y = -Math.PI; right.rotation.y = -Math.PI / 2; left.position.y = 0.004; right.position.y = 0.008;
-    all.add(left, on, right); const g = group(merge(all));
+    const H = RC / 2, G = 0.24, A = Math.acos(1 - 0.373 / H), S0 = A * H, still = group(B(RC - 0.06, 0.02, RC - 0.06, M.stone, 0, 0.006, 0, 0)), fixed = [];
+    // where the way with this bend is after the length s: x, z, direction
+    const at = (bend, s) => { const k = bend / H; return Math.abs(k) < 1e-3 ? [-H + s, 0, 0] : [-H + Math.sin(k * s) / k, (1 - Math.cos(k * s)) / k, k * s]; };
+    const rail = (bend, s0, s1, n, side) => new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: n + 1 }, (_, i) => { const [x, z, a] = at(bend, s0 + (s1 - s0) * i / n); return new T.Vector3(x - Math.sin(a) * side * G, 0.118, z + Math.cos(a) * side * G); })), 10, 0.036, 6);
+    // sleepers as close as on the other tracks (the owner's wish): the 6 of a straight piece, the first 3 longer, because the rails slide on them, and the last 2 of the 5 of each curve; the gap in the rails lies between two
+    for (let i = 0; i < 6; i++) { const s = (i + 0.5) / 6 * RC; still.add(B(0.15, 0.06, [0.8, 0.98, 0.84][i] || 0.78, M.wood, -H + s, 0.05, 0)); }
     for (const way of [-1, 0, 1]) {
-      const w = group();
-      for (const t of [0.3, 0.56, 0.82]) {
-        const a = way ? t * Math.PI / 2 : 0, H = RC / 2, x = way ? -H + H * Math.sin(a) : -H + RC * t, z = way * H * (1 - Math.cos(a));
-        const o = mesh(slab([[-0.11, -0.13], [0.15, 0], [-0.11, 0.13], [-0.04, 0]], 0, 0.02, 0).rotateX(-Math.PI / 2), M.way, x, 0.13, z); o.rotation.y = -way * a; w.add(o);
-      }
-      merge(w); w.traverse(o => { o.castShadow = false; }); ways.push(w); g.add(w);
+      const end = way ? H * Math.PI / 2 : RC;
+      if (way) for (const i of [3, 4]) { const [x, z, a] = at(way, end * (i + 0.5) / 5), o = B(0.15, 0.06, 0.78, M.wood, x, 0.046, z); o.rotation.y = -a; still.add(o); }
+      const o = group(); for (const side of [1, -1]) o.add(mesh(rail(way, S0 + 0.035, end, 8, side), M.rust)); fixed.push(merge(o));
     }
-    g.userData.switch = true;
-    return g;
+    still.add(B(0.26, 0.09, 0.3, M.dark, -H + 0.15, 0.05, 0.8), B(0.05, 0.16, 0.2, M.stone, -H + 0.07, 0.16, 0.8), B(0.05, 0.16, 0.2, M.stone, -H + 0.23, 0.16, 0.8), B(0.05, 0.03, 0.5, M.dark, -H + 0.15, 0.07, 0.5));
+    const lever = merge(group(rod(0.032, 0.036, 0.5, M.white, 0, 0.27, 0), ball(0.11, M.red, 0, 0.56, 0), rod(0.06, 0.06, 0.12, M.dark, 0, 0, 0, 'x'))); lever.position.set(-H + 0.15, 0.17, 0.8);
+    const blades = [1, -1].map(side => mesh(rail(0, 0, S0, 8, side), M.rail)), g = group(group(merge(still)), ...fixed, ...blades, lever);
+    g.userData.switch = true; return g;
   };
-  const tracks = { s: track('s'), c: track('c'), b: track('b'), w: junction() };
+  /* Bends the rails of a switch; between two ways it is on the move. alone: the first time for this one, its rails get a shape of their own. */
+  const bendSwitch = (g, bend, alone) => {
+    const [, l, on, r, a, b, lever] = g.children, H = RC / 2, S0 = Math.acos(1 - 0.373 / H) * H, k = bend / H;
+    [l, on, r].forEach((o, i) => o.traverse(m => { if (m.isMesh) m.material = Math.abs(bend - (i - 1)) < 0.02 ? M.rail : M.rust; }));
+    [a, b].forEach(m => {
+      if (alone) { m.geometry = m.geometry.clone(); m.geometry.userData.flat = m.geometry.attributes.position.array.slice(); }
+      const flat = m.geometry.userData.flat, p = m.geometry.attributes.position;      // the straight shape: how far along, how far aside
+      for (let i = 0; i < p.count; i++) { const s = flat[3 * i] + H, d = flat[3 * i + 2], w = k * s, x = Math.abs(k) < 1e-3 ? s : Math.sin(w) / k, z = Math.abs(k) < 1e-3 ? 0 : (1 - Math.cos(w)) / k; p.setXYZ(i, -H + x - Math.sin(w) * d, flat[3 * i + 1], z + Math.cos(w) * d); }
+      p.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
+    });
+    lever.rotation.x = bend * 0.62;
+  };
+  const tracks = { s: track('s'), c: track('c'), b: track('b'), w: junction() }; bendSwitch(tracks.w, 0, true);
 
   /* A car of the train looks to +x; axles are what turns. */
   const rolling = (still, axles) => {
@@ -379,7 +394,7 @@ function trainModels(T, kit) {
     arm.rotation.z = 1.4;
     return { g, arm };
   };
-  return { M, B, ball, rod, cone, ground, tracks, head, carriage, passenger, make, station, auto, barrier, merge, group, mesh };
+  return { M, B, ball, rod, cone, ground, tracks, bendSwitch, head, carriage, passenger, make, station, auto, barrier, merge, group, mesh };
 }
 
 /* The two buttons Play more and Stop: they sway and say their words in turn. Gives back what ends it. */
