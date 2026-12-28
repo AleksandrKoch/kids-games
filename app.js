@@ -622,17 +622,17 @@ function party(text, image, more, moreFn, pick, pickFn) {
 /* ---------- the train ---------- */
 
 let trains = false;
-const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), knobs: [$('tleft'), $('tright')], drag: $('tdrag'), help: $('thelp') }, {
+const railway = new Railway({ root: $('train'), desk: $('tdesk'), shelf: $('tshelf'), canvas: $('tcanvas'), hand: $('thand'), wait: $('twait'), go: $('tgo'), more: $('tmore'), knobs: [$('tleft'), $('tright')], drag: $('tdrag'), help: $('thelp'), yard: { nav: $('tnav'), pair: $('tpair'), ways: $('tways'), reset: $('treset'), boom: $('tboom') } }, {
   save: state => { Store.put({ id: 'railway', state }); showTrainAgain(state); },
   say: word => say(word, true),
   joy: () => confetti(document.body),
   home: () => { location.hash = ''; },
 });
-const showTrainAgain = st => again('tagain', !st.ready ? st.train : (TRAIN_LEVELS[st.level].free ? st.free : st.pieces)?.length);
+const showTrainAgain = st => again('tagain', TRAIN_LEVELS[st.level].free ? st.yard?.pieces.length || st.yard?.trains.some(Boolean) : !st.ready ? st.train : st.pieces?.length);
 onAgain('tagain', () => railway.restart(), () => { if (!['build', 'make'].includes(railway.phase)) return false; railway.letGo(); return true; });
 async function openTrain() {
   trains = true; again('tagain', false);
-  for (const w of ['Play more', 'Stop']) Sound.voice(voiceFile(w)).catch(() => {});
+  for (const w of ['Play more', 'Stop', 'Crash']) Sound.voice(voiceFile(w)).catch(() => {});
   const rec = await Store.get('railway');
   if (!trains) return;
   try { await railway.open(rec?.state); if (trains) showTrainAgain(railway.state); } catch (e) {
@@ -645,6 +645,12 @@ $('tleft').innerHTML = $('pleft').innerHTML; $('tright').innerHTML = $('pright')
 $('tback').innerHTML = ICON.back; $('tlevel').innerHTML = ICON.level; $('thelp').innerHTML = ICON.help; $('thand').innerHTML = BUILD_ICON.hand;
 $('tshed').innerHTML = art('<path d="M20 10h20v24H20zM8 20h13v14H8zM10 12h6v8h-6zM36 34l7 6h-9z" fill="currentColor"/><path d="M25 15h10v8H25z" fill="#fff"/><g fill="currentColor" stroke="#fff" stroke-width="2"><circle cx="14" cy="37" r="5.5"/><circle cx="29" cy="37" r="5.5"/></g>');
 $('tshed').onclick = () => railway.shed();
+for (const b of $('tnav').children) b.innerHTML = b.dataset.way === 'whole' ? BUILD_ICON.whole : /cw/.test(b.dataset.way) ? $(b.dataset.way === 'cw' ? 'pright' : 'pleft').innerHTML : art('<path d="M17 8l16 16-16 16" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>');
+for (const d of $('tpair').children) {
+  d.firstElementChild.insertAdjacentHTML('beforeend', BUILD_ICON.go.replace('<svg', '<svg class="play"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"') + art('<path d="M24 9v30M9 24h30" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>').replace('<svg', '<svg class="plus"'));
+  d.lastElementChild.innerHTML = $('tshed').innerHTML;
+}
+$('treset').innerHTML = ICON.turn;
 $('tgo').innerHTML = art('<path d="M10 26l10 10 19-23" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>').replace('<svg', '<svg class="done"') + BUILD_ICON.go.replace('<svg', '<svg class="play"') + BUILD_ICON.horn.replace('<svg', '<svg class="toot"') + art('<path d="M13 13h22v22H13z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>').replace('<svg', '<svg class="halt"');
 {
   const [more, stop] = $('tmore').children;
@@ -756,6 +762,7 @@ $('dboom').innerHTML = (() => {
   const star = (r, q, n) => 'M' + Array.from({ length: 2 * n }, (_, i) => { const a = i * Math.PI / n + 0.1, k = i % 2 ? q : r * (i % 4 ? 0.9 : 1); return `${(150 + k * Math.cos(a) * 1.25).toFixed(1)} ${(110 + k * Math.sin(a) * 0.9).toFixed(1)}`; }).join('L') + 'z';
   return `<svg viewBox="0 0 300 220" aria-hidden="true"><g stroke="#22223b" stroke-linejoin="round"><path d="${star(112, 74, 12)}" fill="#ff8c1a" stroke-width="5"/><path d="${star(88, 60, 12)}" fill="#ffd23f" stroke-width="4"/></g><text x="150" y="127" text-anchor="middle" font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="50" fill="#e3242b" stroke="#fff" stroke-width="9" paint-order="stroke" stroke-linejoin="round" transform="rotate(-7 150 110)">CRASH!</text></svg>`;
 })();
+$('tboom').innerHTML = $('dboom').innerHTML;
 $('dagain').innerHTML = ICON.turn + '<span>Start again</span>';
 $('dagain').onclick = () => driving.again();
 [...$('dmore').children].forEach((b, i) => { b.innerHTML = $('tmore').children[i].innerHTML; b.onclick = () => driving.answer(!i); });

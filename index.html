@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = '8b954d8', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = '36a9e01', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=8b954d8">
+  <link rel="stylesheet" href="app.css?v=36a9e01">
 </head>
 <body>
   <main id="menu"></main>
@@ -144,6 +144,10 @@
       <canvas id="tcanvas"></canvas>
       <div id="twait" class="wait"><i></i></div>
       <button class="step" id="tstep" aria-label="Show me one step"></button>
+      <div id="tnav" hidden><button data-way="ccw" aria-label="Turn the map"></button><button data-way="up" aria-label="Up"></button><button data-way="cw" aria-label="Turn the map the other way"></button><button data-way="left" aria-label="Left"></button><button data-way="whole" aria-label="The whole map"></button><button data-way="right" aria-label="Right"></button><button data-way="down" aria-label="Down"></button></div>
+      <div id="tways" hidden><button aria-label="Left"><svg viewBox="0 0 48 48"><path d="M6 24h30M25 11l14 13-14 13" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button aria-label="Straight on"><svg viewBox="0 0 48 48"><path d="M6 24h30M25 11l14 13-14 13" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button aria-label="Right"><svg viewBox="0 0 48 48"><path d="M6 24h30M25 11l14 13-14 13" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <button id="treset" hidden aria-label="The trains back to their places"></button>
+      <div id="tboom" hidden></div>
       <div class="knob" id="tleft" hidden></div><div class="knob" id="tright" hidden></div>
       <div id="tmore" class="more" hidden>
         <button data-more="1"></button>
@@ -152,6 +156,7 @@
     </div>
     <aside id="tside">
       <div id="tshelf"></div>
+      <div id="tpair" hidden><div><button><img alt="" draggable="false"></button><button class="mend" aria-label="Put this train together again"></button></div><div><button><img alt="" draggable="false"></button><button class="mend" aria-label="Put this train together again"></button></div></div>
       <button id="tgo" aria-label="Go"></button>
     </aside>
     <img id="tdrag" alt="" hidden>
@@ -266,33 +271,35 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=8b954d8"></script>
-  <script src="art-vehicles.js?v=8b954d8"></script>
-  <script src="art-animals.js?v=8b954d8"></script>
-  <script src="art-people.js?v=8b954d8"></script>
-  <script src="art-food.js?v=8b954d8"></script>
-  <script src="art-plants.js?v=8b954d8"></script>
-  <script src="art-buildings.js?v=8b954d8"></script>
-  <script src="art-places.js?v=8b954d8"></script>
-  <script src="sound.js?v=8b954d8"></script>
-  <script src="paint.js?v=8b954d8"></script>
-  <script src="puzzle.js?v=8b954d8"></script>
-  <script src="car.js?v=8b954d8"></script>
-  <script src="truck.js?v=8b954d8"></script>
-  <script src="bus.js?v=8b954d8"></script>
-  <script src="plane.js?v=8b954d8"></script>
-  <script src="house.js?v=8b954d8"></script>
-  <script src="apartment.js?v=8b954d8"></script>
-  <script src="steam.js?v=8b954d8"></script>
-  <script src="train.js?v=8b954d8"></script>
-  <script src="city.js?v=8b954d8"></script>
-  <script src="build.js?v=8b954d8"></script>
-  <script src="drive.js?v=8b954d8"></script>
-  <script src="words.js?v=8b954d8"></script>
-  <script src="words-more.js?v=8b954d8"></script>
-  <script src="write.js?v=8b954d8"></script>
-  <script src="photos.js?v=8b954d8"></script>
-  <script src="stickers.js?v=8b954d8"></script>
-  <script src="app.js?v=8b954d8"></script>
+  <script src="pictures.js?v=36a9e01"></script>
+  <script src="art-vehicles.js?v=36a9e01"></script>
+  <script src="art-animals.js?v=36a9e01"></script>
+  <script src="art-people.js?v=36a9e01"></script>
+  <script src="art-food.js?v=36a9e01"></script>
+  <script src="art-plants.js?v=36a9e01"></script>
+  <script src="art-buildings.js?v=36a9e01"></script>
+  <script src="art-places.js?v=36a9e01"></script>
+  <script src="sound.js?v=36a9e01"></script>
+  <script src="paint.js?v=36a9e01"></script>
+  <script src="puzzle.js?v=36a9e01"></script>
+  <script src="car.js?v=36a9e01"></script>
+  <script src="truck.js?v=36a9e01"></script>
+  <script src="bus.js?v=36a9e01"></script>
+  <script src="plane.js?v=36a9e01"></script>
+  <script src="house.js?v=36a9e01"></script>
+  <script src="apartment.js?v=36a9e01"></script>
+  <script src="steam.js?v=36a9e01"></script>
+  <script src="train.js?v=36a9e01"></script>
+  <script src="freight.js?v=36a9e01"></script>
+  <script src="yard.js?v=36a9e01"></script>
+  <script src="city.js?v=36a9e01"></script>
+  <script src="build.js?v=36a9e01"></script>
+  <script src="drive.js?v=36a9e01"></script>
+  <script src="words.js?v=36a9e01"></script>
+  <script src="words-more.js?v=36a9e01"></script>
+  <script src="write.js?v=36a9e01"></script>
+  <script src="photos.js?v=36a9e01"></script>
+  <script src="stickers.js?v=36a9e01"></script>
+  <script src="app.js?v=36a9e01"></script>
 </body>
 </html>
