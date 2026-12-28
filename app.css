@@ -71,10 +71,11 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:nth-child(6) { background: #d9d2f7; }
 .modes .tile:nth-child(7) { background: #c3f0ea; }
 .modes .tile:nth-child(8) { background: #fff3c4; }
+.modes .tile:nth-child(9) { background: #ffd3cc; }
 .home .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1040px; margin-inline: auto; }
-.home .modes .tile { width: min(245px, calc(33.3% - 14px)); }
+.home .modes .tile { width: min(192px, calc(33.3% - 14px)); }
 @media (max-width: 600px) { .home .modes .tile { width: calc(50% - 10px); } }
-.home .modes .tile { padding: 14px; font-size: 28px; }
+.home .modes .tile { padding: 12px; font-size: 25px; }
 .home .modes .tile svg { max-height: min(24vh, 190px); }
 .modes small { font-size: 18px; }
 
@@ -351,10 +352,10 @@ a.tile:active { transform: translateY(5px); }
 @keyframes rise { from { transform: translateY(180px); } }
 @keyframes sway { 12%, 60% { transform: rotate(-6deg) scale(1.1); } 36%, 84% { transform: rotate(6deg) scale(1.1); } }
 #tlevels, #clevels { max-width: min(700px, calc(100vw - 32px)); }
-#tlevellist, #clevellist { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
-#tlevellist button, #clevellist button { padding: 12px; border-radius: 22px; background: #dcebf6; font-size: 19px; }
-#tlevellist button[aria-pressed=true], #clevellist button[aria-pressed=true] { box-shadow: 0 0 0 5px var(--sun); }
-#tlevellist svg, #clevellist svg { display: block; width: 100%; max-height: 130px; }
+#tlevellist, #clevellist, #falevellist { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+#tlevellist button, #clevellist button, #falevellist button { padding: 12px; border-radius: 22px; background: #dcebf6; font-size: 19px; }
+#tlevellist button[aria-pressed=true], #clevellist button[aria-pressed=true], #falevellist button[aria-pressed=true] { box-shadow: 0 0 0 5px var(--sun); }
+#tlevellist svg, #clevellist svg, #falevellist svg { display: block; width: 100%; max-height: 130px; }
 @media (orientation: portrait), (max-width: 760px) {
   #train { grid-template: "top" auto "desk" minmax(0, 1fr) "side" 170px / minmax(0, 1fr); }
   #tside { flex-direction: row; }
@@ -402,6 +403,43 @@ a.tile:active { transform: translateY(5px); }
   #cside { flex-direction: row; }
   #ccolors { grid-template: repeat(2, 48px) / repeat(6, 48px); justify-content: center; }
   #cgo { width: 130px; height: auto; }
+}
+
+/* ---------- the car factory ---------- */
+#factory {
+  position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden;
+  grid-template: "top top" auto "desk side" minmax(0, 1fr) / minmax(0, 1fr) 170px;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+#factory * { touch-action: none; }
+#factory[data-many="1"] { grid-template-columns: minmax(0, 1fr) 256px; }
+#factory header { grid-area: top; display: flex; align-items: center; gap: 10px; }
+#factory h1 { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
+#fadesk { grid-area: desk; position: relative; background: #cfdde8; border-radius: 24px; overflow: hidden; display: grid; place-items: center; }
+#facanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#faside { grid-area: side; min-height: 0; background: #fff; border-radius: 24px; padding: 8px; }
+#fashelf { height: 100%; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 8px; } #fashelf.many { grid-template-columns: 1fr 1fr; }
+#fashelf .part { cursor: pointer; overflow: hidden; } #fashelf .part img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+#factory[data-busy="1"] #fashelf { opacity: .45; }
+#facard { position: absolute; left: 14px; top: 14px; width: 232px; height: 170px; padding: 7px; background: #fff; border-radius: 22px; box-shadow: 0 6px 16px #0d2a4655; transition: transform .15s; } #facard:active { transform: scale(.96); }
+#facard img { width: 100%; height: 100%; object-fit: contain; background: #dcebf6; border-radius: 16px; display: block; pointer-events: none; } #facard[hidden], #facard.done, #factory[data-phase=park] #facard { display: none; }
+#factory[data-phase=order] #facard { outline: 6px solid var(--sun); }
+#fapark, #faline { position: absolute; width: 92px; height: 92px; border-radius: 24px; display: grid; place-items: center; }
+#fapark { right: 14px; top: 14px; background: #fff; box-shadow: 0 6px 16px #0d2a4655; } #fapark svg { width: 66px; height: 66px; } #fapark.off { display: none; }
+#fapark b { position: absolute; right: -4px; bottom: -4px; min-width: 38px; height: 38px; padding: 0 8px; border-radius: 19px; background: var(--sun); color: var(--ink); font-size: 23px; line-height: 38px; }
+#faline { bottom: 18px; width: 150px; background: var(--green); box-shadow: 0 6px 0 #1c6b2c; display: none; } #faline svg { width: 66px; height: 66px; }
+#factory[data-phase=park] #fapark { display: none; } #factory[data-phase=park]:not([data-busy="1"]) #faline { display: grid; }
+#factory .arrow { position: absolute; top: calc(50% - 36px); width: 72px; height: 72px; } #faprev { left: 14px; } #fanext { right: 14px; }
+#factory:not([data-phase=park]) .arrow, #factory[data-busy="1"] .arrow { display: none; }
+#factory[data-phase=park] #faside, #factory[data-phase=order] #faside { display: none; }
+#factory:is([data-phase=park], [data-phase=order]):not(#x) { grid-template: "top" auto "desk" minmax(0, 1fr) / minmax(0, 1fr); }
+#factory:not([data-phase=line]) > header > :is(#falevel, #faagain), #factory[data-busy="1"] > header > :is(#falevel, #faagain, #fahelp) { opacity: .45; pointer-events: none; }
+#fadrag { position: absolute; left: 0; top: 0; z-index: 8; width: 140px; height: 140px; object-fit: contain; pointer-events: none; filter: drop-shadow(0 8px 8px #0d2a4666); } #fadrag[hidden] { display: none; }
+@media (orientation: portrait), (max-width: 760px) {
+  #factory { grid-template: "top" auto "desk" minmax(0, 1fr) "side" 150px / minmax(0, 1fr); }
+  #fashelf { grid: minmax(0, 1fr) / auto-flow minmax(0, 1fr); } #fashelf.many { grid: repeat(2, minmax(0, 1fr)) / auto-flow minmax(0, 1fr); }
+  #factory[data-many="1"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 190px; }
+  #facard { width: 200px; height: 148px; }
 }
 
 /* ---------- dialogs ---------- */
@@ -490,7 +528,7 @@ dialog div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
 }
 #stickers header { grid-area: top; display: flex; align-items: center; gap: 10px; }
 #sname { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
-#stickers header > .help { visibility: visible; }
+#stickers header > .help, #factory header > .help { visibility: visible; }
 #sdesk { grid-area: desk; container-type: size; display: grid; place-items: center; }
 #ssheet { position: relative; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4/3; border-radius: 18px; overflow: hidden; background: #fff; }
 #sphoto, #sboard { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #sphoto { pointer-events: none; }

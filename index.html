@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = '36a9e01', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = 'e2f524e', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=36a9e01">
+  <link rel="stylesheet" href="app.css?v=e2f524e">
 </head>
 <body>
   <main id="menu"></main>
@@ -192,6 +192,27 @@
     </aside>
     <div id="chand" hidden></div>
   </main>
+  <main id="factory" hidden>
+    <header>
+      <a class="btn" id="faback" href="#" aria-label="Back to the games"></a>
+      <h1>Factory</h1>
+      <button class="btn" id="falevel" aria-label="Choose how hard, a new order"></button>
+      <button class="btn again" id="faagain" aria-label="Start over: this vehicle"></button>
+      <button class="btn help" id="fahelp" aria-label="Help: which part is right"></button>
+      <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
+    </header>
+    <div id="fadesk">
+      <canvas id="facanvas"></canvas>
+      <div id="fawait" class="wait"><i></i></div>
+      <button id="facard" aria-label="The order. Tap to see it from all sides" hidden><img alt=""></button>
+      <button id="fapark" aria-label="Look at the parking lot"><b></b></button>
+      <button class="btn arrow" id="faprev" aria-label="The parking lot before" hidden></button>
+      <button class="btn arrow" id="fanext" aria-label="The next parking lot" hidden></button>
+      <button id="faline" aria-label="Back to the conveyor"></button>
+    </div>
+    <aside id="faside"><div id="fashelf"></div></aside>
+    <img id="fadrag" alt="" hidden>
+  </main>
   <main id="drive" hidden>
     <header>
       <a class="btn" id="dback" href="#" aria-label="Back to the games"></a>
@@ -242,6 +263,11 @@
     <div id="clevellist"></div>
     <button class="big" id="clevelback">Keep playing</button>
   </dialog>
+  <dialog id="falevels">
+    <h2>How will you build?</h2>
+    <div id="falevellist"></div>
+    <button class="big" id="falevelback">Keep playing</button>
+  </dialog>
   <dialog id="tlevels">
     <h2>How will you play?</h2>
     <div id="tlevellist"></div>
@@ -271,35 +297,37 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=36a9e01"></script>
-  <script src="art-vehicles.js?v=36a9e01"></script>
-  <script src="art-animals.js?v=36a9e01"></script>
-  <script src="art-people.js?v=36a9e01"></script>
-  <script src="art-food.js?v=36a9e01"></script>
-  <script src="art-plants.js?v=36a9e01"></script>
-  <script src="art-buildings.js?v=36a9e01"></script>
-  <script src="art-places.js?v=36a9e01"></script>
-  <script src="sound.js?v=36a9e01"></script>
-  <script src="paint.js?v=36a9e01"></script>
-  <script src="puzzle.js?v=36a9e01"></script>
-  <script src="car.js?v=36a9e01"></script>
-  <script src="truck.js?v=36a9e01"></script>
-  <script src="bus.js?v=36a9e01"></script>
-  <script src="plane.js?v=36a9e01"></script>
-  <script src="house.js?v=36a9e01"></script>
-  <script src="apartment.js?v=36a9e01"></script>
-  <script src="steam.js?v=36a9e01"></script>
-  <script src="train.js?v=36a9e01"></script>
-  <script src="freight.js?v=36a9e01"></script>
-  <script src="yard.js?v=36a9e01"></script>
-  <script src="city.js?v=36a9e01"></script>
-  <script src="build.js?v=36a9e01"></script>
-  <script src="drive.js?v=36a9e01"></script>
-  <script src="words.js?v=36a9e01"></script>
-  <script src="words-more.js?v=36a9e01"></script>
-  <script src="write.js?v=36a9e01"></script>
-  <script src="photos.js?v=36a9e01"></script>
-  <script src="stickers.js?v=36a9e01"></script>
-  <script src="app.js?v=36a9e01"></script>
+  <script src="pictures.js?v=e2f524e"></script>
+  <script src="art-vehicles.js?v=e2f524e"></script>
+  <script src="art-animals.js?v=e2f524e"></script>
+  <script src="art-people.js?v=e2f524e"></script>
+  <script src="art-food.js?v=e2f524e"></script>
+  <script src="art-plants.js?v=e2f524e"></script>
+  <script src="art-buildings.js?v=e2f524e"></script>
+  <script src="art-places.js?v=e2f524e"></script>
+  <script src="sound.js?v=e2f524e"></script>
+  <script src="paint.js?v=e2f524e"></script>
+  <script src="puzzle.js?v=e2f524e"></script>
+  <script src="car.js?v=e2f524e"></script>
+  <script src="truck.js?v=e2f524e"></script>
+  <script src="bus.js?v=e2f524e"></script>
+  <script src="plane.js?v=e2f524e"></script>
+  <script src="house.js?v=e2f524e"></script>
+  <script src="apartment.js?v=e2f524e"></script>
+  <script src="steam.js?v=e2f524e"></script>
+  <script src="train.js?v=e2f524e"></script>
+  <script src="freight.js?v=e2f524e"></script>
+  <script src="yard.js?v=e2f524e"></script>
+  <script src="city.js?v=e2f524e"></script>
+  <script src="factory-cars.js?v=e2f524e"></script>
+  <script src="factory.js?v=e2f524e"></script>
+  <script src="build.js?v=e2f524e"></script>
+  <script src="drive.js?v=e2f524e"></script>
+  <script src="words.js?v=e2f524e"></script>
+  <script src="words-more.js?v=e2f524e"></script>
+  <script src="write.js?v=e2f524e"></script>
+  <script src="photos.js?v=e2f524e"></script>
+  <script src="stickers.js?v=e2f524e"></script>
+  <script src="app.js?v=e2f524e"></script>
 </body>
 </html>

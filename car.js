@@ -35,7 +35,7 @@ const CAR_PARTS = [
 ];
 
 /* Geometry helpers, for the car and for the garage and the road around it. */
-function modelKit(T) {
+function modelKit(T, { curve = 7, soft = 3 } = {}) {      // curve, soft: into how many pieces round corners and edges are cut; the factory takes fewer
   /* A polygon with rounded corners: [x, y, corner radius]. */
   const trace = (path, pts) => {
     const n = pts.length;
@@ -53,7 +53,7 @@ function modelKit(T) {
   const slab = (pts, z0, z1, bevel = 0.02, holes = []) => {
     const s = trace(new T.Shape(), pts);
     for (const h of holes) s.holes.push(trace(new T.Path(), h));
-    const g = new T.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 7 });
+    const g = new T.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: soft, curveSegments: curve });
     return g.translate(0, 0, z0 + bevel);
   };
   /* A soft box around its middle. */
