@@ -43,23 +43,25 @@ const factoryName = v => FACTORY_KINDS.find(k => ['body', 'paint', 'side', 'top'
 
 /* wheels: where the axles are; r: their size; belt: the lower edge of the windows; roof: its height; from, to: how far the cabin with the roof reaches; seats: the rows;
    side: where the picture goes (x, y, size, length of a stripe); bar, deck: where things stand on the roof (x, y), and how long they may be. */
+// cab: the hollow inside, from its rear end to its front end, and where the windscreen begins; floor: how high it is; head: how far the seats stand out above the belt; tall: the size of a seat.
+const FA_SEAT = 0.34;      // how far the seats are from the middle
 const FACTORY_BODY = {
-  car: { long: 4.2, half: 0.85, wheels: [-1.3, 1.3], r: 0.42, belt: 0.98, roof: 1.62, seats: [0.12, -0.72], side: [-0.02, 0.68, 0.46, 1.5], bar: [-0.25, 1.7], deck: [-0.27, 1.7, 1.2] },
-  van: { long: 4.6, half: 0.9, wheels: [-1.45, 1.45], r: 0.44, belt: 1.05, roof: 2.1, seats: [0.62, -0.1], side: [-1.32, 1.52, 0.72, 1.7], bar: [0.5, 2.19], deck: [-0.75, 2.19, 2.2] },
-  fire: { long: 6, half: 0.95, wheels: [-1.75, 1.95], r: 0.52, belt: 1.12, roof: 2.12, seats: [2.2, 1.62], side: [-0.93, 1.42, 0.72, 1.1], bar: [2.1, 2.22], deck: [-0.9, 1.94, 3.7] },
-  sport: { long: 4.4, half: 0.92, wheels: [-1.4, 1.4], r: 0.42, belt: 0.92, roof: 1.38, seats: [-0.2], seat: [-0.08, 0.74], side: [0.02, 0.62, 0.44, 1.5], bar: [-0.3, 1.46], deck: [-0.3, 1.46, 1.1] },
-  jeep: { long: 4, half: 0.9, wheels: [-1.26, 1.26], r: 0.52, belt: 1.24, roof: 2.02, y0: 0.46, seats: [0.22, -0.72], side: [0, 0.86, 0.5, 1.2], bar: [0.2, 2.13], deck: [-0.65, 2.13, 1.9] },
-  pickup: { long: 5, half: 0.9, wheels: [-1.55, 1.5], r: 0.48, belt: 1.1, roof: 1.88, y0: 0.38, seats: [0.12], side: [0, 0.76, 0.52, 1.7], bar: [0.14, 1.98], deck: [0.12, 1.98, 1.1] },
-  double: { long: 6.4, half: 0.95, wheels: [-2, 2], r: 0.48, belt: 1.12, roof: 3, seats: [1.9, 1.05, 0.2, -0.65, -1.5, -2.35], upper: 2.02, side: [0, 0.76, 0.52, 2.6], bar: [2.3, 3.1], deck: [-0.5, 3.1, 3.4] },
-  dump: { long: 5.6, half: 0.95, wheels: [-1.55, 1.8], r: 0.58, belt: 1.3, roof: 2.3, y0: 0.5, seats: [1.72], side: [-1, 1.76, 0.56, 1.8], bar: [1.85, 2.4], deck: [1.82, 2.4, 1.2] },
-  tanker: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [-1, 1.82, 0.56, 1.8], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
-  garbage: { long: 6.2, half: 0.95, wheels: [-1.75, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [-0.5, 1.86, 0.76, 2.4], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
-  mixer: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [0.08, 0.82, 0.5, 2.1], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
-  tow: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], side: [0.08, 0.82, 0.5, 2.1], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  car: { long: 4.2, half: 0.85, wheels: [-1.3, 1.3], r: 0.42, belt: 0.98, roof: 1.62, seats: [0.17, -0.47], cab: [-0.79, 0.79, 0.98], side: [-0.02, 0.68, 0.46, 1.5], bar: [-0.25, 1.7], deck: [-0.27, 1.7, 1.2] },
+  van: { long: 4.6, half: 0.9, wheels: [-1.45, 1.45], r: 0.44, belt: 1.05, roof: 2.1, seats: [0.42, -0.26], cab: [-2.18, 0.92, 1.42], head: 0.52, side: [-1.32, 1.52, 0.72, 1.7], bar: [0.5, 2.19], deck: [-0.75, 2.19, 2.2] },
+  fire: { long: 6, half: 0.95, wheels: [-1.75, 1.95], r: 0.52, belt: 1.12, roof: 2.12, seats: [2.18, 1.62], cab: [1.28, 2.72, 2.9], floor: 0.6, side: [-0.93, 1.42, 0.72, 1.1], bar: [2.1, 2.22], deck: [-0.9, 1.94, 3.7] },
+  sport: { long: 4.4, half: 0.92, wheels: [-1.4, 1.4], r: 0.42, belt: 0.92, roof: 1.38, seats: [-0.08], cab: [-0.72, 0.72, 0.92], head: 0.33, tall: 0.68, side: [0.02, 0.62, 0.44, 1.5], bar: [-0.3, 1.46], deck: [-0.3, 1.46, 1.1] },
+  jeep: { long: 4, half: 0.9, wheels: [-1.26, 1.26], r: 0.52, belt: 1.24, roof: 2.02, y0: 0.46, seats: [0.08, -0.68], cab: [-1.86, 0.62, 0.74], side: [0, 0.86, 0.5, 1.2], bar: [0.2, 2.13], deck: [-0.65, 2.13, 1.9] },
+  pickup: { long: 5, half: 0.9, wheels: [-1.55, 1.5], r: 0.48, belt: 1.1, roof: 1.88, y0: 0.38, seats: [0.25], cab: [-0.4, 0.93, 1.22], side: [0, 0.76, 0.52, 1.7], bar: [0.14, 1.98], deck: [0.12, 1.98, 1.1] },
+  double: { long: 6.4, half: 0.95, wheels: [-2, 2], r: 0.48, belt: 1.12, roof: 3, seats: [1.9, 1.05, 0.2, -0.65, -1.5, -2.35], cab: [-3.04, 2.86, 3.1], floor: 0.5, upper: 2.02, side: [0, 0.76, 0.52, 2.6], bar: [2.3, 3.1], deck: [-0.5, 3.1, 3.4] },
+  dump: { long: 5.6, half: 0.95, wheels: [-1.55, 1.8], r: 0.58, belt: 1.3, roof: 2.3, y0: 0.5, seats: [1.72], cab: [1.16, 2.5, 2.7], floor: 0.72, side: [-1, 1.76, 0.56, 1.8], bar: [1.85, 2.4], deck: [1.82, 2.4, 1.2] },
+  tanker: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], cab: [1.5, 2.8, 3], floor: 0.66, side: [-1, 1.82, 0.56, 1.8], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  garbage: { long: 6.2, half: 0.95, wheels: [-1.75, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], cab: [1.5, 2.8, 3], floor: 0.66, side: [-0.5, 1.86, 0.76, 2.4], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  mixer: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], cab: [1.5, 2.8, 3], floor: 0.66, side: [0.08, 0.82, 0.5, 2.1], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
+  tow: { long: 6.2, half: 0.95, wheels: [-1.9, 2.05], r: 0.54, belt: 1.2, roof: 2.2, y0: 0.46, seats: [2.05], cab: [1.5, 2.8, 3], floor: 0.66, side: [0.08, 0.82, 0.5, 2.1], bar: [2.12, 2.3], deck: [2.12, 2.3, 1.2] },
   // big: the size of the rear wheels; face: how far out the picture on the side is; lid: half the width of the roof
-  tractor: { long: 3.9, half: 1, wheels: [-0.85, 1.35], r: 0.46, big: 0.82, belt: 1.24, roof: 2.42, seats: [-0.5], side: [0.78, 1.14, 0.44, 1.0], face: 0.47, lid: 0.76, bar: [-0.55, 2.55], deck: [-0.55, 2.55, 1.4] },
-  open: { long: 4.3, half: 0.87, wheels: [-1.35, 1.35], r: 0.42, belt: 0.98, roof: 1.46, seats: [0.12, -0.6], seat: [-0.08, 0.86], side: [0, 0.66, 0.46, 1.5], bar: [-1.62, 1.03], deck: [-1.62, 1.03, 0.9] },
-  bus: { long: 6.6, half: 0.95, wheels: [-2.05, 2.05], r: 0.48, belt: 1.12, roof: 2.3, seats: [1.9, 1.05, 0.2, -0.65, -1.5, -2.35], side: [0, 0.76, 0.52, 2.7], bar: [2.4, 2.4], deck: [-0.6, 2.4, 3.6] },
+  tractor: { long: 3.9, half: 1, wheels: [-0.85, 1.35], r: 0.46, big: 0.82, belt: 1.24, roof: 2.42, seats: [-0.5], floor: 1.23, head: 0.76, tall: 0.68, side: [0.78, 1.14, 0.44, 1.0], face: 0.47, lid: 0.76, bar: [-0.55, 2.55], deck: [-0.55, 2.55, 1.4] },
+  open: { long: 4.3, half: 0.87, wheels: [-1.35, 1.35], r: 0.42, belt: 0.98, roof: 1.46, seats: [0.2, -0.46], cab: [-0.8, 0.8, 1], side: [0, 0.66, 0.46, 1.5], bar: [-1.62, 1.03], deck: [-1.62, 1.03, 0.9] },
+  bus: { long: 6.6, half: 0.95, wheels: [-2.05, 2.05], r: 0.48, belt: 1.12, roof: 2.3, seats: [1.9, 1.05, 0.2, -0.65, -1.5, -2.35], cab: [-3.14, 2.96, 3.2], floor: 0.5, side: [0, 0.76, 0.52, 2.7], bar: [2.4, 2.4], deck: [-0.6, 2.4, 3.6] },
 };
 
 function factoryModels(T, kit) {
@@ -85,9 +87,47 @@ function factoryModels(T, kit) {
   /* A leaning pane or bar between two points of the side view. */
   const lean = ([x0, y0], [x1, y1], wide, thick, m) => { const o = B(Math.hypot(x1 - x0, y1 - y0), thick, wide, m, (x0 + x1) / 2, (y0 + y1) / 2, 0, 0); o.rotation.z = Math.atan2(y1 - y0, x1 - x0); return o; };
 
+  /* The hollow inside of a vehicle (the owner's wish: the seats stand on a floor, not on a lid): opens the flat top of the shell at the height y, and gives it walls inside, in the paint of the vehicle. */
+  const hollow = (geo, y, x0, x1, w, floor) => {
+    const src = geo.index ? geo.toNonIndexed() : geo, p = src.attributes.position.array, n = src.attributes.normal.array, P = [], N = []; let a = 1e9, b = -1e9, d = 0;
+    for (let i = 0; i < p.length; i += 9) {
+      if ([1, 4, 7].every(k => Math.abs(p[i + k] - y) < 1e-4) && n[i + 1] > 0.9) { for (const k of [0, 3, 6]) { a = Math.min(a, p[i + k]); b = Math.max(b, p[i + k]); d = Math.max(d, Math.abs(p[i + k + 2])); } continue; }
+      for (let k = 0; k < 9; k++) { P.push(p[i + k]); N.push(n[i + k]); }
+    }
+    const quad = (q, v) => { for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...q[k]); N.push(...v); } }, flat = (u0, u1, v0, v1) => u1 - u0 > 1e-3 && quad([[u0, y, v0], [u0, y, v1], [u1, y, v1], [u1, y, v0]], [0, 1, 0]);
+    flat(a, b, w, d); flat(a, b, -d, -w); flat(a, x0, -w, w); flat(x1, b, -w, w);
+    quad([[x0, floor, w], [x0, y, w], [x1, y, w], [x1, floor, w]], [0, 0, -1]); quad([[x0, floor, -w], [x1, floor, -w], [x1, y, -w], [x0, y, -w]], [0, 0, 1]);
+    quad([[x0, floor, -w], [x0, y, -w], [x0, y, w], [x0, floor, w]], [1, 0, 0]); quad([[x1, floor, -w], [x1, floor, w], [x1, y, w], [x1, y, -w]], [-1, 0, 0]);
+    const out = new T.BufferGeometry(); out.setAttribute('position', new T.Float32BufferAttribute(P, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); out.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); return out;
+  };
   /* The body without its roof: so the seats can be put in from above. m: the paint. */
   const body = (kind, m) => {
-    const S = FACTORY_BODY[kind], g = group(), h = S.half, L = S.long / 2, R = S.r + 0.09, y0 = S.y0 || 0.32, under = [...cut(S.wheels[0], y0, S.r, R), ...cut(S.wheels[1], y0, S.r, R)], shell = (top, bev = 0.05) => g.add(plate([[-L, y0, 0.08], ...under, [L, y0, 0.08], ...top], -h, h, m, bev));
+    const S = FACTORY_BODY[kind], g = group(), h = S.half, L = S.long / 2, R = S.r + 0.09, y0 = S.y0 || 0.32, under = [...cut(S.wheels[0], y0, S.r, R), ...cut(S.wheels[1], y0, S.r, R)], w = h - 0.1, floor = S.floor || y0 + 0.12;
+    const shell = (top, bev = 0.05) => {
+      const o = plate([[-L, y0, 0.08], ...under, [L, y0, 0.08], ...top], -h, h, m, bev), [c0, c1, front] = S.cab, y = S.belt + ({ van: 0.08, open: -0.01 }[kind] || 0); g.add(o);
+      o.geometry = hollow(o.geometry, y, c0, c1, w, floor); g.add(B(c1 - c0, 0.02, 2 * w, X.grey, (c0 + c1) / 2, floor - 0.01, 0, 0));
+      // where a wheel reaches into the cabin it has a housing
+      for (const x of S.wheels) {
+        const arc = cut(x, floor, S.r, R + 0.025).filter(q => q[0] > c0 && q[0] < c1); if (arc.length < 3) continue;
+        const P = [], N = [], put = (a, b, c, v) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) N.push(...v); };
+        const pts = [[Math.max(c0, arc[0][0]), floor], ...arc, [Math.min(c1, arc.at(-1)[0]), floor]];
+        for (const s of [1, -1]) for (let i = 1; i < pts.length; i++) {
+          const [xa, ya] = pts[i - 1], [xb, yb] = pts[i], l = Math.hypot(xb - xa, yb - ya); if (l < 1e-4) continue;
+          const v = [-(yb - ya) / l, (xb - xa) / l, 0], A = [xa, ya, s * 0.585], C = [xb, yb, s * 0.585], D = [xa, ya, s * w], E = [xb, yb, s * w], mid = [x, floor, s * 0.585];
+          if (s > 0) { put(A, D, E, v); put(A, E, C, v); put(mid, A, C, [0, 0, -1]); } else { put(A, E, D, v); put(A, C, E, v); put(mid, C, A, [0, 0, 1]); }
+        }
+        const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.add(mesh(q, X.grey));
+        // from outside one does not look past the wheel into the cabin: a black disc, only seen from there
+        const cap = new T.CircleGeometry(R, 20, 0, Math.PI); for (const s of [1, -1]) { const o = mesh(cap.clone(), X.black, x, S.r, s * 0.58); if (s < 0) o.rotation.y = Math.PI; g.add(o); }
+      }
+      panel(c1, front, y);
+    };
+    /* The black panel under the windscreen, with the steering wheel on its column, on the left as in America (the owner's wish). */
+    const panel = (x, front, y, wide = w) => {
+      g.add(plate([[x - 0.12, y - 0.24, 0.03], [x + 0.02, y - 0.24], [x + 0.02, y + 0.004], [front, y + 0.004], [Math.max(x, front - 0.12), y + 0.07, 0.03], [x - 0.12, y + 0.09, 0.05]], -wide + 0.004, wide - 0.004, X.black, 0));
+      const rim = mesh(new T.TorusGeometry(0.15, 0.022, 6, 16), X.black, x - 0.27, y + 0.1, -FA_SEAT), spoke = B(0.02, 0.03, 0.29, X.black, x - 0.27, y + 0.1, -FA_SEAT, 0); rim.rotation.set(0, Math.PI / 2, 0); rim.rotateX(-0.45); spoke.rotation.z = -0.45;
+      g.add(rim, spoke, lean([x - 0.27, y + 0.1], [x - 0.08, y + 0.01], 0.05, 0.05, X.black).translateZ(-FA_SEAT));
+    };
     const glass = (pts, z) => { const o = plate(pts, -0.012, 0.012, X.pane, 0); o.position.z = z; o.castShadow = false; g.add(o); };
     const walls = (pts, holes, all) => twice(g, s => { g.add(plate(pts, s > 0 ? h - 0.1 : -h + 0.02, s > 0 ? h - 0.02 : -h + 0.1, m, 0.012, holes)); glass(all, s * (h - 0.06)); });
     const rect = (x0, y1, x1, y2, r = 0.05) => [[x0, y1, r], [x1, y1, r], [x1, y2, r], [x0, y2, r]];
@@ -95,12 +135,11 @@ function factoryModels(T, kit) {
     const door = (x, y1, y2) => twice(g, s => g.add(B(0.018, y2 - y1, 0.012, X.black, x, (y1 + y2) / 2, s * (h + 0.003), 0)));
     const lights = (y, x = L, w = 0.26) => twice(g, s => g.add(B(0.07, 0.17, w, X.lamp, x, y, s * (h - 0.24)), B(0.06, 0.2, 0.17, X.tail, -L, y + 0.02, s * (h - 0.17))));
     const bumper = () => twice(g, s => g.add(B(0.16, 0.16, 2 * h + 0.02, X.grey, s * (L - 0.01), 0.42, 0, 0.05)));
-    const wheel = (x, y) => { const o = mesh(new T.TorusGeometry(0.15, 0.022, 6, 16), X.black, x, y, 0.36); o.rotation.set(0, Math.PI / 2, 0); o.rotateX(-0.45); g.add(o); };
     g.add(B(S.long - 0.5, 0.1, 2 * h - 0.5, X.black, 0, y0 + 0.02, 0, 0));
     if (kind === 'car') {
       shell([[L + 0.02, 0.8, 0.14], [1.02, S.belt, 0.1], [-1.42, S.belt, 0.05], [-L + 0.03, 0.93, 0.13]]);
       walls([[-1.42, 0.94], [1.06, 0.94], [0.42, 1.62, 0.1], [-1.02, 1.62, 0.12]], [[[-0.02, 1.03, 0.03], [0.8, 1.03, 0.04], [0.32, 1.53, 0.06], [-0.02, 1.53, 0.03]], [[-1.2, 1.03, 0.04], [-0.14, 1.03, 0.03], [-0.14, 1.53, 0.03], [-0.92, 1.53, 0.07]]], [[-1.3, 0.98], [0.95, 0.98], [0.38, 1.57], [-0.98, 1.57]]);
-      screen([1.0, 1.0], [0.4, 1.6]); screen([-1.36, 1.0], [-1.0, 1.6]); wheel(0.52, 1.1);
+      screen([1.0, 1.0], [0.4, 1.6]); screen([-1.36, 1.0], [-1.0, 1.6]);
       door(0.8, 0.5, 0.92); door(-0.08, 0.5, 0.92); door(-0.78, 0.7, 0.92);
       g.add(B(0.05, 0.14, 0.8, X.black, L + 0.02, 0.62, 0, 0)); lights(0.72);
       twice(g, s => g.add(B(0.16, 0.12, 0.16, m, 0.78, 1.1, s * (h + 0.07)), B(0.13, 0.03, 0.03, X.steel, 0.1, 0.87, s * (h + 0.012), 0)));
@@ -108,7 +147,7 @@ function factoryModels(T, kit) {
     if (kind === 'van') {
       shell([[L, 0.95, 0.16], [1.42, S.belt + 0.08, 0.12], [-L, S.belt + 0.08]]);
       walls([[-L, 1.08], [1.5, 1.08], [0.98, S.roof, 0.12], [-L, S.roof, 0.04]], [[[0.3, 1.22, 0.04], [1.26, 1.22, 0.05], [0.88, 1.92, 0.08], [0.3, 1.92, 0.04]], rect(-0.52, 1.3, 0.12, 1.92)], [[-0.56, 1.15], [1.38, 1.15], [0.94, 1.98], [-0.56, 1.98]]);
-      screen([1.46, 1.13], [1.0, 2.06]); wheel(1.0, 1.22);
+      screen([1.46, 1.13], [1.0, 2.06]);
       g.add(B(0.08, S.roof - 1.1, 2 * h - 0.2, m, -L + 0.05, (S.roof + 1.1) / 2, 0, 0)); twice(g, s => g.add(B(0.02, 0.5, 0.56, X.glassy ||= std('#5c7f96', 0.15), -L - 0.0, 1.6, s * 0.36, 0)));
       door(1.3, 0.5, 1.12); door(0.21, 0.5, 2.0); door(-0.62, 0.5, 2.0);
       g.add(B(0.05, 0.16, 0.9, X.black, L + 0.01, 0.68, 0, 0)); lights(0.76);
@@ -119,7 +158,7 @@ function factoryModels(T, kit) {
       g.add(plate([[-L, 1.08, 0.02], [1.1, 1.08, 0.02], [1.1, 1.92, 0.06], [-L, 1.92, 0.06]], -h, h, m, 0.03));
       twice(g, s => { for (const x of [-2.2, 0.36]) { g.add(B(1.16, 0.62, 0.02, X.steel, x, 1.48, s * (h + 0.004), 0)); for (let i = 0; i < 6; i++) g.add(B(1.12, 0.02, 0.014, X.grey, x, 1.24 + i * 0.1, s * (h + 0.018), 0)); g.add(B(0.3, 0.04, 0.03, X.black, x, 1.2, s * (h + 0.03), 0)); } g.add(B(S.long - 0.02, 0.07, 0.02, X.white, 0, 0.98, s * (h + 0.004), 0)); });
       walls([[1.2, 1.08], [L - 0.02, 1.08], [L - 0.14, S.roof, 0.1], [1.2, S.roof, 0.04]], [rect(2.14, 1.24, 2.74, 1.96), rect(1.34, 1.24, 2.0, 1.96)], [[1.26, 1.15], [2.86, 1.15], [2.8, 2.03], [1.26, 2.03]]);
-      screen([L - 0.07, 1.15], [L - 0.17, 2.08]); g.add(B(0.06, S.roof - 1.1, 2 * h - 0.2, m, 1.23, (S.roof + 1.1) / 2, 0, 0)); wheel(2.55, 1.28);
+      screen([L - 0.07, 1.15], [L - 0.17, 2.08]); g.add(B(0.06, S.roof - 1.1, 2 * h - 0.2, m, 1.23, (S.roof + 1.1) / 2, 0, 0));
       door(2.07, 0.62, 2.05); g.add(B(0.06, 0.2, 1.0, X.black, L + 0.0, 0.74, 0, 0)); lights(0.84);
       twice(g, s => g.add(B(0.1, 0.3, 0.14, X.black, L - 0.02, 1.6, s * (h + 0.09)), rod(0.16, 0.16, 0.06, X.gold, -2.95, 0.72, s * 0.45, 'x')));
     }
@@ -127,7 +166,7 @@ function factoryModels(T, kit) {
       shell([[L, S.belt, 0.1], [-L, S.belt, 0.06]]);
       const wins = [-2.78, -1.9, -1.02, -0.14, 0.74].map(x => rect(x, 1.26, x + 0.76, 2.04, 0.07));
       walls([[-L + 0.01, 1.08], [L - 0.02, 1.08], [L - 0.12, S.roof, 0.16], [-L + 0.01, S.roof, 0.14]], [...wins, rect(1.64, 1.18, 2.24, 2.12), rect(2.36, 1.26, 3.02, 2.04, 0.07)], [[-2.9, 1.15], [3.1, 1.15], [3.05, 2.16], [-2.9, 2.16]]);
-      screen([L - 0.07, 1.15], [L - 0.16, 2.24]); wheel(2.68, 1.3);
+      screen([L - 0.07, 1.15], [L - 0.16, 2.24]);
       g.add(B(0.08, S.roof - 1.1, 2 * h - 0.2, m, -L + 0.06, (S.roof + 1.1) / 2, 0, 0), B(0.02, 0.62, 1.2, X.glassy ||= std('#5c7f96', 0.15), -L + 0.01, 1.72, 0, 0), B(0.05, 0.22, 1.1, X.black, L + 0.01, 0.72, 0, 0)); lights(0.82);
       door(1.6, 0.42, 2.16); door(2.29, 0.42, 2.16); door(1.94, 0.42, 1.14);
       twice(g, s => g.add(B(0.08, 0.36, 0.14, X.black, L - 0.02, 1.86, s * (h + 0.1))));
@@ -136,7 +175,7 @@ function factoryModels(T, kit) {
       shell([[L, S.belt, 0.1], [-L, S.belt, 0.06]]);
       const low = [-2.7, -1.84, -0.98, -0.12, 0.74].map(x => rect(x, 1.24, x + 0.74, 1.84, 0.07)), high = [-2.7, -1.84, -0.98, -0.12, 0.74, 1.6].map(x => rect(x, 2.14, x + 0.74, 2.76, 0.07));
       walls([[-L + 0.01, 1.08], [L - 0.02, 1.08], [L - 0.16, S.roof, 0.18], [-L + 0.01, S.roof, 0.14]], [...low, ...high, rect(1.6, 1.18, 2.18, 1.88), rect(2.3, 1.24, 2.96, 1.84, 0.07), rect(2.46, 2.14, 2.92, 2.76, 0.07)], [[-2.82, 1.15], [3.02, 1.15], [2.94, 2.88], [-2.82, 2.88]]);
-      screen([L - 0.07, 1.15], [L - 0.12, 1.94]); screen([L - 0.12, 2.1], [L - 0.18, 2.94]); g.add(B(0.1, 0.2, 2 * h - 0.18, m, L - 0.1, 2.0, 0, 0.03)); wheel(2.6, 1.3);
+      screen([L - 0.07, 1.15], [L - 0.12, 1.94]); screen([L - 0.12, 2.1], [L - 0.18, 2.94]); g.add(B(0.1, 0.2, 2 * h - 0.18, m, L - 0.1, 2.0, 0, 0.03));
       twice(g, s => g.add(B(S.long - 0.3, 0.06, 0.02, X.white, -0.05, 2.0, s * (h - 0.012), 0)));
       g.add(B(0.08, S.roof - 1.1, 2 * h - 0.2, m, -L + 0.06, (S.roof + 1.1) / 2, 0, 0), B(0.02, 0.56, 1.2, X.glassy ||= std('#5c7f96', 0.15), -L + 0.01, 2.44, 0, 0), B(0.02, 0.5, 1.2, X.glassy, -L + 0.01, 1.52, 0, 0), B(0.05, 0.22, 1.1, X.black, L + 0.01, 0.72, 0, 0)); lights(0.82);
       door(1.56, 0.42, 1.92); door(2.24, 0.42, 1.92); door(1.9, 0.42, 1.14);
@@ -144,14 +183,14 @@ function factoryModels(T, kit) {
     if (kind === 'sport') {
       shell([[L, 0.6, 0.14], [1.9, 0.86, 0.2], [1.4, 1.03, 0.25], [0.84, 0.92, 0.1], [-0.86, 0.92, 0.1], [-1.4, 1.07, 0.25], [-L + 0.02, 0.96, 0.08]], 0.045);
       walls([[-1.4, 0.88], [0.98, 0.88], [0.2, S.roof, 0.14], [-0.72, S.roof, 0.16]], [[[-0.6, 0.98, 0.04], [0.66, 0.98, 0.04], [0.14, 1.3, 0.06], [-0.6, 1.3, 0.06]]], [[-1.2, 0.92], [0.88, 0.92], [0.17, 1.34], [-0.7, 1.34]]);
-      screen([0.94, 0.92], [0.2, 1.36]); screen([-1.34, 0.94], [-0.72, 1.36]); wheel(0.42, 1.0);
+      screen([0.94, 0.92], [0.2, 1.36]); screen([-1.34, 0.94], [-0.72, 1.36]);
       door(0.76, 0.46, 0.88); door(-0.7, 0.46, 0.88);
       g.add(B(0.42, 0.05, 1.76, m, -2.0, 1.34, 0, 0.02), B(0.05, 0.12, 1.3, X.black, L - 0.0, 0.52, 0, 0), B(0.5, 0.03, 0.5, X.black, 1.32, 1.03, 0, 0)); twice(g, s => g.add(B(0.16, 0.36, 0.06, X.black, -1.98, 1.15, s * 0.6, 0), B(0.3, 0.12, 0.02, X.black, -0.74, 0.72, s * (h + 0.003), 0), rod(0.07, 0.07, 0.16, X.steel, -L - 0.04, 0.4, s * 0.3, 'x'), B(0.13, 0.1, 0.15, m, 0.64, 1.02, s * (h + 0.06)))); lights(0.7, L - 0.02, 0.34);
     }
     if (kind === 'jeep') {
       shell([[L, 1.2, 0.06], [0.76, S.belt, 0.03], [-L, S.belt, 0.04]]);
       walls([[-L + 0.01, 1.2], [0.8, 1.2], [0.6, S.roof, 0.05], [-L + 0.01, S.roof, 0.05]], [[[-0.14, 1.32, 0.04], [0.64, 1.32, 0.04], [0.5, 1.9, 0.05], [-0.14, 1.9, 0.04]], rect(-1.0, 1.32, -0.26, 1.9), rect(-1.86, 1.32, -1.12, 1.9)], [[-1.92, 1.26], [0.7, 1.26], [0.56, 1.95], [-1.92, 1.95]]);
-      screen([0.77, 1.26], [0.6, 1.98]); wheel(0.5, 1.4); g.add(B(0.08, S.roof - 1.22, 2 * h - 0.2, m, -L + 0.05, (S.roof + 1.22) / 2, 0, 0), B(0.02, 0.42, 1.1, X.glassy ||= std('#5c7f96', 0.15), -L, 1.7, 0, 0));
+      screen([0.77, 1.26], [0.6, 1.98]); g.add(B(0.08, S.roof - 1.22, 2 * h - 0.2, m, -L + 0.05, (S.roof + 1.22) / 2, 0, 0), B(0.02, 0.42, 1.1, X.glassy ||= std('#5c7f96', 0.15), -L, 1.7, 0, 0));
       g.add(rod(0.46, 0.46, 0.2, X.black, -L - 0.13, 1.08, 0, 'x'), rod(0.3, 0.3, 0.23, m, -L - 0.13, 1.08, 0, 'x'), B(0.04, 0.42, 1.02, X.black, L + 0.01, 0.9, 0, 0)); for (let i = -2; i <= 2; i++) g.add(B(0.05, 0.4, 0.08, m, L + 0.02, 0.9, i * 0.19, 0));
       twice(g, s => { g.add(rod(0.15, 0.15, 0.08, X.lamp, L + 0.02, 0.96, s * 0.7, 'x'), B(0.06, 0.2, 0.17, X.tail, -L, 0.96, s * (h - 0.17)), B(0.12, 0.2, 0.14, X.black, 0.62, 1.42, s * (h + 0.07)), B(1.2, 0.07, 0.16, X.black, 0, 0.44, s * (h + 0.04)));
         for (const x of S.wheels) { const o = mesh(new T.TorusGeometry(R, 0.05, 6, 18, Math.PI), X.black, x, S.r, s * h); g.add(o); } });
@@ -160,14 +199,14 @@ function factoryModels(T, kit) {
     if (kind === 'pickup') {
       shell([[L, 1.0, 0.14], [1.3, S.belt, 0.1], [-L, S.belt, 0.03]]);
       walls([[-0.52, 1.06], [1.28, 1.06], [0.78, S.roof, 0.12], [-0.52, S.roof, 0.05]], [[[-0.36, 1.18, 0.04], [1.02, 1.18, 0.05], [0.68, 1.76, 0.07], [-0.36, 1.76, 0.04]]], [[-0.44, 1.12], [1.16, 1.12], [0.74, 1.82], [-0.44, 1.82]]);
-      screen([1.24, 1.1], [0.8, 1.86]); wheel(0.74, 1.24); g.add(B(0.08, S.roof - 1.1, 2 * h - 0.2, m, -0.47, (S.roof + 1.1) / 2, 0, 0), B(0.02, 0.4, 1.2, X.glassy ||= std('#5c7f96', 0.15), -0.52, 1.62, 0, 0));
+      screen([1.24, 1.1], [0.8, 1.86]); g.add(B(0.08, S.roof - 1.1, 2 * h - 0.2, m, -0.47, (S.roof + 1.1) / 2, 0, 0), B(0.02, 0.4, 1.2, X.glassy ||= std('#5c7f96', 0.15), -0.52, 1.62, 0, 0));
       twice(g, s => g.add(B(1.95, 0.42, 0.1, m, -1.51, 1.27, s * (h - 0.06), 0.03), B(1.95, 0.05, 0.13, X.black, -1.51, 1.49, s * (h - 0.06), 0.02))); g.add(B(0.1, 0.42, 2 * h - 0.06, m, -L + 0.06, 1.27, 0, 0.03), B(1.85, 0.03, 1.56, X.black, -1.5, 1.12, 0, 0));
       g.add(B(0.05, 0.2, 1.0, X.black, L + 0.01, 0.76, 0, 0)); lights(0.8); door(1.08, 0.5, 1.1); door(-0.44, 0.5, 1.1);
       twice(g, s => g.add(B(0.14, 0.22, 0.14, m, 0.98, 1.28, s * (h + 0.08)), B(0.14, 0.03, 0.03, X.steel, -0.24, 1.0, s * (h + 0.012), 0)));
     }
     if (kind === 'open') {
       shell([[L + 0.02, 0.78, 0.14], [1.04, 0.97, 0.1], [-0.95, 0.97, 0.03], [-1.4, 1.03, 0.12], [-L + 0.03, 0.92, 0.13]]);
-      screen([1.02, 0.98], [0.56, 1.44]); twice(g, s => g.add(lean([1.04, 0.96], [0.56, 1.46], 0.07, 0.07, X.steel).translateZ(s * (h - 0.1)), B(1.95, 0.12, 0.09, m, 0.02, 1.0, s * (h - 0.06), 0.03))); g.add(B(0.07, 0.06, 2 * h - 0.14, X.steel, 0.56, 1.46, 0, 0.02)); wheel(0.6, 1.1);
+      screen([1.02, 0.98], [0.56, 1.44]); twice(g, s => g.add(lean([1.04, 0.96], [0.56, 1.46], 0.07, 0.07, X.steel).translateZ(s * (h - 0.1)), B(1.95, 0.12, 0.09, m, 0.02, 1.0, s * (h - 0.06), 0.03))); g.add(B(0.07, 0.06, 2 * h - 0.14, X.steel, 0.56, 1.46, 0, 0.02));
       door(0.8, 0.5, 0.96); door(-0.12, 0.5, 0.96); g.add(B(0.05, 0.14, 0.8, X.black, L + 0.02, 0.6, 0, 0)); lights(0.7);
       twice(g, s => g.add(B(0.14, 0.12, 0.15, m, 0.84, 1.12, s * (h + 0.07)), B(0.13, 0.03, 0.03, X.steel, 0.02, 0.88, s * (h + 0.012), 0)));
     }
@@ -177,14 +216,14 @@ function factoryModels(T, kit) {
       twice(g, s => { g.add(rod(0.09, 0.09, 0.06, X.lamp, 1.9, 1.24, s * 0.2, 'x'), B(0.05, 0.14, 0.12, X.tail, -1.38, 1.1, s * 0.5));
         for (const x of [-1.3, 0.14]) g.add(B(0.08, 1.24, 0.08, m, x, 1.82, s * 0.62, 0.02)); const pane = B(1.36, 1.1, 0.02, X.pane, -0.58, 1.82, s * 0.62, 0); pane.castShadow = false; g.add(pane);
         const arc = (q, n) => Array.from({ length: n }, (_, i) => { const a = Math.PI * (0.94 - 0.8 * i / (n - 1)); return [-0.85 + q * Math.cos(a), 0.82 + q * Math.sin(a)]; }); g.add(plate([...arc(0.98, 12), ...arc(0.89, 12).reverse()], s > 0 ? 0.62 : -1.04, s > 0 ? 1.04 : -0.62, m, 0)); });
-      const pane = B(0.02, 1.1, 1.2, X.pane, 0.14, 1.82, 0, 0); pane.castShadow = false; g.add(pane, rod(0.06, 0.07, 0.62, X.black, 1.25, 1.68, 0.26), rod(0.08, 0.08, 0.18, X.steel, 1.25, 1.56, 0.26)); wheel(-0.06, 1.44); g.children.at(-1).position.z = 0;
+      const pane = B(0.02, 1.1, 1.2, X.pane, 0.14, 1.82, 0, 0); pane.castShadow = false; g.add(pane, rod(0.06, 0.07, 0.62, X.black, 1.25, 1.68, 0.26), rod(0.08, 0.08, 0.18, X.steel, 1.25, 1.56, 0.26)); panel(0.12, 0.13, 1.34, 0.6);
       return merge(g);
     }
     if (['garbage', 'mixer', 'tow'].includes(kind)) {
       const c = 1.42, b = S.belt, top = S.roof;
       shell([[L, b, 0.1], [c, b, 0.02], [c - 0.02, b - 0.06, 0.02], [-L + (kind === 'garbage' ? 0.6 : 0), b - 0.06, 0.03], ...(kind === 'garbage' ? [[-L + 0.6, 0.8], [-L, 0.8]] : [])]);
       walls([[c, b - 0.04], [L - 0.02, b - 0.04], [L - 0.14, top, 0.1], [c, top, 0.04]], [rect(c + 0.22, b + 0.1, L - 0.3, top - 0.14, 0.07)], [[c + 0.06, b + 0.03], [L - 0.12, b + 0.03], [L - 0.2, top - 0.08], [c + 0.06, top - 0.08]]);
-      screen([L - 0.07, b + 0.03], [L - 0.17, top - 0.04]); g.add(B(0.06, top - b, 2 * h - 0.2, m, c + 0.03, (top + b) / 2, 0, 0), B(0.06, 0.3, 1.1, X.black, L, 0.92, 0, 0)); wheel(L - 0.44, b + 0.14); lights(0.94); door(c + 0.1, 0.7, top - 0.08); door(L - 0.18, 0.95, b);
+      screen([L - 0.07, b + 0.03], [L - 0.17, top - 0.04]); g.add(B(0.06, top - b, 2 * h - 0.2, m, c + 0.03, (top + b) / 2, 0, 0), B(0.06, 0.3, 1.1, X.black, L, 0.92, 0, 0)); lights(0.94); door(c + 0.1, 0.7, top - 0.08); door(L - 0.18, 0.95, b);
       twice(g, s => g.add(B(0.1, 0.32, 0.14, X.black, L - 0.02, b + 0.5, s * (h + 0.09))));
       if (kind === 'garbage') {
         g.add(plate([[-2.18, 1.1, 0.03], [1.26, 1.1, 0.03], [1.26, 2.5, 0.16], [-2.18, 2.6, 0.06]], -h, h, m, 0.03), B(0.05, 1.2, 1.6, X.black, -2.2, 1.86, 0, 0));
@@ -205,7 +244,7 @@ function factoryModels(T, kit) {
       const c = kind === 'dump' ? 1.08 : 1.42, b = S.belt, top = S.roof;      // c: where the cab begins
       shell([[L, b, 0.1], [c, b, 0.02], [c - 0.02, b - 0.06, 0.02], [-L, b - 0.06, 0.03]]);
       walls([[c, b - 0.04], [L - 0.02, b - 0.04], [L - 0.14, top, 0.1], [c, top, 0.04]], [rect(c + 0.22, b + 0.1, L - 0.3, top - 0.14, 0.07)], [[c + 0.06, b + 0.03], [L - 0.12, b + 0.03], [L - 0.2, top - 0.08], [c + 0.06, top - 0.08]]);
-      screen([L - 0.07, b + 0.03], [L - 0.17, top - 0.04]); g.add(B(0.06, top - b, 2 * h - 0.2, m, c + 0.03, (top + b) / 2, 0, 0), B(0.06, 0.3, 1.1, X.black, L, 0.92, 0, 0)); wheel(L - 0.44, b + 0.14); lights(0.94); door(c + 0.1, 0.7, top - 0.08); door(L - 0.18, 0.95, b);
+      screen([L - 0.07, b + 0.03], [L - 0.17, top - 0.04]); g.add(B(0.06, top - b, 2 * h - 0.2, m, c + 0.03, (top + b) / 2, 0, 0), B(0.06, 0.3, 1.1, X.black, L, 0.92, 0, 0)); lights(0.94); door(c + 0.1, 0.7, top - 0.08); door(L - 0.18, 0.95, b);
       twice(g, s => g.add(B(0.1, 0.32, 0.14, X.black, L - 0.02, b + 0.5, s * (h + 0.09)), rod(0.06, 0.06, 1.25, X.steel, c - 0.1, b + 0.62, s * (h - 0.14))));
       if (kind === 'dump') {
         const bed = group(), all = g; { const g = bed;
@@ -223,13 +262,17 @@ function factoryModels(T, kit) {
     bumper();
     return merge(g);
   };
-  const chair = (m, q = 0.04) => group(B(0.42, 0.14, 0.48, m, 0.02, 0.07, 0, q), (() => { const o = B(0.13, 0.42, 0.48, m, -0.2, 0.27, 0, q); o.rotation.z = 0.12; return o; })(), B(0.09, 0.12, 0.26, m, -0.25, 0.53, 0, q));
-  /* Where the seats stand: up: on the upper floor. */
-  const seatPlaces = kind => { const S = FACTORY_BODY[kind], [dy, tall] = S.seat || (kind === 'car' ? [-0.06, 0.9] : [0.02, 1]); return (S.upper ? [S.belt, S.upper] : [S.belt]).flatMap((y, up) => S.seats.flatMap(x => [-0.38, 0.38].map(z => ({ x, y: y + dy, z, tall, up })))); };
+  /* A seat: tall: up to the top of the headrest; leg: its foot, down to the floor. */
+  const chair = (m, q = 0.04, tall = 0.7, leg = 0) => { const b = tall - 0.25, o = B(0.13, b + 0.04, 0.46, m, -0.2, 0.12 + b / 2, 0, q), g = group(B(0.42, 0.14, 0.46, m, 0.02, 0.07, 0, q), o, B(0.09, 0.12, 0.26, m, -0.21 - 0.06 * b, tall - 0.06, 0, q)); o.rotation.z = 0.12; if (leg > 0.02) g.add(B(0.3, leg, 0.34, X.black, 0, -leg / 2, 0, 0)); return g; };
+  /* Where the seats stand, on the floor: y: the lower edge of the cushion; head: where the headrest is; up: on the upper floor. */
+  const seatPlaces = kind => {
+    const S = FACTORY_BODY[kind], tall = S.tall || 0.8, low = S.belt + (S.head || 0.44) - tall, floor = S.floor || (S.y0 || 0.32) + 0.12;
+    return (S.upper ? [[low, floor], [S.upper + 0.14, S.upper]] : [[low, floor]]).flatMap(([y, f], up) => S.seats.flatMap(x => [-FA_SEAT, FA_SEAT].map(z => ({ x, y, z, up, tall: up ? 0.6 : tall, leg: y - f, head: -0.21 - 0.06 * ((up ? 0.6 : tall) - 0.25) }))));
+  };
   /* All seats, or only these. The upper floor of the double-decker comes with its seats, a piece with each group: before that the lower ones can be put in from above. */
   const seats = (kind, id, list = seatPlaces(kind)) => {
     const g = group(), S = FACTORY_BODY[kind];
-    for (const q of list) { const c = chair(color('seats', id), S.upper ? 0 : 0.04); c.scale.set(1, q.tall, kind === 'car' ? 0.95 : 1); c.position.set(q.x, q.y, q.z); g.add(c); }      // the many seats of the double-decker have plain edges, that keeps it light
+    for (const q of list) { const c = chair(color('seats', id), S.upper ? 0 : 0.04, q.tall, q.leg); c.position.set(q.x, q.y, q.z); g.add(c); }      // the many seats of the double-decker have plain edges, that keeps it light
     for (const s of [-1, 1]) for (const f of [-1, 1]) if (list.some(q => q.up && q.z * s > 0 && (q.x > 0 ? 1 : -1) === f)) g.add(B(2.85, 0.05, 0.8, X.grey, f * 1.43 - 0.13, S.upper - 0.01, s * 0.405, 0));
     return merge(g);
   };

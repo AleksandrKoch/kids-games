@@ -151,9 +151,9 @@ class Factory {
     return { root, up, fore, hand, tool: null, L, foot: 9, tip: 0, bend: -1, at: null };
   }
   /* What holds the seats: a rail with a pair of fingers over each headrest. xs: the seats along the rail, from its middle. */
-  makeHolder(xs) {
-    const { X, B, rod, group, merge } = this.F, a = Math.min(...xs) - 0.25, b = Math.max(...xs) - 0.25, finger = s => group(merge(group(...xs.map(x => B(0.1, 0.2, 0.05, X.black, x - 0.25, -FA_HOLD + 0.025, s * 0.165, 0.01))))), l = finger(-1), r = finger(1);
-    const g = group(merge(group(rod(0.06, 0.06, 0.8, X.steel, 0, -0.42, 0), B(b - a + 0.26, 0.09, 0.14, X.gold, (a + b) / 2, -0.83, 0, 0.02), ...xs.map(x => B(0.18, 0.13, 0.4, X.black, x - 0.25, -FA_HOLD + 0.07, 0, 0.03)))), l, r);
+  makeHolder(xs, head) {
+    const { X, B, rod, group, merge } = this.F, a = Math.min(...xs) + head, b = Math.max(...xs) + head, finger = s => group(merge(group(...xs.map(x => B(0.1, 0.2, 0.05, X.black, x + head, -FA_HOLD + 0.025, s * 0.165, 0.01))))), l = finger(-1), r = finger(1);
+    const g = group(merge(group(rod(0.06, 0.06, 0.8, X.steel, 0, -0.42, 0), B(b - a + 0.26, 0.09, 0.14, X.gold, (a + b) / 2, -0.83, 0, 0.02), ...xs.map(x => B(0.18, 0.13, 0.4, X.black, x + head, -FA_HOLD + 0.07, 0, 0.03)))), l, r);
     return { g, open: k => { l.position.z = -0.06 * k; r.position.z = 0.06 * k; } };
   }
   /* The tip of the hand goes to this point of the hall. */
@@ -269,7 +269,7 @@ class Factory {
     if (step === 'body') { o = F.body(id, X.primer); const l = FACTORY_BODY[id].long; a = [[l * 0.03, 1.0, 0], [l * 0.6, 3.6, 14], l > 5.3 ? 28 : l > 4.7 ? 23 : 19.5]; if (id === 'double') a[0][1] = 1.45; a[2] *= 0.6; a.push(330, 196); }
     else if (step === 'wheels') { o = F.wheel(id, 1); a = [[0, 0, 0], [1.6, 0.8, 7], 21]; }
     else if (step === 'paint') { const m = F.color('paint', id); o = group(rod(0.8, 0.66, 1.3, X.steel, 0, 0, 0), rod(0.84, 0.84, 0.1, X.grey, 0, 0.66, 0), rod(0.74, 0.74, 0.1, m, 0, 0.7, 0), B(0.34, 0.7, 0.1, m, 0.2, 0.42, 0.77, 0.05), B(0.26, 0.4, 0.1, m, -0.14, 0.54, 0.78, 0.05), rod(0.52, 0.5, 0.5, m, 0, -0.22, 0.34)); a = [[0, 0.02, 0], [0, 4, 6.2], 19]; }
-    else if (step === 'seats') { o = F.chair(F.color('seats', id)); o.rotation.y = -0.5; a = [[-0.02, 0.27, 0], [0, 1.2, 3], 18]; }
+    else if (step === 'seats') { o = F.chair(F.color('seats', id)); o.rotation.y = -0.5; a = [[-0.02, 0.32, 0], [0, 1.2, 3], 19]; }
     else if (step === 'side') { o = F.sticker(id, 1.5); a = [[0, 0, 0], [0.3, 0.2, 4], ['stripe', 'checks'].includes(id) ? 23 : 17]; }
     else { o = group(B(2.2, 0.12, 1.5, X.primer, 0, -0.07, 0, 0.05)); if (id !== 'plain') o.add(F.thing(id, 1.9)); o.rotation.y = -0.5; const t = FA_TALL[id]; a = t ? [[0, t * 0.43, 0], [0, 3, 8], Math.max(13, t * 11)] : [[0, 0.16, 0], [0, 3.4, 7.4], 16]; }
     return this.icons[key] = this.shot(o, ...a);
@@ -407,14 +407,14 @@ class Factory {
   /* Four arms come down from the ceiling (the owner's idea), which is never seen, and set the seats all at once: one each, in a bus three each; where there are only two seats, two arms come. The double-decker: first the lower floor, then the upper one. */
   workSeats(id, right, end) {
     const T = this.T, V = (x, y, z) => new T.Vector3(x, y, z), kind = this.state.have.body, S = FACTORY_BODY[kind], car = this.car, base = car.g.position.clone(), all = this.F.seatPlaces(kind), mid = (Math.max(...S.seats) + Math.min(...S.seats)) / 2, floors = S.upper && right ? [0, 1] : [0], lap = u => Math.max(0, Math.min(1, u));
-    const parts = right ? { come: 0.85, down: 0.6, open: 0.22, up: 0.4, leave: 0.55 } : { come: 0.85, shake: 0.75, leave: 0.7 }, names = Object.keys(parts), total = names.reduce((n, k) => n + parts[k], 0), late = 0.12;
+    const parts = right ? { come: 0.85, down: 0.7, open: 0.22, up: 0.4, leave: 0.55 } : { come: 0.85, shake: 0.75, leave: 0.7 }, names = Object.keys(parts), total = names.reduce((n, k) => n + parts[k], 0), late = 0.12;
     const round = () => {
       const floor = floors.shift(); if (floor === undefined) { FlatSound.stop('factory-arm'); this.hideCeiling(); if (right) { for (const o of [...loads]) this.dispose(o); this.fit('seats', id); } end(); return; }
       const jobs = this.ceiling.map(arm => {
         const { q } = arm, list = all.filter(p => p.up === floor && p.z * q.s > 0 && (S.seats.length === 1 ? q.x > 0 : (p.x - mid) * q.x > 0)); if (!list.length) return null;
-        const xs = list.map(p => p.x), x = (Math.max(...xs) + Math.min(...xs)) / 2, p = list[0], load = this.F.seats(kind, id, list), hold = this.makeHolder(xs.map(v => v - x)); car.g.add(load); loads.push(load); this.hall.add(hold.g); arm.tool = hold.g; arm.root.visible = true;
+        const xs = list.map(p => p.x), x = (Math.max(...xs) + Math.min(...xs)) / 2, p = list[0], load = this.F.seats(kind, id, list), hold = this.makeHolder(xs.map(v => v - x), p.head); car.g.add(load); loads.push(load); this.hall.add(hold.g); arm.tool = hold.g; arm.root.visible = true;
         arm.root.position.set(base.x + x + q.x * 0.75, 0, q.s * 1.35);
-        return { arm, load, hold, late: q.x > 0 ? 0 : late, hand: base.clone().add(V(x, p.y + 0.59 * p.tall + FA_HOLD, p.z)), over: S.roof - p.y + 0.3, done: {} };
+        return { arm, load, hold, late: q.x > 0 ? 0 : late, hand: base.clone().add(V(x, p.y + p.tall + FA_HOLD, p.z)), over: S.roof - p.y + 0.3, done: {} };
       }).filter(Boolean);
       const once = (j, k, f) => { if (!j.done[k]) { j.done[k] = true; f(); } };
       const step = (j, time) => {
