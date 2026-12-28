@@ -109,7 +109,7 @@ const Sound = {
     const me = this.speaking = {}, asked = Date.now();
     if (!after) this.hush();
     try {
-      const data = await this.voice(url);
+      const data = await this.voice(url).catch(() => this.voice(url.replace(/^voice-\w+/, 'voice')));      // a word the second voice has not: the first one says it
       if (!this.ctx || !this.volume) return;
       const sound = await new Promise((ok, no) => this.ctx.decodeAudioData(data.slice(0), ok, no));
       if ((!after && this.speaking !== me) || Date.now() - asked > 3000) return;      // too late to be about this touch
@@ -133,6 +133,32 @@ const Sound = {
       }
     }
     const o = c.createBufferSource(), g = c.createGain(); o.buffer = this.wrenchTune; o.playbackRate.value = rate; g.gain.value = 0.13; o.connect(g).connect(this.out); o.start();
+  },
+  /* Water: k is how hard it is hit. Two bursts of noise, the deep one first, then some drops that fall back. */
+  splash(k) {
+    if (!this.ready() || !this.volume || this.ctx.currentTime < (this.wetAt || 0)) return;
+    const c = this.ctx, t = c.currentTime, noise = this.wetNoise();
+    this.wetAt = t + 0.07;
+    for (const [type, from, to, at, len, gain] of [['lowpass', 900, 260, 0, 0.22 + 0.2 * k, 0.5], ['bandpass', 2600, 1100, 0.03, 0.35 + 0.5 * k, 0.26]]) {
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), r = 0.85 + Math.random() * 0.3;
+      s.buffer = noise; f.type = type; f.Q.value = 0.6; f.frequency.setValueAtTime(from * r, t + at); f.frequency.exponentialRampToValueAtTime(to * r, t + at + len);
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(Math.max(0.001, gain * k), t + at + 0.025); g.gain.exponentialRampToValueAtTime(0.0008, t + at + len);
+      s.connect(f).connect(g).connect(this.out); s.start(t + at, Math.random() * 1.2); s.stop(t + at + len + 0.02);
+    }
+    for (let i = 0; i < 2 + 4 * k; i++) { const q = 420 + Math.random() * 700; this.tone('sine', q, q * 1.9, 0.18 + Math.random() * 0.7, 0.05 + Math.random() * 0.05, 0.03 + 0.04 * k); }
+  },
+  wetNoise() { if (!this.wetBuffer) { const c = this.ctx, b = this.wetBuffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return this.wetBuffer; },
+  /* The rushing of moving water, 0..1; 0 ends it. */
+  waterLoop(k) {
+    if (!this.ready()) return;
+    const c = this.ctx, t = c.currentTime;
+    if (!this.rushing) {
+      if (!k) return;
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.wetNoise(); s.loop = true; f.type = 'bandpass'; f.Q.value = 0.5; g.gain.value = 0;
+      s.connect(f).connect(g).connect(this.out); s.start(); this.rushing = { s, f, g };
+    }
+    const r = this.rushing; r.g.gain.setTargetAtTime(k * 0.16, t, 0.09); r.f.frequency.setTargetAtTime(420 + 900 * k, t, 0.12);
+    if (!k) { r.s.stop(t + 0.6); this.rushing = null; }
   },
   drop() { this.tone('sine', 260, 720, 0, 0.13, 0.22); },          // fill: a drop of paint
   click() { this.tone('sine', 1100, 520, 0, 0.06, 0.2); },         // any button

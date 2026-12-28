@@ -13,8 +13,8 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const PUBLISHED = 1798485613;      // seconds, also from publish.sh: shown in the home menu
-    const VERSION = 'da5325f', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const PUBLISHED = 1798491219;      // seconds, also from publish.sh: shown in the home menu
+    const VERSION = '420b85c', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -60,46 +60,47 @@
     #start path { display: none; stroke: #fff; stroke-width: 15; }
     #start[data-n="3"] .n3, #start[data-n="2"] .n2, #start[data-n="1"] .n1 { display: block; }
   </style>
-  <link rel="preload" as="script" href="pictures.js?v=da5325f">
-  <link rel="preload" as="script" href="art-vehicles.js?v=da5325f">
-  <link rel="preload" as="script" href="art-animals.js?v=da5325f">
-  <link rel="preload" as="script" href="art-people.js?v=da5325f">
-  <link rel="preload" as="script" href="art-food.js?v=da5325f">
-  <link rel="preload" as="script" href="art-plants.js?v=da5325f">
-  <link rel="preload" as="script" href="art-buildings.js?v=da5325f">
-  <link rel="preload" as="script" href="art-places.js?v=da5325f">
-  <link rel="preload" as="script" href="art-cute.js?v=da5325f">
-  <link rel="preload" as="script" href="art-cars.js?v=da5325f">
-  <link rel="preload" as="script" href="sound.js?v=da5325f">
-  <link rel="preload" as="script" href="paint.js?v=da5325f">
-  <link rel="preload" as="script" href="puzzle.js?v=da5325f">
-  <link rel="preload" as="script" href="car.js?v=da5325f">
-  <link rel="preload" as="script" href="truck.js?v=da5325f">
-  <link rel="preload" as="script" href="bus.js?v=da5325f">
-  <link rel="preload" as="script" href="plane.js?v=da5325f">
-  <link rel="preload" as="script" href="house.js?v=da5325f">
-  <link rel="preload" as="script" href="apartment.js?v=da5325f">
-  <link rel="preload" as="script" href="steam.js?v=da5325f">
-  <link rel="preload" as="script" href="train.js?v=da5325f">
-  <link rel="preload" as="script" href="freight.js?v=da5325f">
-  <link rel="preload" as="script" href="yard.js?v=da5325f">
-  <link rel="preload" as="script" href="city.js?v=da5325f">
-  <link rel="preload" as="script" href="factory-cars.js?v=da5325f">
-  <link rel="preload" as="script" href="factory.js?v=da5325f">
-  <link rel="preload" as="script" href="build.js?v=da5325f">
-  <link rel="preload" as="script" href="drive.js?v=da5325f">
-  <link rel="preload" as="script" href="words.js?v=da5325f">
-  <link rel="preload" as="script" href="words-more.js?v=da5325f">
-  <link rel="preload" as="script" href="write.js?v=da5325f">
-  <link rel="preload" as="script" href="photos.js?v=da5325f">
-  <link rel="preload" as="script" href="stickers.js?v=da5325f">
-  <link rel="preload" as="script" href="numbers-art.js?v=da5325f">
-  <link rel="preload" as="script" href="numbers.js?v=da5325f">
-  <link rel="preload" as="script" href="app.js?v=da5325f">
+  <link rel="preload" as="script" href="pictures.js?v=420b85c">
+  <link rel="preload" as="script" href="art-vehicles.js?v=420b85c">
+  <link rel="preload" as="script" href="art-animals.js?v=420b85c">
+  <link rel="preload" as="script" href="art-people.js?v=420b85c">
+  <link rel="preload" as="script" href="art-food.js?v=420b85c">
+  <link rel="preload" as="script" href="art-plants.js?v=420b85c">
+  <link rel="preload" as="script" href="art-buildings.js?v=420b85c">
+  <link rel="preload" as="script" href="art-places.js?v=420b85c">
+  <link rel="preload" as="script" href="art-cute.js?v=420b85c">
+  <link rel="preload" as="script" href="art-cars.js?v=420b85c">
+  <link rel="preload" as="script" href="sound.js?v=420b85c">
+  <link rel="preload" as="script" href="paint.js?v=420b85c">
+  <link rel="preload" as="script" href="puzzle.js?v=420b85c">
+  <link rel="preload" as="script" href="car.js?v=420b85c">
+  <link rel="preload" as="script" href="truck.js?v=420b85c">
+  <link rel="preload" as="script" href="bus.js?v=420b85c">
+  <link rel="preload" as="script" href="plane.js?v=420b85c">
+  <link rel="preload" as="script" href="house.js?v=420b85c">
+  <link rel="preload" as="script" href="apartment.js?v=420b85c">
+  <link rel="preload" as="script" href="steam.js?v=420b85c">
+  <link rel="preload" as="script" href="train.js?v=420b85c">
+  <link rel="preload" as="script" href="freight.js?v=420b85c">
+  <link rel="preload" as="script" href="yard.js?v=420b85c">
+  <link rel="preload" as="script" href="city.js?v=420b85c">
+  <link rel="preload" as="script" href="factory-cars.js?v=420b85c">
+  <link rel="preload" as="script" href="factory.js?v=420b85c">
+  <link rel="preload" as="script" href="build.js?v=420b85c">
+  <link rel="preload" as="script" href="drive.js?v=420b85c">
+  <link rel="preload" as="script" href="words.js?v=420b85c">
+  <link rel="preload" as="script" href="words-more.js?v=420b85c">
+  <link rel="preload" as="script" href="write.js?v=420b85c">
+  <link rel="preload" as="script" href="photos.js?v=420b85c">
+  <link rel="preload" as="script" href="stickers.js?v=420b85c">
+  <link rel="preload" as="script" href="numbers-art.js?v=420b85c">
+  <link rel="preload" as="script" href="numbers.js?v=420b85c">
+  <link rel="preload" as="script" href="water.js?v=420b85c">
+  <link rel="preload" as="script" href="app.js?v=420b85c">
 </head>
 <body>
   <div id="start" data-n="3" role="img" aria-label="Loading"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="62" fill="#ffffff2e"/><path class="n3" d="M33 24q6-10 18-10 17 0 17 16 0 16-20 17 23 1 23 20 0 19-21 19-14 0-20-12"/><path class="n2" d="M32 32q2-18 19-18 18 0 18 17 0 10-11 22L32 85h38"/><path class="n1" d="M38 27l17-13v72"/></svg></div>
-  <link rel="stylesheet" href="app.css?v=da5325f">
+  <link rel="stylesheet" href="app.css?v=420b85c">
   <script>
     /* Loads the scripts named in the head, in their order, in three parts: 3, 2, 1. Each number stays long enough to be seen. */
     (async () => {
@@ -109,7 +110,7 @@
       for (const n of [3, 2, 1]) {
         start.dataset.n = n; await painted();
         await Promise.all([wait(350), ...files.splice(0, part).map(f => new Promise(r => {
-          const s = document.createElement('script'); s.async = false; s.onload = s.onerror = r; s.src = f.href; document.body.append(s);
+          const s = document.createElement('script'); s.async = false; s.onload = s.onerror = r; s.src = f.href + (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? '?' + Date.now() : '');      /* on the PC never an old one from the browser */ document.body.append(s);
         }))]);
       }
       await painted(); start.classList.add('off'); setTimeout(() => start.remove(), 300);
@@ -300,6 +301,16 @@
       <div id="dtune" hidden></div>
     </div>
   </main>
+  <main id="water" hidden>
+    <header>
+      <a class="btn" id="aback" href="#" aria-label="Back to the games"></a>
+      <h1>Water</h1>
+      <button class="btn" id="acolor" aria-label="Another color of the water"></button>
+      <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
+    </header>
+    <div id="adesk"><div id="atoys"></div><canvas id="acanvas"></canvas><div id="afront"></div></div>
+  </main>
+
   <main id="write" hidden>
     <header>
       <a class="btn" id="wback" href="#" aria-label="Back to the games"></a>

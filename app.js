@@ -1,6 +1,7 @@
 /* Screens, buttons, saving and voice. Addresses: "" home, #coloring categories,
    #<category> its pictures, #<picture> coloring it. Puzzles: #puzzle, #puzzle-<category>,
    #puzzle-<picture>; a puzzle game is saved in the same store under that name.
+   #water: water to splash with, no end, nothing is saved.
    #write: the writing game: words in a new random order every time, nothing is saved.
    #stickers: the groups of photos of the sticker game; #stickers-<group>: its photos; #stickers-<photo>: one of them, saved under this name.
    #drive: the driving game, saved as drive; #drive-car: the same from the parking lot of the factory (its car is saved as drive-car); #drive-tune: with sliders for the camera.
@@ -71,9 +72,26 @@ const Store = {
 
 /* ---------- voice ---------- */
 
-/* Recorded words, voice/<word>.mp3 (made with tools/record-voice.py). A new word cuts off the last
-   one; with `after` it waits for it to end. */
-const voiceFile = text => 'voice/' + text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.mp3';
+/* Recorded words, <folder of the voice>/<word>.mp3 (made with tools/record-voice.py). A new word cuts off the last
+   one; with `after` it waits for it to end. Who speaks is chosen in the home menu and kept on the device. */
+const FACE = (hair, more, shirt) => `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#22223b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${hair}<path d="M9 63q2-15 23-15t23 15z" fill="${shirt}"/><path d="M26 42h12v9q-6 5-12 0z" fill="#ffd2ad"/>
+  <path d="M17 24q0-14 15-14t15 14v6q0 16-15 16T17 30z" fill="#ffd2ad"/>${more}<path d="M26 37q6 5 12 0" fill="none"/></g><circle cx="26" cy="29" r="2.4"/><circle cx="38" cy="29" r="2.4"/></svg>`;
+const VOICES = {
+  michael: { name: 'Michael', folder: 'voice', art: FACE('', '<path d="M15 27Q11 5 32 5T49 27Q46 25 45 18Q32 21 22 16Q19 20 19 26Q17 28 15 27z" fill="#6f4024"/>', '#4dabf7') },
+  heart: { name: 'Heart', folder: 'voice-heart', art: FACE('<path d="M32 4Q9 4 10 30Q10 44 6 52Q18 56 24 48H40Q46 56 58 52Q54 44 54 30Q55 4 32 4z" fill="#b5532a"/>', '<path d="M16 28Q15 8 32 8T48 28Q40 26 34 15Q28 25 16 28z" fill="#b5532a"/><path d="M42 9l-7-4v9zM42 9l7-4v9z" fill="#ff5d8f"/>', '#ff8fb1') },
+};
+let speaker = 'michael';
+try { const v = localStorage.getItem('kids-game.voice'); if (Object.hasOwn(VOICES, v)) speaker = v; } catch (e) { /* private mode */ }
+const voiceButtons = () => `<div class="voices" role="group" aria-label="Voice">${Object.entries(VOICES).map(([id, v]) => `<button data-voice="${id}" aria-pressed="${id === speaker}" aria-label="Voice: ${v.name}">${v.art}<span>${v.name}</span></button>`).join('')}</div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-voice]');
+  if (!b) return;
+  speaker = b.dataset.voice;
+  try { localStorage.setItem('kids-game.voice', speaker); } catch (err) { /* private mode */ }
+  document.querySelectorAll('[data-voice]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  say('Great job!');      // so it is heard who speaks now
+});
+const voiceFile = text => VOICES[speaker].folder + '/' + text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.mp3';
 const say = (text, after = false) => Sound.speak(voiceFile(text), after);
 
 /* Everything with a word on it says the word when it is touched. */
@@ -155,6 +173,8 @@ addEventListener('click', e => {
 /* ---------- menus ---------- */
 
 const homeArt = {
+  water: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round"><path d="M112 98q-34-8-38-44 26 6 40 28-2-34 26-62 20 26 18 62 14-26 44-30-4 38-38 48z" fill="#8be4ff"/><g fill="#4fc3f7"><path d="M60 24q10 13 10 20a10 10 0 01-20 0q0-7 10-20zM236 14q11 14 11 22a11 11 0 01-22 0q0-8 11-22z"/></g>
+    <path d="M196 96q-2 34 32 34t36-28q0-10-9-12-7 9-20 9-8 0-16-10-18-4-23 7z" fill="#ffd23f"/><circle cx="214" cy="78" r="18" fill="#ffd23f"/><path d="M198 78l-16 3q0 8 9 8h9z" fill="#ff922b"/><circle cx="210" cy="74" r="2" fill="#22223b"/><path d="M14 118q22-20 45 0t45 0 45 0 45 0 45 0 47 0v62q0 12-12 12H26q-12 0-12-12z" fill="#38a3e8"/></g></svg>`,
   numbers: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round"><g transform="rotate(-5 110 100)"><path d="M22 34L8 48v120l14-14zM22 154L8 168h160l14-14zM182 154l-14 14" fill="#1b7a34"/><g font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="29" text-anchor="middle"><g><path d="M22 34h40v40h-40z" fill="#f0332b"/><path d="M62 34h40v40h-40z" fill="#25252c"/><path d="M102 34h40v40h-40z" fill="#f0332b"/><path d="M142 34h40v40h-40z" fill="#fff"/><path d="M22 74h40v40h-40z" fill="#f0332b"/><path d="M62 74h40v40h-40z" fill="#f0332b"/><path d="M102 74h40v40h-40z" fill="#fff"/><path d="M142 74h40v40h-40z" fill="#fff"/><path d="M22 114h40v40h-40z" fill="#25a244"/><path d="M62 114h40v40h-40z" fill="#25a244"/><path d="M102 114h40v40h-40z" fill="#fff"/><path d="M142 114h40v40h-40z" fill="#fff"/></g><g fill="#22223b" stroke="none"><text x="162" y="64">1</text><text x="122" y="104">1</text><text x="162" y="104">2</text><text x="122" y="144">3</text><text x="162" y="144">3</text></g></g></g>
     <circle cx="246" cy="42" r="25" fill="#f0332b"/><circle cx="246" cy="164" r="22" fill="#25a244"/><circle cx="240" cy="104" r="34" fill="#ffd11c"/></g><g font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="29" text-anchor="middle"><text x="246" y="52" fill="#fff">1</text><text x="240" y="119" font-size="44" fill="#22223b">2</text><text x="246" y="174" fill="#fff">3</text></g></svg>`,
   stickers: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round"><path d="M20 96L68 20l60 24-14 62z" fill="#ff9f43"/><path d="M128 44l44 40-22 60-36-38z" fill="#fff"/><path d="M20 96l94 10-34 72z" fill="#fff"/><path d="M114 106l36 38-20 40-50-6z" fill="#ff9f43"/></g>
@@ -197,7 +217,7 @@ const homeArt = {
 };
 
 function showHome() {
-  $('menu').innerHTML = `<div class="home">${volButton()}<h1>What shall we play?</h1><div class="modes">
+  $('menu').innerHTML = `<div class="home">${voiceButtons()}${volButton()}<h1>What shall we play?</h1><div class="modes">
     <a class="tile" href="#coloring">${homeArt.coloring}Coloring</a>
     <a class="tile" href="#puzzle">${homeArt.puzzle}Puzzle</a>
     <a class="tile" href="#build">${homeArt.build}Build</a>
@@ -207,7 +227,8 @@ function showHome() {
     <a class="tile" href="#drive">${homeArt.drive}Drive</a>
     <a class="tile" href="#write">${homeArt.write}Write</a>
     <a class="tile" href="#stickers">${homeArt.stickers}Stickers</a>
-    <a class="tile" href="#numbers">${homeArt.numbers}Color by number</a></div>
+    <a class="tile" href="#numbers">${homeArt.numbers}Color by number</a>
+    <a class="tile" href="#water">${homeArt.water}Water</a></div>
     <div class="about"><div class="kept-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="4" width="30" height="40" rx="6"/><path d="M16 24l6 6 11-12"/></svg>Works without internet</div><div>Version: ${PUBLISHED ? new Date(PUBLISHED * 1000).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'on this computer'}</div></div></div>`;
 }
 
@@ -896,6 +917,13 @@ async function openCubes(pic) {
 $('nback').innerHTML = ICON.back; $('nhelp').innerHTML = ICON.help; $('nhelp').onclick = () => numbering.help();
 onAgain('nagain', () => numbering.restart(), () => !numbering.busy);
 
+/* ---------- water ---------- */
+
+let wet = false;
+const splashing = new Water({ desk: $('adesk'), canvas: $('acanvas'), toys: $('atoys'), front: $('afront'), color: $('acolor') });
+$('aback').innerHTML = ICON.back;
+$('acolor').innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="#22223b" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5C16 8 19 11.4 19 15a7 7 0 01-14 0c0-3.600 3-7 7-12.500z"/></svg>';
+
 /* ---------- router ---------- */
 
 const route = () => location.hash.slice(1);
@@ -906,7 +934,7 @@ function go() {
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
   const make = /^build-(car|truck|bus|house|apartment|plane)$/.exec(r)?.[1];
-  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune|-car)?$/.test(r); $('drive').hidden = !road; $('factory').hidden = r !== 'factory'; $('write').hidden = r !== 'write'; const photo = PHOTOS.find(x => 'stickers-' + x.id === r), cube = CUBE_PICTURES.find(x => 'numbers-' + x.id === r); $('numbers').hidden = !cube; $('stickers').hidden = !photo; $('menu').hidden = !!photo || r === 'write' || !!p || !!make || r === 'railway' || r === 'factory' || town || road || !!cube;
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; $('water').hidden = r !== 'water'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune|-car)?$/.test(r); $('drive').hidden = !road; $('factory').hidden = r !== 'factory'; $('write').hidden = r !== 'write'; const photo = PHOTOS.find(x => 'stickers-' + x.id === r), cube = CUBE_PICTURES.find(x => 'numbers-' + x.id === r); $('numbers').hidden = !cube; $('stickers').hidden = !photo; $('menu').hidden = !!photo || r === 'write' || !!p || !!make || r === 'railway' || r === 'factory' || town || road || !!cube;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
@@ -918,11 +946,13 @@ function go() {
   if (cities && cities !== r) { cities = null; city.close(); }
   if (working && r !== 'factory') { working = false; factory.close(); }
   if (roads && roads !== r) { roads = null; driving.close(); }
+  if (wet && r !== 'water') { wet = false; splashing.close(); }
   if (words && r !== 'write') { words = false; writing.close(); Sound.hush(); }
   if (sheet && sheet.photo !== photo) { sheet = null; sticking.close(); Sound.hush(); }
   if (cubes && cubes.pic !== cube) { cubes = null; numbering.close(); Sound.hush(); }
   if (photo) { if (!sheet) openStickers(photo); return; }
   if (cube) { if (!cubes) openCubes(cube); return; }
+  if (r === 'water') { if (!wet) { wet = true; splashing.open(); } return; }
   if (r === 'write') { if (!words) { words = true; writing.open(); } return; }
   if (road) { if (!roads) openDrive(r); return; }
   if (r === 'railway') { if (!trains) openTrain(); return; }
