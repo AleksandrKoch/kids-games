@@ -89,6 +89,7 @@ function shapes(pic, colored) {
   let color = 'white';
   return pic.art.replace(/<!(\w+)>|<(path|circle|ellipse|rect)\b([^>]*)/g, (all, word, tag, rest) => {
     if (word) { color = word; return ''; }
+    if (rest.includes('stroke="@"')) return all.replace('@', colored ? PALETTE[color][1] : '#fff');      // a letter
     return !colored || rest.includes('fill=') ? all : `<${tag} fill="${PALETTE[color][1]}"${rest}`;
   });
 }

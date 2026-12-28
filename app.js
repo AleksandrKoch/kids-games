@@ -258,6 +258,9 @@ function showCategories(puzzle) {
   }).join('') + '</div>';
 }
 
+/* The sheet to color: the newer drawing of the picture if there is one, but what was begun on the older one keeps it until it is erased. */
+const lookOf = (p, rec) => p.look && !(rec?.ops?.length && rec.look !== 2) ? { ...p, art: p.look } : p;
+
 async function showPictures(cat) {
   const pics = PICTURES.filter(p => p.cat === cat.id);
   const saved = await Promise.all(pics.map(p => Store.get(p.id)));
@@ -265,7 +268,7 @@ async function showPictures(cat) {
   const colored = pics.filter((p, i) => saved[i]?.ops.length);
   const bin = (p, i) => saved[i]?.ops.length ? `<button class="btn bin" data-erase="${p.id}" aria-label="Erase ${p.name}">${ICON.clear}</button>` : '';
   $('menu').innerHTML = top_('#coloring', cat.name) + '<div class="grid">' +
-    pics.map((p, i) => `<div class="cell"><a class="tile sheet" href="#${p.id}"><img src="${saved[i]?.thumb || artUrl(p)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.done ? STAR : ''}</span></a>${bin(p, i)}</div>`).join('') +
+    pics.map((p, i) => `<div class="cell"><a class="tile sheet" href="#${p.id}"><img src="${saved[i]?.thumb || artUrl(lookOf(p))}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.done ? STAR : ''}</span></a>${bin(p, i)}</div>`).join('') +
     '<div class="tile sheet soon">Soon</div>'.repeat(Math.max(0, PER_CATEGORY - pics.length)) + '</div>';
   if (colored.length) $('menu').querySelector('.vol').insertAdjacentHTML('beforebegin', `<button class="btn" id="eraseall">${ICON.clear}Erase all</button>`);
   $('menu').onclick = e => {
@@ -493,7 +496,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { bui
 
 /* ---------- coloring, one picture ---------- */
 
-let pic = null, done = false, saveTimer = 0;
+let pic = null, done = false, saveTimer = 0, look = 1;      // look: 2 for the newer drawing
 const paint = new Paint($('stage'), changed => {
   // Undo is only dimmed: a button disabled under the finger never gets its pointerup on iPadOS
   $('undo').classList.toggle('off', !paint.ops.length); $('clear').disabled = !paint.ops.length;
@@ -505,7 +508,7 @@ function save() {
   clearTimeout(saveTimer); saveTimer = 0;
   if (!pic || !paint.ready) return;
   if (!paint.ops.length) done = false;
-  Store.put({ id: pic.id, ops: paint.ops.slice(), done, thumb: paint.ops.length ? paint.snapshot(480) : null });
+  Store.put({ id: pic.id, ops: paint.ops.slice(), done, look, thumb: paint.ops.length ? paint.snapshot(480) : null });
 }
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { paint.endRewind(); save(); } });
@@ -516,7 +519,7 @@ async function openPicture(p) {
   pic = p;
   $('picname').textContent = p.name;
   $('back').href = '#' + p.cat;
-  $('hint').src = artUrl(p, true);
+  $('hint').removeAttribute('src');
   if (paint.tool === 'eraser') choose({ tool: drawTool });
   const all = siblings(), i = all.indexOf(p);
   $('prev').disabled = i === 0; $('next').disabled = i === all.length - 1;
@@ -525,7 +528,9 @@ async function openPicture(p) {
   const rec = await Store.get(p.id);
   if (pic !== p) return;
   done = !!rec?.done;
-  await paint.load(p, rec?.ops);
+  const sheet = lookOf(p, rec); look = sheet === p ? 1 : 2;
+  $('hint').src = artUrl(sheet, true);
+  await paint.load(sheet, rec?.ops);
 }
 
 function step(d) {
@@ -602,7 +607,7 @@ addEventListener('keydown', e => {
 });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-$('clear').onclick = () => { paint.finishUndo(); if (paint.ops.length) ask('Erase the whole picture?', () => paint.clear()); };
+$('clear').onclick = () => { paint.finishUndo(); if (paint.ops.length) ask('Erase the whole picture?', () => { paint.clear(); if (look === 1 && pic.look) { save(); openPicture(pic); } }); };
 $('askno').onclick = () => $('ask').close();
 $('askyes').onclick = () => { $('ask').close(); onYes(); };
 
