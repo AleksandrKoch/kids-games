@@ -128,6 +128,7 @@ class Puzzle {
   }
 
   close() {
+    this.endHelp();
     this.token = null; this.busy = false;
     clearTimeout(this.timer); clearTimeout(this.hintTimer); cancelAnimationFrame(this.raf);
     this.drag = this.rolling = this.turning = this.quarter = this.sel = null; this.free.clear();
@@ -182,6 +183,7 @@ class Puzzle {
 
   start(level) {
     if (!this.image) return;
+    this.endHelp();
     const token = this.token;
     this.drag = this.rolling = this.turning = this.sel = this.quarter = null; for (const k of this.knobs) k.hidden = true; this.strip.innerHTML = '';
     clearTimeout(this.timer); clearTimeout(this.hintTimer);
@@ -269,6 +271,7 @@ class Puzzle {
   layout() {
     const b = this.rect(this.board);
     if (!b.w) return;
+    this.endHelp();
     this.geo = { bx: b.x, by: b.y, s: b.w / SHEET_W };
     Object.assign(this.full.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
     for (const p of this.pieces) if (p.where !== 'tray') this.show(p);
@@ -325,7 +328,7 @@ class Puzzle {
 
   down(e) {
     if (e.target.closest('header, #pthumb') || (e.pointerType === 'mouse' && e.button) || this.level == null) return;
-    e.preventDefault();
+    e.preventDefault(); this.endHelp();
     if (this.busy) { if (this.busy === 'look') this.scatter(); return; }
     if (this.full.className) { this.hint(false); return; }
     try { this.root.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
@@ -564,9 +567,41 @@ class Puzzle {
     this.hooks.save({ level: this.level, order: [...this.order], pieces: this.pieces.map(p => [p.where, p.x, p.y, turnDiff(p.r)]) });
   }
 
+  /* The help button (the owner's wish): the first piece on the strip that can be seen shows by itself where it belongs: it flies over its place, which glows, turns the right way up, goes in,
+     and flies back. The child does it then. Only a copy moves, nothing is saved; any touch ends it. With an empty strip it is a piece from the table. */
+  help() {
+    if (this.busy || this.level == null || this.helping || this.drag || this.turning || this.quarter) return;
+    this.hint(false);
+    const t = this.rect(this.strip), seen = d => { const b = this.rect(d), x = b.x + b.w / 2, y = b.y + b.h / 2; return d.firstChild && x > t.x && y > t.y && x < t.x + t.w && y < t.y + t.h; };
+    const slot = [...this.strip.children].find(seen), p = slot ? this.pieces[slot.dataset.i] : this.pieces.find(x => x.where === 'loose'); if (!p) return;
+    const { bx, by, s } = this.geo, make = (name, z) => { const c = document.createElement('canvas'); c.className = name; c.style.cssText = `width:${this.cell * PIECE_BOX}px;z-index:${z}`; this.layer.append(c); return { path: p.path, hx: p.hx, hy: p.hy, x: p.hx, y: p.hy, r: 0, k: 1, c }; };
+    const spot = make('piece spot', 860), g = make('piece up', 870), size = spot.c.width = spot.c.height = this.cell * PIECE_BOX, q = spot.c.getContext('2d');
+    q.translate(size / 2 - p.hx, size / 2 - p.hy); q.lineJoin = 'round'; q.fillStyle = 'rgba(255,210,63,.55)'; q.fill(p.path); q.strokeStyle = '#ffb300'; q.lineWidth = 12; q.stroke(p.path); this.show(spot);
+    this.drawPiece(g, true);
+    let from = { x: p.x, y: p.y, k: 1 };
+    if (slot) { const b = this.rect(slot); from = { x: (b.x + b.w / 2 - bx) / s, y: (b.y + b.h / 2 - by) / s, k: p.c.offsetWidth / (size * s) }; }
+    p.c.style.visibility = 'hidden';
+    const r = turnDiff(p.r), steps = [['go', 1000], ['turn', r ? 350 + 4 * Math.abs(r) : 0], ['in', 250], ['stay', 1100], ['back', 1000]], soft = k => k * k * (3 - 2 * k), t0 = performance.now();
+    const h = this.helping = { p, spot, g }; Sound.pick?.();
+    const go = now => {
+      if (this.helping !== h) return;
+      let ms = Math.max(0, now - t0), i = 0; while (i < steps.length && ms >= steps[i][1]) ms -= steps[i++][1];
+      if (i === steps.length) { this.endHelp(); return; }
+      const [name, len] = steps[i], k = soft(ms / len), fly = name === 'go' ? k : name === 'back' ? 1 - k : 1;
+      g.x = from.x + (p.hx - from.x) * fly; g.y = from.y + (p.hy - from.y) * fly - 0.25 * this.cell * Math.sin(Math.PI * fly);
+      g.r = name === 'go' ? r : name === 'turn' ? r * (1 - k) : name === 'back' ? r * k : 0;
+      const high = name === 'in' ? 1.12 - 0.12 * k : name === 'stay' ? 1 : 1.12; g.k = name === 'back' ? 1 + (from.k - 1) * k : from.k + (high - from.k) * fly;
+      if (name === 'stay' && !h.set) { h.set = true; g.c.classList.remove('up'); Sound.click(); }
+      this.show(g); requestAnimationFrame(go);
+    };
+    go(t0);
+  }
+  endHelp() { const h = this.helping; if (!h) return; this.helping = null; h.p.c.style.visibility = ''; for (const o of [h.spot, h.g]) { o.c.remove(); o.c.width = 0; } }
+
   /* The finished picture over the board for a few seconds. */
   hint(on = !this.full.className) {
     if (this.busy || this.level == null) return;
+    this.endHelp();
     clearTimeout(this.hintTimer);
     this.full.className = on ? 'show' : '';
     if (on) this.hintTimer = setTimeout(() => { this.full.className = ''; }, HINT_MS);

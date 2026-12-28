@@ -523,7 +523,7 @@ class Builder {
   }
   shake() { this.tween(0.35, t => { this.chassis.rotation.x = 0.012 * Math.sin(t * Math.PI * 5) * (1 - t); }, () => { this.chassis.rotation.x = 0; }); }
 
-  /* The light bulb, or a long rest: a hand shows one move, but leaves it to the child. */
+  /* The help button, or a long rest: a hand shows one move, but leaves it to the child. */
   hint() {
     if (this.phase !== 'build' || this.held || this.busy || this.finger !== null) return;
     const part = this.model.parts.find(p => this.left(p).length && !this.missing(p).length);

@@ -18,15 +18,7 @@ const ICON = {
   back: line('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
   undo: line('<path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 010 12h-3" transform="translate(0 -1.5)"/>'),
   clear: line('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
-  /* The sign "help" of American Sign Language, our own drawing from the math book. */
-  help: `<svg viewBox="-4 0 282 276" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <text x="137" y="66" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="92" font-weight="bold" fill="currentColor" stroke="none">help</text><g transform="translate(0 -42)">
-    <path fill="#fff" d="M270 235 H196 L150 262 L60 281 C46 279 42 287 52 292 C90 306 140 312 196 309 C222 304 232 284 264 280"/>
-    <path fill="#fff" d="M4 225 C44 227 62 212 78 196 C90 184 100 176 108 170 C119 154 122 140 121 124 C122 111 136 111 139 124 C143 140 142 154 139 167 H178 C191 170 191 187 182 191 C199 193 201 211 189 216 C200 221 198 237 187 241 C196 248 190 262 176 264 C166 272 150 270 138 270 C96 270 54 272 10 285"/>
-    <path d="M182 191 C168 191 154 196 143 203 M189 216 C172 216 156 222 143 231 M187 241 C172 243 158 246 146 252"/>
-    <path stroke-dasharray="13 14" stroke-width="6" d="M137 180 V238 L148 264"/>
-    <path fill="#fff" d="M208 254 C190 256 182 270 164 273 C142 275 122 280 119 290 C119 299 132 299 144 296 C164 292 184 292 206 289"/></g></svg>`,
-  hintbtn: line('<path d="M9 18h6M10 21.5h4M8.500 15C6.500 13.500 5 11.500 5 9a7 7 0 0114 0c0 2.500-1.500 4.500-3.500 6z"/>'),
+  help: 'help',      // the word itself (the owner's wish: the light bulb and the sign with the hand were not understood)
   prev: line('<path d="M15 5l-7 7 7 7"/>'), next: line('<path d="M9 5l7 7-7 7"/>'),
   /* How hard: steps going up. The round arrow (turn) always means: start over. */
   level: line('<path d="M3 20h18M5.500 20v-5h4.500v5M10 20v-9.500h4.500V20M14.500 20V5H19v15"/>'),
@@ -367,7 +359,7 @@ function showLevel() {
 }
 
 function askLevel() {
-  const playing = puzzle.level != null && !puzzle.busy;
+  const playing = puzzle.level != null && !puzzle.busy; puzzle.endHelp();
   $('levellist').innerHTML = LEVELS.map((l, i) => `<button data-level="${i}" aria-pressed="${i === puzzle.level}"><canvas aria-hidden="true"></canvas><span>${l.name}</span>${l.turn ? `<b>${ICON.turn}</b>` : ''}${game.wins.includes(i) ? STAR : ''}</button>`).join('');
   $('levelback').textContent = playing ? 'Keep playing' : 'Back';
   $('levels').showModal();
@@ -386,7 +378,7 @@ $('levelback').onclick = leaveLevels;
 $('levels').addEventListener('cancel', e => { e.preventDefault(); leaveLevels(); });
 const PIECE = line('<path d="M4 8h5c-1.800-4 5.800-4 4 0h5v5c4-1.800 4 5.800 0 4v4H4v-4.500c4 1.500 4-5.500 0-4z"/>');
 $('plevel').onclick = () => { if (puzzle.image && (!puzzle.busy || puzzle.busy === 'won')) askLevel(); };
-$('phint').innerHTML = ICON.hintbtn; $('phint').onclick = $('pthumb').onclick = () => puzzle.hint();
+$('phint').innerHTML = ICON.help; $('phint').onclick = () => puzzle.help(); $('pthumb').onclick = () => puzzle.hint();
 $('pleft').innerHTML = $('pright').innerHTML = ICON.turn; $('pback').innerHTML = ICON.back; $('pprev').innerHTML = ICON.prev; $('pnext').innerHTML = ICON.next;
 
 /* ---------- building a car ---------- */
@@ -450,7 +442,7 @@ async function openBuild(id) {
 const markColor = () => document.querySelectorAll('#bcolors button').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === builder.color));
 $('bcolors').innerHTML = COLORS.map(([n, c]) => `<button data-color="${c}" style="--c:${c}" aria-label="${n}"></button>`).join('');
 $('bcolors').onclick = e => { const b = e.target.closest('button'); if (b) { builder.setColor(b.dataset.color); markColor(); } };
-$('bback').innerHTML = ICON.back; $('blevel').innerHTML = ICON.level; $('bhint').innerHTML = ICON.hintbtn;
+$('bback').innerHTML = ICON.back; $('blevel').innerHTML = ICON.level; $('bhint').innerHTML = ICON.help;
 for (const k of ['roof', 'whole', 'night', 'horn', 'lights', 'radio', 'home', 'go', 'pedal', 'hand']) $('b' + k).innerHTML = BUILD_ICON[k];
 $('bhint').onclick = () => builder.hint();
 onAgain('bagain', () => builder.start(builder.level), () => builder.phase && !builder.busy);
@@ -563,7 +555,8 @@ for (const id of ['tools', 'colors']) $(id).addEventListener('click', e => {
 });
 choose({});
 
-for (const k of ['back', 'undo', 'clear', 'hintbtn', 'prev', 'next']) $(k).innerHTML = ICON[k];
+for (const k of ['back', 'undo', 'clear', 'prev', 'next']) $(k).innerHTML = ICON[k];
+$('hintbtn').innerHTML = ICON.help;
 $('done').innerHTML = ICON.done + '<span>All done</span>';
 /* Hint: the finished picture, very pale, under the child's own colors. Never saved with them. */
 function showHint(on) {
