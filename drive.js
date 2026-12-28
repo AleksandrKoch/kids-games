@@ -270,12 +270,18 @@ class Drive {
 
   setPhase(p) { this.phase = p; this.el.root.dataset.phase = p; this.idle = 0; this.el.again.hidden = p !== 'again'; if (p !== 'crash' && p !== 'again') this.el.boom.hidden = true; }
   setGo(on) { this.go = on; this.el.go.setAttribute('aria-pressed', on); this.el.stop.setAttribute('aria-pressed', !on); this.idle = 0; this.el.go.classList.remove('ready'); }
+  /* What the voice says: always why the car stops or goes (the owner's wish). Far from a crossing only Stop and Go. */
+  why(on, c = this.next()) {
+    const d = c.X - LINE - this.nose - this.s, light = c.kind === 'light';
+    if (this.turning || d > 16 || d < -3 || on !== this.legal(c)) return on ? 'Go' : 'Stop';
+    return light ? on ? 'Green light, go' : 'Red light, stop' : on ? 'No cars, go' : 'Stop sign, stop';
+  }
   press(on) {
     if (this.phase !== 'drive' || (on ? this.go : !this.go && !this.wish)) return;
     Sound.click(); this.wish = on; const c = this.next(), d = c.X - LINE - 0.6 - this.nose - this.s;
     // the autopilot does not go at a red light: it goes by itself when it is free
-    if (on && this.auto && !this.legal(c) && d < 1 && !this.turning) { this.held = true; this.on.say('Stop'); this.el.stop.classList.remove('nod'); void this.el.stop.offsetWidth; this.el.stop.classList.add('nod'); return; }
-    const was = this.go; this.held = false; this.setGo(on); if (on || was) this.on.say(on ? 'Go' : 'Stop');
+    if (on && this.auto && !this.legal(c) && d < 1 && !this.turning) { this.held = true; this.on.say(this.why(false)); this.el.stop.classList.remove('nod'); void this.el.stop.offsetWidth; this.el.stop.classList.add('nod'); return; }
+    const was = this.go; this.held = false; this.setGo(on); if (on || was) this.on.say(this.why(on));
     if (on) return;
     // at the right moment the car stops just at the line; else it brakes softly
     this.dec = !this.legal(c) && d > 2.2 && d < 13 ? Math.max(3, this.v * this.v / 2 / d) : 8;
@@ -291,10 +297,10 @@ class Drive {
   pilot(c) {
     if (!this.auto || this.phase !== 'drive' || this.turning) return;
     const d = c.X - LINE - 0.6 - this.nose - this.s;
-    if (this.legal(c)) { if (this.held) { this.held = false; if (this.wish) { this.setGo(true); this.on.say('Go'); } } return; }
+    if (this.legal(c)) { if (this.held) { this.held = false; if (this.wish) { this.setGo(true); this.on.say(this.why(true)); } } return; }
     if (this.go && d < this.v * this.v / 2 / 5.5 + 0.3) {
       if (d < -2.2) { c.clear = true; return; }      // already on the crossing: nobody else comes
-      this.held = true; this.setGo(false); this.on.say('Stop');
+      this.held = true; this.setGo(false); this.on.say(this.why(false));
     } else if (this.held && !this.go && this.v < 0.05 && d > 3) { this.held = false; this.setGo(true); }
     if (this.held) this.dec = Math.min(30, Math.max(2.5, this.v * this.v / 2 / Math.max(0.06, d)));
   }

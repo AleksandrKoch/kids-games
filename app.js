@@ -789,7 +789,7 @@ const driving = new Drive({ root: $('drive'), desk: $('ddesk'), canvas: $('dcanv
 async function openDrive(name) {
   $('dback').href = name === 'drive-car' ? '#factory' : '#';      // from the parking lot, and back to it
   roads = name; $('dtune').hidden = name !== 'drive-tune';
-  for (const w of ['Play more', 'Stop', 'Go', 'Turn left', 'Turn right', 'Crash', 'Start again']) Sound.voice(voiceFile(w)).catch(() => {});
+  for (const w of ['Play more', 'Stop', 'Go', 'Red light, stop', 'Green light, go', 'Stop sign, stop', 'No cars, go', 'Turn left', 'Turn right', 'Crash', 'Start again']) Sound.voice(voiceFile(w)).catch(() => {});
   const [rec, car, mine] = await Promise.all([Store.get('drive'), Store.get('build-car'), Store.get('drive-car')]);
   if (roads !== name) return;
   try { await driving.open(rec?.state, mine?.state ? { factory: mine.state } : car?.state); } catch (e) {
