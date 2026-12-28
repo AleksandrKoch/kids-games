@@ -331,7 +331,7 @@ const WORDS = (() => {
   function W0() { return O(-24, -40, '#d7efff', 20, 28) + O(14, -42, '#d7efff', 20, 28) + O(0, 6, y, 56, 38) + S('M-26-28Q-38 6-26 40L-8 44Q-20 6-8-32zM12-32Q0 6 12 44L28 38Q18 6 28-26z', I) + E(42, 0, 6); }
   function W1() { return M0(S('M-52-22L-62-66L-18-48z', '#ff8fb3')) + O(0, 0, p, 60, 54) + E(-24, -14, 7) + E(24, -14, 7) + O(0, 14, '#ff8fb3', 25, 18) + E(-9, 14, 5) + E(9, 14, 5) + smile(0, 38); }
   function W2() { return M0(O(-46, -42, gr, 30) + O(-46, -42, p, 17)) + O(0, 0, gr, 54, 50) + E(-20, -8, 7) + E(20, -8, 7) + O(0, 14, '#ff6b8b', 9, 7) + smile(0, 26); }
-  WORD_KIT = { I, r, o, y, g, dg, b, n, v, p, br, db, gr, lg, w, k, sk, tan, sky, NO, S, L, O, R, T, M, A, E, all, land, floor, smile, star, sun, cloud, heart, drop, tree, limb, head, P, GIRL, SIT, bust, hand, wheel };
+  WORD_KIT = { I, r, o, y, g, dg, b, n, v, p, br, db, gr, lg, w, k, sk, tan, sky, NO, S, L, O, R, T, M, A, E, all, land, floor, smile, star, sun, cloud, heart, drop, tree, flower, limb, head, P, GIRL, SIT, bust, hand, wheel };
   return W;
 })();
 /* A word's picture; `on` in its class makes the moving piece move. */

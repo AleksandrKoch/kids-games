@@ -21,7 +21,7 @@ const LETTERS = (() => {
     r: [32, 'M0 50L0 100', 'M0 99L0 74C0 56 18 46 34 54'], s: [42, 'M40 60C34 46 4 46 4 62C4 78 42 71 42 87C42 104 8 104 1 91'], t: [30, 'M14 14L14 100', 'M0 50L30 50'],
     u: [40, 'M0 50L0 78C0 104 40 104 40 78L40 50', 'M40 50L40 100'], v: [44, 'M0 50L22 100L44 50'], w: [60, 'M0 50L15 100L30 50L45 100L60 50'], x: [42, 'M0 50L42 100', 'M42 50L0 100'],
     y: [44, 'M0 50L22 100', 'M44 50L10 140'], z: [42, 'M0 50L41 50L0 100L42 100'],
-    T: [50, 'M25 0L25 100', 'M0 0L50 0'], V: [56, 'M0 0L28 100L56 0'], '-': [26, 'M0 74L26 74'],
+    T: [50, 'M25 0L25 100', 'M0 0L50 0'], V: [56, 'M0 0L28 100L56 0'], P: [44, 'M0 0L0 100', 'M0 0L18 0C52 0 52 54 18 54L0 54'], '-': [26, 'M0 74L26 74'],
   };
 })();
 const WRITE_COLORS = ['#ef3e36', '#2f7de0', '#2f9e44', '#e8590c', '#8a4fd3', '#d6336c', '#0c8599'];
@@ -74,7 +74,7 @@ class Write {
         return [list, x - gap];
       });
       for (const [list, x] of lines) for (const l of list) l.x += (wide - x) / 2;
-      const last = rows[rows.length - 1], up = /[bdfhkltTV]/.test(rows[0]) ? 0 : /[ij]/.test(rows[0]) ? 22 : 50, low = (rows.length - 1) * 150 + (/[gjpqy]/.test(last) ? 140 : 100);
+      const last = rows[rows.length - 1], up = /[bdfhkltTVP]/.test(rows[0]) ? 0 : /[ij]/.test(rows[0]) ? 22 : 50, low = (rows.length - 1) * 150 + (/[gjpqy]/.test(last) ? 140 : 100);
       // never bigger than this: a letter should be written with the hand, not with the whole arm
       const w = Math.max(wide + 60, 210), need = low - up + 40, h = Math.max(need, 150);
       return { letters: lines.flatMap(l => l[0]), rows, w, h, top: up - 20 - (h - need) / 2, left: (wide - w) / 2, scale: Math.min(this.el.desk.clientWidth / w, this.el.desk.clientHeight / h) };
