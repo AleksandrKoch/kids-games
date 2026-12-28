@@ -208,7 +208,7 @@ function showHome() {
     <a class="tile" href="#write">${homeArt.write}Write</a>
     <a class="tile" href="#stickers">${homeArt.stickers}Stickers</a>
     <a class="tile" href="#numbers">${homeArt.numbers}Color by number</a></div>
-    <div class="kept-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="4" width="30" height="40" rx="6"/><path d="M16 24l6 6 11-12"/></svg>Works without internet</div></div>`;
+    <div class="about"><div class="kept-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="4" width="30" height="40" rx="6"/><path d="M16 24l6 6 11-12"/></svg>Works without internet</div><div>Version: ${PUBLISHED ? new Date(PUBLISHED * 1000).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'on this computer'}</div></div></div>`;
 }
 
 const TRUCK_ART = `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
