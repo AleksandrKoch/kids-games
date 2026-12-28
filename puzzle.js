@@ -111,11 +111,16 @@ class Puzzle {
     this.close();
     const token = this.token = {};
     this.pic = pic;
-    this.full.src = artUrl(pic, true);
-    this.full.className = 'show';
+    this.full.className = '';
+    this.full.src = paintedUrl(pic);
     this.layout();
-    await this.full.decode().catch(() => {});
+    await this.full.decode().catch(() => {      // no internet and not on the device yet: the drawing is always there
+      if (token !== this.token) return;
+      this.full.src = artUrl(pic, true);
+      return this.full.decode().catch(() => {});
+    });
     if (token !== this.token) return;
+    this.full.className = 'show';
     const c = this.image = document.createElement('canvas');
     c.width = SHEET_W; c.height = SHEET_H;
     c.getContext('2d').drawImage(this.full, 0, 0, SHEET_W, SHEET_H);

@@ -306,7 +306,7 @@ async function showPuzzles(cat) {
   const begun = pics.filter((p, i) => saved[i]?.state?.pieces.some(x => x[0] !== 'tray'));      // only opened is not begun
   const bin = p => begun.includes(p) ? `<button class="btn bin" data-reset="${p.id}" aria-label="Start ${p.name} over">${ICON.clear}</button>` : '';
   $('menu').innerHTML = top_('#puzzle', cat.name) + '<div class="grid">' +
-    pics.map((p, i) => `<div class="cell"><a class="tile sheet" href="#puzzle-${p.id}"><img src="${artUrl(p, true)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins.length ? STAR : ''}</span></a>${bin(p)}</div>`).join('') + '</div>';
+    pics.map((p, i) => `<div class="cell"><a class="tile sheet" href="#puzzle-${p.id}"><img src="${paintedUrl(p, true)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins.length ? STAR : ''}</span></a>${bin(p)}</div>`).join('') + '</div>';
   if (begun.length) $('menu').querySelector('.vol').insertAdjacentHTML('beforebegin', `<button class="btn" id="resetall">${ICON.clear}Reset all</button>`);
   $('menu').onclick = e => {
     const b = e.target.closest('#resetall, [data-reset]');
@@ -331,7 +331,7 @@ const puzzle = new Puzzle({
     if (!game.wins.includes(level)) game.wins.push(level);
     Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state: null });
     say('Great job!');
-    party('Great job!', artUrl(game.pic, true), 'Play again', () => { puzzle.start(level); showLevel(); }, 'More puzzles', () => { location.hash = 'puzzle-' + game.pic.cat; });
+    party('Great job!', paintedUrl(game.pic), 'Play again', () => { puzzle.start(level); showLevel(); }, 'More puzzles', () => { location.hash = 'puzzle-' + game.pic.cat; });
   },
 });
 
@@ -339,7 +339,7 @@ async function openPuzzle(p) {
   const g = game = { pic: p, wins: [] }, all = PICTURES.filter(x => x.cat === p.cat), i = all.indexOf(p);
   $('pname').textContent = p.name;
   $('pback').href = '#puzzle-' + p.cat;
-  $('pthumb').src = artUrl(p, true);
+  $('pthumb').src = paintedUrl(p, true);
   $('pprev').disabled = !i; $('pnext').disabled = i === all.length - 1;
   $('pprev').onclick = () => { say(all[i - 1].name); location.hash = 'puzzle-' + all[i - 1].id; };
   $('pnext').onclick = () => { say(all[i + 1].name); location.hash = 'puzzle-' + all[i + 1].id; };

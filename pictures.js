@@ -98,6 +98,8 @@ function artSvg(pic, colored) {
     `<g fill="#fff" stroke="#000" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">${shapes(pic, colored)}</g></svg>`;
 }
 const artUrl = (pic, colored = false) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(artSvg(pic, colored));
+/* the painted picture of the puzzle (tools/painter): 1600 x 1200, the small one 480 x 360 */
+const paintedUrl = (pic, small = false) => `puzzles/${pic.id}${small ? '-small' : ''}.webp`;
 
 /* ---------- helpers for the art-*.js files ---------- */
 
