@@ -8,6 +8,7 @@ const LEVELS = [
   { cols: 4, rows: 3, turn: true, name: '12 turned pieces' },
   { cols: 8, rows: 6, turn: true, name: '48 turned pieces' },
 ];
+const FIRST_LEVEL = 2;    // a new puzzle begins with it by itself (the owner's wish: the choice confused the child); the button changes it
 const TURN_STEP = 5;      // degrees: a piece turns in small steps
 const SPIN = 120;         // degrees a second while a round button is held
 const HOLD_MS = 250;      // a shorter press is a tap: on to the next right angle
@@ -22,6 +23,67 @@ const CUT_MS = 1000;      // then cut into pieces but still together
 const HINT_MS = 3000;     // the hint is shown this long
 
 const turnDiff = a => ((a % 360) + 540) % 360 - 180;   // -180..180
+
+/* The cut depends only on the picture and the level, so a saved game fits again. */
+function jigsaw(id, level) {
+  const { cols, rows } = LEVELS[level], cell = SHEET_W / cols, out = [];
+  let seed = cols;
+  for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, off = () => (rnd() - 0.5) * 0.07;
+
+  /* An edge from corner (x, y), going right or down: ten points of three curves, with a tab. */
+  const edge = (x, y, down, flat) => {
+    const side = rnd() < 0.5 ? 1 : -1, t = 0.1, a = off(), b = off(), c = off(), d = off(), e = off();
+    const pts = [[0, 0], [0.2, a], [0.5 + b + d, -t + c], [0.5 - t + b, t + c], [0.5 - 2 * t + b - d, 3 * t + c],
+      [0.5 + 2 * t + b - d, 3 * t + c], [0.5 + t + b, t + c], [0.5 + b + d, -t + c], [0.8, e], [1, 0]];
+    return pts.map(([u, v]) => { v = flat ? 0 : v * side; return down ? [x + v * cell, y + u * cell] : [x + u * cell, y + v * cell]; });
+  };
+  const across = [], along = [];
+  for (let r = 0; r <= rows; r++) across.push([...Array(cols).keys()].map(c => edge(c * cell, r * cell, false, r === 0 || r === rows)));
+  for (let r = 0; r < rows; r++) along.push([...Array(cols + 1).keys()].map(c => edge(c * cell, r * cell, true, c === 0 || c === cols)));
+
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const path = new Path2D(), sides = [across[r][c], along[r][c + 1], [...across[r + 1][c]].reverse(), [...along[r][c]].reverse()];
+    path.moveTo(...sides[0][0]);
+    for (const s of sides) for (const k of [1, 4, 7]) path.bezierCurveTo(...s[k], ...s[k + 1], ...s[k + 2]);
+    path.closePath();
+    out.push({ path, hx: (c + 0.5) * cell, hy: (r + 0.5) * cell });
+  }
+  return out;
+}
+
+/* The choice of the level (the owner's wish): each picture falls apart into its real pieces and comes together again, over and over; where pieces are turned, they turn too.
+   shows: [{ canvas, level }], image: the finished picture. Returns what ends it. */
+const DEMO = { whole: 0.9, apart: 0.8, lie: 0.7, join: 1.5, wait: 0.6 };      // seconds
+function levelDemo(shows, image, id) {
+  const K = 0.76, still = matchMedia('(prefers-reduced-motion: reduce)').matches, total = Object.values(DEMO).reduce((a, b) => a + b), soft = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const list = shows.map(({ canvas, level }) => {
+    const L = LEVELS[level], w = canvas.width = Math.round((canvas.clientWidth || 300) * Math.min(2, devicePixelRatio || 1)), h = canvas.height = Math.round(w * SHEET_H / SHEET_W), s = w * K / SHEET_W, box = Math.ceil(SHEET_W / L.cols * PIECE_BOX * s), cuts = jigsaw(id, level), n = cuts.length;
+    // every piece is drawn once, each on its own canvas: old Safari showed only the first one of a common sheet
+    const pieces = cuts.map(({ path, hx, hy }, i) => {
+const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = box; g.translate(box / 2 - hx * s, box / 2 - hy * s); g.scale(s, s);
+      g.save(); g.clip(path); g.drawImage(image, 0, 0); g.restore(); g.strokeStyle = '#fff'; g.lineWidth = 1.6 / s * w / 600; g.lineJoin = 'round'; g.stroke(path);
+      const x = hx - SHEET_W / 2, y = hy - SHEET_H / 2, a = i * 2.4, j = 0.07 * SHEET_W / L.cols;
+      return { c, x, y, fx: x * 1.27 + j * Math.cos(a), fy: y * 1.27 + j * Math.sin(a), turn: L.turn ? [90, -90, 180][(i * 7 + (i >> 2)) % 3] * Math.PI / 180 : 0, late: (i * 5 % n) / n };
+    });
+    return { g: canvas.getContext('2d'), w, h, s, box, pieces };
+  });
+  const draw = t => {
+    let gone, back = 0;      // how far apart; then, while they come back
+    if ((t -= DEMO.whole) < 0) gone = 0; else if (t < DEMO.apart) gone = t / DEMO.apart; else { gone = 1; back = Math.max(0, t - DEMO.apart - DEMO.lie) / DEMO.join; }
+    for (const { g, w, h, s, box, pieces } of list) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+      for (const p of pieces) {
+        const b = back * 1.35 - 0.35 * p.late, out = soft(gone) * (1 - soft(p.turn ? (b - 0.4) / 0.6 : b)), spin = p.turn * soft(gone) * (1 - soft(b / 0.55));      // a turned piece first turns the right way up, then it goes to its place
+        g.setTransform(1, 0, 0, 1, w / 2 + (p.x + (p.fx - p.x) * out) * s, h / 2 + (p.y + (p.fy - p.y) * out) * s); g.rotate(spin); g.drawImage(p.c, -box / 2, -box / 2);
+      }
+    }
+  };
+  if (still) { draw(DEMO.whole + DEMO.apart + 0.1); return () => {}; }
+  const t0 = performance.now(); let raf, end = false;
+  const step = now => { if (end) return; draw(Math.max(0, now - t0) / 1000 % total); raf = requestAnimationFrame(step); }; step(t0);
+  return () => { end = true; cancelAnimationFrame(raf); for (const l of list) for (const p of l.pieces) p.c.width = 0; };
+}
 
 class Puzzle {
   /* parts: root, board, cuts (canvas), strip, roll (its scroll bar), tray, layer, full (img), knobs (left, right); hooks: save, win */
@@ -75,33 +137,12 @@ class Puzzle {
     this.cuts.getContext('2d').clearRect(0, 0, SHEET_W, SHEET_H);
   }
 
-  /* The cut depends only on the picture and the level, so a saved game fits again. */
   build(level) {
-    const { cols, rows } = LEVELS[level], cell = this.cell = SHEET_W / cols;
+    this.cell = SHEET_W / LEVELS[level].cols;
     this.level = level;
     for (const p of this.pieces) { p.c.remove(); p.c.width = 0; }
-    let seed = cols;
-    for (const ch of this.pic.id) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
-    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, off = () => (rnd() - 0.5) * 0.07;
-
-    /* An edge from corner (x, y), going right or down: ten points of three curves, with a tab. */
-    const edge = (x, y, down, flat) => {
-      const side = rnd() < 0.5 ? 1 : -1, t = 0.1, a = off(), b = off(), c = off(), d = off(), e = off();
-      const pts = [[0, 0], [0.2, a], [0.5 + b + d, -t + c], [0.5 - t + b, t + c], [0.5 - 2 * t + b - d, 3 * t + c],
-        [0.5 + 2 * t + b - d, 3 * t + c], [0.5 + t + b, t + c], [0.5 + b + d, -t + c], [0.8, e], [1, 0]];
-      return pts.map(([u, v]) => { v = flat ? 0 : v * side; return down ? [x + v * cell, y + u * cell] : [x + u * cell, y + v * cell]; });
-    };
-    const across = [], along = [];
-    for (let r = 0; r <= rows; r++) across.push([...Array(cols).keys()].map(c => edge(c * cell, r * cell, false, r === 0 || r === rows)));
-    for (let r = 0; r < rows; r++) along.push([...Array(cols + 1).keys()].map(c => edge(c * cell, r * cell, true, c === 0 || c === cols)));
-
     this.pieces = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const path = new Path2D(), sides = [across[r][c], along[r][c + 1], [...across[r + 1][c]].reverse(), [...along[r][c]].reverse()];
-      path.moveTo(...sides[0][0]);
-      for (const s of sides) for (const k of [1, 4, 7]) path.bezierCurveTo(...s[k], ...s[k + 1], ...s[k + 2]);
-      path.closePath();
-      const hx = (c + 0.5) * cell, hy = (r + 0.5) * cell;
+    for (const { path, hx, hy } of jigsaw(this.pic.id, level)) {
       const p = { i: this.pieces.length, path, hx, hy, x: hx, y: hy, r: 0, raw: 0, k: 1, where: 'set', c: document.createElement('canvas') };
       p.c.className = 'piece';
       this.drawPiece(p, false);

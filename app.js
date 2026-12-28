@@ -308,7 +308,7 @@ async function showPuzzles(cat) {
   const pics = PICTURES.filter(p => p.cat === cat.id);
   const saved = await Promise.all(pics.map(p => Store.get('puzzle-' + p.id)));
   if (route() !== 'puzzle-' + cat.id) return;
-  const begun = pics.filter((p, i) => saved[i]?.state);
+  const begun = pics.filter((p, i) => saved[i]?.state?.pieces.some(x => x[0] !== 'tray'));      // only opened is not begun
   const bin = p => begun.includes(p) ? `<button class="btn bin" data-reset="${p.id}" aria-label="Start ${p.name} over">${ICON.clear}</button>` : '';
   $('menu').innerHTML = top_('#puzzle', cat.name) + '<div class="grid">' +
     pics.map((p, i) => `<div class="cell"><a class="tile sheet" href="#puzzle-${p.id}"><img src="${artUrl(p, true)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins.length ? STAR : ''}</span></a>${bin(p)}</div>`).join('') + '</div>';
@@ -336,7 +336,7 @@ const puzzle = new Puzzle({
     if (!game.wins.includes(level)) game.wins.push(level);
     Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state: null });
     say('Great job!');
-    party('Great job!', artUrl(game.pic, true), 'Play again', askLevel, 'More puzzles', () => { location.hash = 'puzzle-' + game.pic.cat; });
+    party('Great job!', artUrl(game.pic, true), 'Play again', () => { puzzle.start(level); showLevel(); }, 'More puzzles', () => { location.hash = 'puzzle-' + game.pic.cat; });
   },
 });
 
@@ -355,7 +355,7 @@ async function openPuzzle(p) {
   await puzzle.open(p, rec?.state);
   if (game !== g) return;
   showLevel(); showPuzzleAgain();
-  if (!rec?.state) askLevel();
+  if (!rec?.state) { puzzle.start(FIRST_LEVEL); showLevel(); }
 }
 
 const showPuzzleAgain = () => again('pagain', puzzle.pieces.some(p => p.where !== 'tray'));
@@ -367,17 +367,14 @@ function showLevel() {
 }
 
 function askLevel() {
-  const url = artUrl(game.pic, true), playing = puzzle.level != null && !puzzle.busy;
-  $('levellist').innerHTML = LEVELS.map((l, i) => {
-    let d = '';
-    for (let x = 1; x < l.cols; x++) d += `M${160 * x / l.cols} 0V120`;
-    for (let y = 1; y < l.rows; y++) d += `M0 ${120 * y / l.rows}H160`;
-    return `<button data-level="${i}"><svg viewBox="0 0 160 120" aria-hidden="true"><image href="${url}" width="160" height="120"/><path d="${d}" stroke="#fff" stroke-width="2.500"/></svg>` +
-      `<span>${l.name}</span>${l.turn ? `<b>${ICON.turn}</b>` : ''}${game.wins.includes(i) ? STAR : ''}</button>`;
-  }).join('');
+  const playing = puzzle.level != null && !puzzle.busy;
+  $('levellist').innerHTML = LEVELS.map((l, i) => `<button data-level="${i}" aria-pressed="${i === puzzle.level}"><canvas aria-hidden="true"></canvas><span>${l.name}</span>${l.turn ? `<b>${ICON.turn}</b>` : ''}${game.wins.includes(i) ? STAR : ''}</button>`).join('');
   $('levelback').textContent = playing ? 'Keep playing' : 'Back';
   $('levels').showModal();
+  endDemo?.(); endDemo = levelDemo([...document.querySelectorAll('#levellist canvas')].map((canvas, level) => ({ canvas, level })), puzzle.image, game.pic.id);
 }
+let endDemo = null;
+$('levels').addEventListener('close', () => { endDemo?.(); endDemo = null; });
 $('levellist').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
