@@ -3,11 +3,10 @@
 
 const FACTORY_STEPS = ['body', 'wheels', 'seats', 'top', 'paint', 'side'];      // the roof before the paint (the owner's wish); the seats before the roof, they come in from above
 const FACTORY_SAVED = ['body', 'wheels', 'paint', 'seats', 'side', 'top'];      // the order in which a finished vehicle is saved: never change it
-const FACTORY_LEVELS = [
-  { name: '5 parts', steps: FACTORY_STEPS.filter(s => s !== 'seats'), show: 4 },
-  { name: '6 parts', steps: FACTORY_STEPS, show: 5 },
-  { name: 'Free play', steps: FACTORY_STEPS, show: 99, free: true },
-];
+const FACTORY_LEVELS = {      // the numbers are saved; 0 was "5 parts", which the owner took out
+  1: { name: '6 parts', steps: FACTORY_STEPS, show: 5 },
+  2: { name: 'Free play', steps: FACTORY_STEPS, show: 99, free: true },
+};
 const FA_LOT = 9, FA_ROW = 3;                       // so many vehicles stand on one parking lot, in rows of three
 const FA_GAP = 10, FA_BELT = 0.5;                   // from station to station, and how high the conveyor is
 const FA_ALIKE = {                                  // what is easily mistaken: at 6 parts one of these is always among the choices
@@ -20,6 +19,11 @@ const FA_ALIKE = {                                  // what is easily mistaken: 
 };
 
 const FA_TALL = { cone: 1.4, dino: 1.1, pizza: 1.15, rocket: 1.05, dish: 1.15, duck: 0.85, gift: 0.9, propeller: 0.7 };      // how far these stick up from the roof
+/* The station of the wheels. The robots in the order of the wheels: s: near (1) or far side, x: front (1) or rear. Where they stand (foot, out), and the hatches with the wheels (hatch, row). */
+const FA_WHEEL = { robots: [{ x: -1, s: 1 }, { x: -1, s: -1 }, { x: 1, s: 1 }, { x: 1, s: -1 }], foot: 3.6, out: 3.05, hatch: 1, row: 2.75 };
+
+const FA_HOLD = 1;                                  // from the hand of an arm at the ceiling down to the headrest
+
 /* A new order: mostly a vehicle that everybody knows, else anything. last: the order before, it does not come twice in a row. */
 function factoryOrder(last) {
   const pick = list => list[Math.floor(Math.random() * list.length)], all = s => Object.keys(FACTORY[s]);
@@ -106,13 +110,23 @@ class Factory {
       const x = i * FA_GAP;
       for (const d of [-3.3, 3.3]) still.add(B(2.5, 2, 0.1, X.white, x + d, 3.6, -5.58, 0), B(2.3, 1.8, 0.1, sky, x + d, 3.6, -5.54, 0), B(0.08, 1.8, 0.12, X.white, x + d, 3.6, -5.52, 0));
       still.add(B(1.5, 1.6, 0.8, [X.blue, X.red, X.leaf, X.orange, X.pink, X.gold][i], x + 3.6, 0.8, -5.1), B(1.3, 0.08, 0.05, X.white, x + 3.6, 1.1, -4.68, 0), B(1.3, 0.08, 0.05, X.white, x + 3.6, 0.6, -4.68, 0));
+      if (FACTORY_STEPS[i] === 'wheels') {      // four robots, one for each wheel, and the hatches out of which the wheels rise
+        for (const q of FA_WHEEL.robots) still.add(B(2, 0.05, 0.62, side, x + q.x * FA_WHEEL.hatch, 0.02, q.s * FA_WHEEL.row, 0.02), B(1.84, 0.07, 0.44, X.black, x + q.x * FA_WHEEL.hatch, 0.02, q.s * FA_WHEEL.row, 0), rod(0.52, 0.6, 0.22, X.black, x + q.x * FA_WHEEL.foot, 0.11, q.s * FA_WHEEL.out), rod(0.3, 0.4, 0.8, side, x + q.x * FA_WHEEL.foot, 0.6, q.s * FA_WHEEL.out));
+        continue;
+      }
+      if (FACTORY_STEPS[i] === 'seats') continue;      // its arms come from the ceiling
       still.add(B(1.7, 0.95, 1.2, X.primer, x - 3.1, 0.475, -3.1), B(1.8, 0.08, 1.3, X.grey, x - 3.1, 0.98, -3.1, 0.02));      // the table from which the arm takes the parts
+      if (FACTORY_STEPS[i] === 'side') {      // the printer of the stickers: they fly by themselves
+        still.add(B(1.3, 0.62, 0.9, X.white, x - 3.1, 1.33, -3.1, 0.08), B(0.9, 0.06, 0.5, X.black, x - 3.1, 1.65, -3.1, 0)); [X.red, X.gold, X.leaf, X.blue].forEach((m, k) => still.add(B(0.16, 0.16, 0.03, m, x - 3.46 + k * 0.24, 1.3, -2.64, 0.02))); continue;
+      }
       still.add(rod(0.75, 0.85, 0.3, X.black, x, 0.15, -3.4), rod(0.5, 0.6, 0.9, side, x, 0.75, -3.4));
     }
     // both ends: gates into the dark
     for (const [x, m] of [[-FA_GAP * 0.72, X.black], [(n - 1) * FA_GAP + FA_GAP * 0.78, X.black]]) still.add(B(0.5, 3.6, 0.6, side, x, 1.8, -1.9), B(0.5, 3.6, 0.6, side, x, 1.8, 1.9), B(0.5, 0.7, 4.4, side, x, 3.7, 0));
     const all = merge(still); all.children.forEach(o => { if (o.material === wall || o.material === wall2) o.castShadow = false; }); g.add(all);
-    this.arms = FACTORY_STEPS.map((_, i) => { const a = this.makeArm(); a.root.position.set(i * FA_GAP, 0, -3.4); g.add(a.root); return a; });
+    this.arms = FACTORY_STEPS.map((s, i) => { if (s === 'wheels' || s === 'seats' || s === 'side') return null; const a = this.makeArm(); a.root.position.set(i * FA_GAP, 0, -3.4); g.add(a.root); return a; });
+    this.wheelArms = FA_WHEEL.robots.map(q => { const a = this.makeWrench(q), x0 = FACTORY_STEPS.indexOf('wheels') * FA_GAP; a.root.position.set(x0 + q.x * FA_WHEEL.foot, 0, q.s * FA_WHEEL.out); a.rest = new T.Vector3(x0 + q.x * 2.75, 2.0, q.s * 3.95); g.add(a.root, a.tool); return a; });
+    this.ceiling = FA_WHEEL.robots.map(q => { const a = this.makeHanging(); a.q = q; a.root.visible = false; g.add(a.root); return a; });
     return g;
   }
   /* The robot arm: turns on its foot, two links, a hand that always hangs down. */
@@ -122,10 +136,30 @@ class Factory {
     up.position.y = 1.35; fore.position.z = L; hand.position.z = L; root.add(up); up.add(fore); fore.add(hand);
     const a = { root, up, fore, hand, L, at: null }; return a;
   }
+  /* The small robot at a wheel: two links and a wrench, which always points at the vehicle. s: 1 on the near side, -1 on the far side. */
+  makeWrench({ s }) {
+    const { X, B, rod, ball, group, merge } = this.F, paint = this.armPaint, L = 1.8, root = group(), up = group(merge(group(B(0.24, 0.24, L, paint, 0, 0, L / 2, 0.06), rod(0.24, 0.24, 0.4, X.black, 0, 0, 0, 'x'), B(0.25, 0.07, 0.8, X.black, 0, 0.11, L / 2)))), fore = group(merge(group(B(0.19, 0.19, L, paint, 0, 0, L / 2, 0.05), rod(0.2, 0.2, 0.34, X.black, 0, 0, 0, 'x')))), hand = group(merge(group(ball(0.17, X.black, 0, 0, 0))));
+    up.position.y = 1.15; fore.position.z = L; hand.position.z = L; root.add(up); up.add(fore); fore.add(hand);
+    const spin = group(merge(group(rod(0.07, 0.07, 0.24, X.steel, 0, 0, -0.5, 'z'), rod(0.23, 0.23, 0.05, X.black, 0, 0, -0.62, 'z'), ...[0, 1, 2, 3, 4].map(i => rod(0.05, 0.05, 0.11, i ? X.steel : X.gold, 0.16 * Math.cos(i * Math.PI * 0.4), 0.16 * Math.sin(i * Math.PI * 0.4), -0.675, 'z')))));
+    const tool = group(merge(group(rod(0.19, 0.16, 0.36, X.gold, 0, 0, -0.18, 'z'), rod(0.12, 0.12, 0.1, X.black, 0, 0, -0.4, 'z'), B(0.12, 0.3, 0.14, X.black, 0, -0.2, -0.12, 0.03))), spin); tool.rotation.y = s > 0 ? 0 : Math.PI;
+    return { root, up, fore, hand, tool, spin, L, foot: 1.15, tip: 0, at: null };
+  }
+  /* An arm that hangs from the ceiling on a long column. Its elbow points outwards. foot: how high it hangs now. */
+  makeHanging() {
+    const { X, B, rod, ball, group, merge } = this.F, paint = this.armPaint, L = 2, up = group(merge(group(B(0.24, 0.24, L, paint, 0, 0, L / 2, 0.06), rod(0.24, 0.24, 0.4, X.black, 0, 0, 0, 'x'), B(0.25, 0.07, 0.9, X.black, 0, -0.11, L / 2)))), fore = group(merge(group(B(0.19, 0.19, L, paint, 0, 0, L / 2, 0.05), rod(0.2, 0.2, 0.34, X.black, 0, 0, 0, 'x')))), hand = group(merge(group(ball(0.16, X.black, 0, 0, 0))));
+    const root = group(merge(group(rod(0.17, 0.17, 9, X.steel, 0, 4.6, 0), rod(0.27, 0.27, 0.3, X.gold, 0, 0.3, 0))), up); fore.position.z = L; hand.position.z = L; up.add(fore); fore.add(hand);
+    return { root, up, fore, hand, tool: null, L, foot: 9, tip: 0, bend: -1, at: null };
+  }
+  /* What holds the seats: a rail with a pair of fingers over each headrest. xs: the seats along the rail, from its middle. */
+  makeHolder(xs) {
+    const { X, B, rod, group, merge } = this.F, a = Math.min(...xs) - 0.25, b = Math.max(...xs) - 0.25, finger = s => group(merge(group(...xs.map(x => B(0.1, 0.2, 0.05, X.black, x - 0.25, -FA_HOLD + 0.025, s * 0.165, 0.01))))), l = finger(-1), r = finger(1);
+    const g = group(merge(group(rod(0.06, 0.06, 0.8, X.steel, 0, -0.42, 0), B(b - a + 0.26, 0.09, 0.14, X.gold, (a + b) / 2, -0.83, 0, 0.02), ...xs.map(x => B(0.18, 0.13, 0.4, X.black, x - 0.25, -FA_HOLD + 0.07, 0, 0.03)))), l, r);
+    return { g, open: k => { l.position.z = -0.06 * k; r.position.z = 0.06 * k; } };
+  }
   /* The tip of the hand goes to this point of the hall. */
   reach(a, p) {
-    const x = p.x - a.root.position.x, z = p.z - a.root.position.z, y = p.y + 0.37 - 1.35, r = Math.hypot(x, z), D = Math.max(0.6, Math.min(2 * a.L - 0.02, Math.hypot(r, y))), rise = Math.atan2(y, r), k = Math.acos(D / (2 * a.L));
-    a.root.rotation.y = Math.atan2(x, z); a.up.rotation.x = -(rise + k); a.fore.rotation.x = 2 * k; a.hand.rotation.x = rise - k; a.at = p.clone(); this.dirty = true;
+    const x = p.x - a.root.position.x, z = p.z - a.root.position.z, y = p.y + (a.tip ?? 0.37) - (a.foot ?? 1.35), r = Math.hypot(x, z), D = Math.max(0.6, Math.min(2 * a.L - 0.02, Math.hypot(r, y))), rise = Math.atan2(y, r), k = Math.acos(D / (2 * a.L)) * (a.bend || 1);
+    a.root.rotation.y = Math.atan2(x, z); a.up.rotation.x = -(rise + k); a.fore.rotation.x = 2 * k; a.hand.rotation.x = rise - k; a.at = p.clone(); if (a.tool) a.tool.position.copy(p); this.dirty = true;
   }
   rest(i) { return new this.T.Vector3(i * FA_GAP - 2.2, 3.1, -2.4); }
 
@@ -158,7 +192,8 @@ class Factory {
   load(state) {
     this.letGo(); this.tweens.clear(); this.quiet();
     this.dispose(this.shown); this.shown = null; for (const g of this.parked) this.dispose(g); this.parked = [];
-    this.state = state?.have ? { ...state } : this.newCar({ level: 0, cars: [], order: null });
+    this.state = state?.have ? { ...state } : this.newCar({ level: 1, cars: [], order: null });
+    if (!FACTORY_LEVELS[this.state.level]) Object.assign(this.state, { level: 1, choices: null });
     // a vehicle begun when the stations had another order: it goes on at the first part that is missing
     const steps = this.level.steps, h = this.state.have, first = steps.findIndex(s => !h[s]), at = first < 0 ? steps.length : first;
     if (at !== this.state.at) { this.state.have = Object.fromEntries(Object.entries(h).filter(([s]) => steps.indexOf(s) < at)); this.state.at = at; this.state.choices = null; }
@@ -190,7 +225,7 @@ class Factory {
     if (v.paint) this.tint(v.paint);
     for (const s of FACTORY_STEPS) if (v[s] && s !== 'paint') this.fit(s, v[s]);
     const x = this.step ? this.stationX() : (FACTORY_STEPS.length - 1) * FA_GAP; g.position.set(x, FA_BELT, 0); this.roll(0);
-    this.arms.forEach((a, i) => this.reach(a, this.rest(i)));
+    this.arms.forEach((a, i) => a && this.reach(a, this.rest(i))); for (const a of this.wheelArms) this.reach(a, a.rest); this.hideCeiling();
     this.setPhase('line'); this.fillShelf(); this.showCard(); this.showCount();
     if (!this.step) this.finish();
   }
@@ -212,7 +247,7 @@ class Factory {
   /* The shelf: the choices of this station. They are saved, so they do not change when the game is opened again. */
   fillShelf() {
     const s = this.step, L = this.level, st = this.state;
-    if (s && !st.choices) { st.choices = factoryChoices(s, st.order?.[s], L.show, st.level === 1); this.save(); }
+    if (s && !st.choices) { st.choices = factoryChoices(s, st.order?.[s], L.show, !L.free); this.save(); }
     this.el.shelf.innerHTML = !s ? '' : st.choices.map(id => `<div class="part${this.wrong?.includes(id) ? ' notyet' : ''}" data-id="${id}" role="button" aria-label="${choiceName(s, id)}"><img src="${this.icon(s, id)}" alt="" draggable="false"></div>`).join('');
     this.el.shelf.classList.toggle('many', !!L.free); this.el.root.dataset.many = L.free ? 1 : '';
   }
@@ -289,7 +324,6 @@ class Factory {
       this.busy = false; this.el.root.dataset.busy = '';
       if (!right) { (this.wrong ||= []).push(id); this.fillShelf(); this.el.shelf.querySelector(`[data-id="${id}"]`)?.classList.add('no'); return; }
       this.wrong = null; st.have[s] = id; st.at++;
-      if (s === 'body' && !this.level.steps.includes('seats')) { st.have.seats = st.order.seats; this.fit('seats', st.have.seats); }      // with 5 parts the seats are already in the body
       st.choices = null; this.save();
       if (!this.step) { this.finish(); return; }
       this.busy = true; this.fillShelf(); this.travel(this.stationX(), () => { this.busy = false; });
@@ -297,17 +331,17 @@ class Factory {
   }
   /* The arm fetches the part, brings it over the vehicle, and lets it down, or shakes it and takes it back. */
   work(s, id, right, end) {
+    if (s === 'wheels') { this.workWheels(id, right, end); return; } if (s === 'seats') { this.workSeats(id, right, end); return; } if (s === 'side') { this.workSticker(id, right, end); return; }
     const T = this.T, V = (x, y, z) => new T.Vector3(x, y, z), i = FACTORY_STEPS.indexOf(s), arm = this.arms[i], rest = this.rest(i), car = this.car.g.position, x0 = i * FA_GAP, hum = on => on ? FlatSound.start('factory-arm', 'fan') : FlatSound.stop('factory-arm');
     const kind = s === 'body' ? id : this.state.have.body, S = FACTORY_BODY[kind], paint = s === 'paint', table = V(x0 - 3.1, 1.75, -3.1);
     let part, grip, lift;
     if (paint) { part = this.F.group(this.F.rod(0.2, 0.2, 0.42, this.F.X.steel, 0, -0.21, 0), this.F.rod(0.21, 0.21, 0.16, this.F.color('paint', id), 0, -0.21, 0), this.F.cone(0.13, 0.2, this.F.X.black, 0, -0.6, 0)); grip = V(0, 0, 0); }
-    else if (s === 'wheels') { part = this.F.wheel(id, S.r); part.position.set(S.wheels[1], S.r, S.half - 0.12); }
     else part = this.model(s, id, kind).g;
     const carrier = this.F.group(part); carrier.position.copy(car); this.scene.add(carrier);
-    if (!grip) { const b = new T.Box3().setFromObject(part).translate(car.clone().negate()); grip = V((b.min.x + b.max.x) / 2, b.max.y, s === 'side' ? b.max.z - 0.1 : (b.min.z + b.max.z) / 2); if (s === 'top') grip.x = S.bar[0] + 0.001; }
+    if (!grip) { const b = new T.Box3().setFromObject(part).translate(car.clone().negate()); grip = V((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2); if (s === 'top') grip.x = S.bar[0] + 0.001; }
     const stands = this.state.have.top, tall = !stands || stands === 'plain' ? 0 : FA_TALL[stands] || 0.35, over = x => S.roof + 1 + tall * Math.max(0, Math.min(1, 2.2 - Math.abs(x - S.deck[0]) / 0.7));      // the spray gun goes over what stands on the roof
-    lift = V(0, paint ? S.roof + 1.1 : s === 'side' ? S.roof - grip.y + 0.9 : 1.15, s === 'side' ? 0.5 : paint ? -1.2 : 0);
-    const big = s === 'body' || s === 'top' || s === 'seats', from = big ? V(0, 3.9 - grip.y + 1.2, -0.6) : table.clone().sub(car).sub(grip);      // large parts come from above, small ones from the table
+    lift = V(0, paint ? S.roof + 1.1 : 1.15, paint ? -1.2 : 0);
+    const big = !paint, from = big ? V(0, 3.9 - grip.y + 1.2, -0.6) : table.clone().sub(car).sub(grip);      // large parts come from above, small ones from the table
     const put = o => { carrier.position.copy(car).add(o); this.reach(arm, carrier.position.clone().add(grip)); }, mix = (a, b, t) => a.clone().lerp(b, t), steps = [];
     const start = arm.at || rest, first = car.clone().add(from).add(grip);
     carrier.scale.setScalar(0.001); carrier.position.copy(car).add(from);
@@ -323,15 +357,102 @@ class Factory {
         for (; n < t * 30; n++) this.puff(car.clone().add(V(o.x + (Math.random() - 0.5) * 0.7, S.roof * (0.3 + 0.75 * Math.random()) + 0.1, (Math.random() - 0.3) * 2)), c1);
       }, () => { FlatSound.stop('factory-spray'); this.tint(id); }], [0.4, t => put(mix(V(L, S.roof + 1, 0), V(0, S.roof + 1.4, -1.2), ease(t))), () => { hum(false); this.dispose(carrier); }]);
     } else {
-      steps.push([0.42, t => put(mix(lift, V(0, 0, s === 'side' ? 0.0 : 0), ease(t)))]);
-      steps.push([0.05, () => {}, () => { hum(false); Sound.snap(); this.dispose(carrier); this.fit(s, id); if (s === 'wheels') this.slideWheels(); else this.settle(); }]);
+      steps.push([0.42, t => put(mix(lift, V(0, 0, 0), ease(t)))]);
+      steps.push([0.05, () => {}, () => { hum(false); Sound.snap(); this.dispose(carrier); this.fit(s, id); this.settle(); }]);
     }
     steps.push([0.45, t => { const a = arm.at0 ||= arm.at.clone(); this.reach(arm, mix(a, rest, ease(t))); }, () => { arm.at0 = null; }]);
     const go = () => { const m = steps.shift(); if (!m) { end(); return; } this.tween(m[0], m[1], () => { m[2]?.(); go(); }); };
     go();
   }
-  /* The other three wheels come from the sides. The first one that the arm has brought is the front one on the near side. */
-  slideWheels() { this.car.turns.forEach((w, k) => { if (k === 2) return; const z = w.position.z, s = Math.sign(z); w.position.z = z + s * 1.4; this.tween(0.22 + 0.1 * k, t => { w.position.z = z + s * 1.4 * (1 - ease(t)); }, () => Sound.click()); }); }
+  /* The four robots, almost at the same time: each takes a wheel at its middle out of the hatch, brings it to the side of the vehicle, pushes it onto the axle and tightens the nuts. */
+  workWheels(id, right, end) {
+    const T = this.T, V = (x, y, z) => new T.Vector3(x, y, z), mix = (a, b, t) => a.clone().lerp(b, ease(Math.max(0, Math.min(1, t)))), S = FACTORY_BODY[this.state.have.body], car = this.car, base = car.g.position.clone(), { g, list } = this.model('wheels', id), x0 = this.stationX('wheels');
+    car.g.add(g);      // the wheels belong to the vehicle from the start, they only are somewhere else
+    const jobs = this.wheelArms.map((arm, i) => {
+      const q = FA_WHEEL.robots[i], w = list[i], axle = w.position.clone().add(base), r = w.position.y, hatch = V(x0 + q.x * FA_WHEEL.hatch, r + 0.14, q.s * FA_WHEEL.row), z = d => V(0, 0, q.s * d), tip = 0.14 + 0.11 * r + 0.73;
+      return { arm, w, q, axle, hatch, r, z, tip, late: q.x < 0 ? 0.16 : 0, out: hatch.clone().add(V(0, 0.3, q.s * 0.35)), before: axle.clone().add(z(0.85)), done: {} };
+    });
+    // how long each part of the work takes, one after the other
+    const parts = right ? { rise: 0.45, grip: 0.2, pull: 0.25, carry: 0.65, push: 0.38, turn: 1.05, back: 0.28, home: 0.5 } : { rise: 0.45, grip: 0.2, pull: 0.25, carry: 0.65, shake: 0.75, carry2: 0.6, pull2: 0.25, back: 0.2, home: 0.5 };
+    const names = Object.keys(parts), total = names.reduce((n, k) => n + parts[k], 0), once = (j, k, f) => { if (!j.done[k]) { j.done[k] = true; f(); } };
+    const step = (j, time) => {
+      let k = 0, t = Math.max(0, time); while (k < names.length - 1 && t >= parts[names[k]]) t -= parts[names[k++]];
+      const name = names[k], u = Math.min(1, t / parts[name]), { arm, w, q, axle, hatch, out, before, z, tip, r } = j, near = q.s > 0; let hub = null, hand = null;
+      // the wheel is at hub; the robot holds it there, or its hand is somewhere else
+      if (name === 'rise') { hub = hatch.clone(); hub.y += (2 * r + 0.3) * (ease(Math.min(1, u * 1.25)) - 1); hand = mix(arm.rest, hatch.clone().add(z(tip + 0.45)), u); }
+      else if (name === 'grip') { hub = hatch; hand = hatch.clone().add(z(tip + 0.45 * (1 - ease(u)))); }
+      else if (name === 'pull') { if (near) once(j, 'grip', () => Sound.click()); hub = mix(hatch, out, u); }
+      else if (name === 'carry') { hub = mix(out, before, u); hub.y += 0.3 * Math.sin(Math.PI * u); w.rotation.z = -q.x * 0.9 * (1 - ease(u)) * ease(Math.min(1, u * 5)); }
+      else if (name === 'push') { hub = axle.clone().add(z(0.85 * (1 - u * u))); w.rotation.z = 0; }
+      else if (name === 'turn') {
+        hub = axle; once(j, 'on', () => { if (near) { Sound.tone('sine', 190, 80, 0, 0.12, 0.3); Sound.wrench(q.x > 0 ? 1 : 0.93); } if (near && q.x > 0) this.settle(); });
+        // it runs up, then goes on in small jerks
+        const s = u * parts.turn; arm.spin.rotation.z = -(s < 0.6 ? 34 * s * s : 12.2 + 0.32 * Math.floor((s - 0.6) / 0.046)); hand = axle.clone().add(z(tip)); if (s > 0.6 && s < 1) hand.y += 0.012 * Math.sin(s * 137);
+      } else if (name === 'shake') { if (near && q.x > 0) once(j, 'no', () => Sound.bump()); hub = before.clone(); hub.x += 0.26 * Math.sin(u * Math.PI * 6) * (1 - u * 0.4); }
+      else if (name === 'carry2') { hub = mix(before, out, u); hub.y += 0.3 * Math.sin(Math.PI * u); } else if (name === 'pull2') hub = mix(out, hatch, u);
+      else {
+        const from = (right ? axle : hatch).clone(), away = from.clone().add(z(tip + 0.6)); hub = from; hand = name === 'back' ? mix(from.clone().add(z(tip)), away, u) : mix(away, arm.rest, u);
+        if (!right && name === 'home') hub.y -= (2 * r + 0.3) * ease(u);
+      }
+      w.position.copy(hub).sub(base); this.reach(arm, hand || hub.clone().add(z(tip)));
+    };
+    FlatSound.start('factory-arm', 'fan');
+    this.tween(total + 0.16, t => { for (const j of jobs) step(j, t * (total + 0.16) - j.late); }, () => {
+      FlatSound.stop('factory-arm');
+      if (right) { this.car.parts.wheels = g; this.car.turns = list; } else this.dispose(g);
+      end();
+    });
+  }
+  hideCeiling() { for (const a of this.ceiling) { a.root.visible = false; this.dispose(a.tool); a.tool = null; } }
+  /* Four arms come down from the ceiling (the owner's idea), which is never seen, and set the seats all at once: one each, in a bus three each; where there are only two seats, two arms come. The double-decker: first the lower floor, then the upper one. */
+  workSeats(id, right, end) {
+    const T = this.T, V = (x, y, z) => new T.Vector3(x, y, z), kind = this.state.have.body, S = FACTORY_BODY[kind], car = this.car, base = car.g.position.clone(), all = this.F.seatPlaces(kind), mid = (Math.max(...S.seats) + Math.min(...S.seats)) / 2, floors = S.upper && right ? [0, 1] : [0], lap = u => Math.max(0, Math.min(1, u));
+    const parts = right ? { come: 0.85, down: 0.6, open: 0.22, up: 0.4, leave: 0.55 } : { come: 0.85, shake: 0.75, leave: 0.7 }, names = Object.keys(parts), total = names.reduce((n, k) => n + parts[k], 0), late = 0.12;
+    const round = () => {
+      const floor = floors.shift(); if (floor === undefined) { FlatSound.stop('factory-arm'); this.hideCeiling(); if (right) { for (const o of [...loads]) this.dispose(o); this.fit('seats', id); } end(); return; }
+      const jobs = this.ceiling.map(arm => {
+        const { q } = arm, list = all.filter(p => p.up === floor && p.z * q.s > 0 && (S.seats.length === 1 ? q.x > 0 : (p.x - mid) * q.x > 0)); if (!list.length) return null;
+        const xs = list.map(p => p.x), x = (Math.max(...xs) + Math.min(...xs)) / 2, p = list[0], load = this.F.seats(kind, id, list), hold = this.makeHolder(xs.map(v => v - x)); car.g.add(load); loads.push(load); this.hall.add(hold.g); arm.tool = hold.g; arm.root.visible = true;
+        arm.root.position.set(base.x + x + q.x * 0.75, 0, q.s * 1.35);
+        return { arm, load, hold, late: q.x > 0 ? 0 : late, hand: base.clone().add(V(x, p.y + 0.59 * p.tall + FA_HOLD, p.z)), over: S.roof - p.y + 0.3, done: {} };
+      }).filter(Boolean);
+      const once = (j, k, f) => { if (!j.done[k]) { j.done[k] = true; f(); } };
+      const step = (j, time) => {
+        let k = 0, t = Math.max(0, time); while (k < names.length - 1 && t >= parts[names[k]]) t -= parts[names[k++]];
+        const name = names[k], u = lap(t / parts[name]), { arm, load, hold, hand, over } = j; let high = over, side = 0, roof = 0, open = 0, free = false;      // high: over its place; roof: how far up at the ceiling
+        if (name === 'come') roof = 1 - ease(u);
+        else if (name === 'down') high = over * (1 - ease(u));
+        else if (name === 'open') { high = 0; open = ease(u); free = true; once(j, 'set', () => { if (j === jobs[0]) { Sound.snap(); this.settle(); } else if (j === jobs[jobs.length - 1]) Sound.click(); }); }
+        else if (name === 'up') { high = over * ease(u); open = 1; free = true; }
+        else if (name === 'shake') { if (j === jobs[0]) once(j, 'no', () => Sound.bump()); side = 0.26 * Math.sin(u * Math.PI * 6) * (1 - u * 0.4); }
+        else { roof = ease(u); free = right; open = right ? 1 : 0; }
+        // the column comes down first, then the arm stretches
+        const top = hand.y + over + 2.4 - 0.5 * (over - high), rise = 7 * roof; arm.foot = top + rise; arm.root.position.y = arm.foot;
+        const p = hand.clone().add(V(side, high + rise + 0.35 * Math.sin(Math.PI * roof), 0)); this.reach(arm, p); hold.open(open);
+        load.position.copy(free ? V(0, 0, 0) : p.clone().sub(hand));
+      };
+      for (const j of jobs) step(j, 0);
+      this.tween(total + late, t => { for (const j of jobs) step(j, t * (total + late) - j.late); }, () => { for (const j of jobs) { this.dispose(j.hold.g); j.arm.tool = null; if (!right) this.dispose(j.load); } round(); });
+    }, loads = [];
+    FlatSound.start('factory-arm', 'fan'); round();
+  }
+  /* The stickers fly by themselves (the owner's idea): out of the printer, round the rear of the vehicle, and onto both sides. */
+  workSticker(id, right, end) {
+    const T = this.T, V = (x, y, z) => new T.Vector3(x, y, z), kind = this.state.have.body, S = FACTORY_BODY[kind], g = this.F.side(kind, id), mouth = V(-3.1, 1.75 - FA_BELT, -3.1); this.car.g.add(g);
+    const list = [...g.children].map((o, i) => {
+      const s = i ? -1 : 1, home = o.position.clone(), before = home.clone().add(V(0, 0.3, s * 1.15)), way = new T.CatmullRomCurve3(s > 0 ? [mouth, mouth.clone().add(V(0, 0.9, 0.3)), V(-S.long / 2 - 0.75, 1.75, -0.2), V(home.x - 1.1, home.y + 0.75, home.z + 1.3), before] : [mouth, mouth.clone().add(V(0, 0.7, 0)), before]);
+      return { o, s, home, before, way, size: o.scale.x };
+    });
+    const fly = (sec, back, then) => this.tween(sec, t => { const u = back ? 1 - ease(t) : ease(t); for (const q of list) { q.o.position.copy(q.way.getPoint(u)); q.o.scale.setScalar(q.size * Math.max(0.001, Math.min(1, u * 4))); q.o.rotation.z = q.s * 2 * Math.PI * (1 - u); } }, then);
+    Sound.tone('sine', 320, 760, 0, 0.35, 0.09);
+    fly(1.25, false, () => {
+      if (right) this.tween(0.24, t => { for (const q of list) q.o.position.lerpVectors(q.before, q.home, t * t); }, () => {
+        Sound.snap(); this.car.parts.side = g; this.settle();
+        this.tween(0.35, t => { for (const q of list) q.o.scale.setScalar(q.size * (1 + 0.16 * Math.sin(Math.PI * t))); }, () => { for (const q of list) { q.o.scale.setScalar(q.size); q.o.position.copy(q.home); q.o.rotation.z = 0; } end(); });
+      });
+      else { Sound.bump(); this.tween(0.75, t => { for (const q of list) q.o.position.x = q.before.x + 0.26 * Math.sin(t * Math.PI * 6) * (1 - t * 0.4); }, () => fly(0.9, true, () => { this.dispose(g); end(); })); }
+    });
+  }
   /* The vehicle gives a little under the new part. */
   settle() { const g = this.car.g; this.tween(0.28, t => { g.position.y = FA_BELT - 0.05 * Math.sin(Math.PI * t); }, () => { g.position.y = FA_BELT; }); }
   puff(at, color) { const p = this.puffs.reduce((a, b) => a.age / a.life > b.age / b.life ? a : b); p.age = 0; p.life = 0.7 + Math.random() * 0.3; p.o.position.copy(at); p.o.material.color.copy(color); p.o.visible = true; }
@@ -448,7 +569,7 @@ class Factory {
   frame(now) {
     const p = this.phase, wide = Math.max(1, 1.38 / (this.camera.aspect || 1.38)), c = this.camera;
     if (p === 'line') {
-      const x = Math.max(-0.4, Math.min((FACTORY_STEPS.length - 1) * FA_GAP, this.car.g.position.x)), tall = (FACTORY_BODY[this.state.have.body]?.roof || 0) > 2.6 ? 1.17 : 1; this.far = now || !this.far ? tall : this.far + (tall - this.far) * 0.08; if (Math.abs(this.far - tall) > 0.002) this.dirty = true; const d = 12.9 * wide * this.far;
+      const x = Math.max(-0.4, Math.min((FACTORY_STEPS.length - 1) * FA_GAP, this.car.g.position.x)), tall = (FACTORY_BODY[this.state.have.body]?.roof || 0) > 2.6 ? 1.17 : 1; this.far = now || !this.far ? tall : this.far + (tall - this.far) * 0.08; if (Math.abs(this.far - tall) > 0.002) this.dirty = true; const room = this.step === 'wheels' || this.step === 'seats' ? 1.1 : 1; this.roomy = now || !this.roomy ? room : this.roomy + (room - this.roomy) * 0.08; if (Math.abs(this.roomy - room) > 0.002) this.dirty = true; const d = 12.9 * wide * this.far * this.roomy;
       this.eye = now || this.eye === undefined ? x : this.eye + (x - this.eye) * 0.14; if (Math.abs(this.eye - x) > 0.002) this.dirty = true;
       c.position.set(this.eye + 0.1 * d, 1.5 + 0.36 * d, 0.93 * d); c.lookAt(this.eye, 1.8, -0.6); this.light(this.eye, 0, 9);
     } else if (p === 'park') { const d = 30 * wide; c.position.set(0.5, 0.74 * d, 1.2 + 0.72 * d); c.lookAt(-0.8, 0, 0.6); this.light(-1, 0, 17); }

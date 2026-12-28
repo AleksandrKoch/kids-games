@@ -224,8 +224,15 @@ function factoryModels(T, kit) {
     return merge(g);
   };
   const chair = (m, q = 0.04) => group(B(0.42, 0.14, 0.48, m, 0.02, 0.07, 0, q), (() => { const o = B(0.13, 0.42, 0.48, m, -0.2, 0.27, 0, q); o.rotation.z = 0.12; return o; })(), B(0.09, 0.12, 0.26, m, -0.25, 0.53, 0, q));
-  const seats = (kind, id) => { const S = FACTORY_BODY[kind], g = group(), low = kind === 'car', [dy, tall] = S.seat || (low ? [-0.06, 0.9] : [0.02, 1]); for (const y of S.upper ? [S.belt, S.upper] : [S.belt]) for (const x of S.seats) for (const z of [-0.38, 0.38]) { const c = chair(color('seats', id), S.upper ? 0 : 0.04);      // the many seats of the double-decker have plain edges, that keeps it light
-       c.scale.set(1, tall, low ? 0.95 : 1); c.position.set(x, y + dy, z); g.add(c); } return merge(g); };
+  /* Where the seats stand: up: on the upper floor. */
+  const seatPlaces = kind => { const S = FACTORY_BODY[kind], [dy, tall] = S.seat || (kind === 'car' ? [-0.06, 0.9] : [0.02, 1]); return (S.upper ? [S.belt, S.upper] : [S.belt]).flatMap((y, up) => S.seats.flatMap(x => [-0.38, 0.38].map(z => ({ x, y: y + dy, z, tall, up })))); };
+  /* All seats, or only these. The upper floor of the double-decker comes with its seats, a piece with each group: before that the lower ones can be put in from above. */
+  const seats = (kind, id, list = seatPlaces(kind)) => {
+    const g = group(), S = FACTORY_BODY[kind];
+    for (const q of list) { const c = chair(color('seats', id), S.upper ? 0 : 0.04); c.scale.set(1, q.tall, kind === 'car' ? 0.95 : 1); c.position.set(q.x, q.y, q.z); g.add(c); }      // the many seats of the double-decker have plain edges, that keeps it light
+    for (const s of [-1, 1]) for (const f of [-1, 1]) if (list.some(q => q.up && q.z * s > 0 && (q.x > 0 ? 1 : -1) === f)) g.add(B(2.85, 0.05, 0.8, X.grey, f * 1.43 - 0.13, S.upper - 0.01, s * 0.405, 0));
+    return merge(g);
+  };
 
   /* One wheel around its middle, the outer side to +z. */
   const wheel = (id, r) => {
@@ -315,5 +322,5 @@ function factoryModels(T, kit) {
     if (whole) { merge(g); list = []; }
     return { g, wheels: list };
   };
-  return { ...K, merge, X, color, plate, body, seats, wheel, wheels, sticker, side, thing, top, vehicle, chair };
+  return { ...K, merge, X, color, plate, body, seats, seatPlaces, wheel, wheels, sticker, side, thing, top, vehicle, chair };
 }

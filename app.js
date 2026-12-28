@@ -746,14 +746,14 @@ $('faride').innerHTML = art('<g fill="none" stroke="#22223b" stroke-width="5" st
 $('faline').innerHTML = art('<path d="M4 34h40" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/><g fill="#fff"><circle cx="11" cy="41" r="3.500"/><circle cx="24" cy="41" r="3.500"/><circle cx="37" cy="41" r="3.500"/></g><path d="M38 28V17L27 8l-11 4v7M11 21h10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
 {
   const dots = (n, c) => Array.from({ length: n }, (_, i) => `<circle cx="${100 + (i - (n - 1) / 2) * 26}" cy="88" r="9" fill="${c}" stroke="#22223b" stroke-width="3"/>`).join(''), pic = inner => `<svg viewBox="0 0 200 110" aria-hidden="true"><rect x="3" y="3" width="194" height="104" rx="14" fill="#cfdde8"/>${inner}</svg>`, car = c => `<g transform="translate(52 20) scale(1.05)"><path d="M4 34V22q0-6 6-7l12-2 9-12q2-3 6-3h22q4 0 7 3l12 12 12 3q6 1 6 7v11z" fill="${c}" stroke="#22223b" stroke-width="4" stroke-linejoin="round"/><path d="M28 13l7-9h11v9zM52 4h7l9 9H52z" fill="#c9ecff"/><circle cx="24" cy="35" r="9" fill="#3a3f4d"/><circle cx="24" cy="35" r="3.500" fill="#e8edf3"/><circle cx="74" cy="35" r="9" fill="#3a3f4d"/><circle cx="74" cy="35" r="3.500" fill="#e8edf3"/></g>`;
-  const PICS = [pic(car('#ef3e36') + dots(5, '#ffd23f')), pic(car('#2370dc') + dots(6, '#ffd23f')), pic(car('#8fd46a') + ['#ef3e36', '#ff8c1a', '#ffd23f', '#35a853', '#2f7de0', '#8e6fd1'].map((c, i) => `<circle cx="${35 + i * 26}" cy="88" r="9" fill="${c}" stroke="#22223b" stroke-width="3"/>`).join(''))];
-  $('falevellist').innerHTML = FACTORY_LEVELS.map((l, i) => `<button data-level="${i}">${PICS[i]}<span>${l.name}</span></button>`).join('');
+  const PICS = [pic(car('#2370dc') + dots(6, '#ffd23f')), pic(car('#8fd46a') + ['#ef3e36', '#ff8c1a', '#ffd23f', '#35a853', '#2f7de0', '#8e6fd1'].map((c, i) => `<circle cx="${35 + i * 26}" cy="88" r="9" fill="${c}" stroke="#22223b" stroke-width="3"/>`).join(''))];
+  $('falevellist').innerHTML = Object.entries(FACTORY_LEVELS).map(([n, l], i) => `<button data-level="${n}">${PICS[i]}<span>${l.name}</span></button>`).join('');
 }
 $('facard').onclick = () => factory.look(); $('fapark').onclick = () => factory.toPark(); $('faline').onclick = () => { Sound.click(); factory.toLine(); }; $('faprev').onclick = () => factory.visit(-1); $('fanext').onclick = () => factory.visit(1); $('fahelp').onclick = () => factory.help();
 $('falevel').onclick = () => {
   if (factory.phase !== 'line' || factory.busy) return;
   factory.letGo();
-  document.querySelectorAll('#falevellist button').forEach((b, i) => b.setAttribute('aria-pressed', i === factory.state.level));
+  document.querySelectorAll('#falevellist button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === factory.state.level));
   $('falevels').showModal();
 };
 $('falevelback').onclick = () => $('falevels').close();

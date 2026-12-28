@@ -119,6 +119,21 @@ const Sound = {
     } catch (e) { console.warn('No voice:', e.message); }
   },
   hush() { try { this.talk?.stop(); } catch (e) { /* not begun */ } this.talk = null; this.talkEnd = 0; },
+  /* The wrench of a car workshop: the motor runs up, then it hammers the nuts tight. rate: a little higher or lower, so that several do not sound like one. */
+  wrench(rate = 1) {
+    if (!this.ctx || !this.volume) return;
+    const c = this.ctx, R = c.sampleRate;
+    if (!this.wrenchTune) {
+      const n = Math.round(R * 1.05), b = this.wrenchTune = c.createBuffer(1, n, R), d = b.getChannelData(0); let a = 0, soft = 0, low = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / R, hit = t > 0.6, f = hit ? 205 : 120 + 250 * (1 - Math.exp(-t / 0.13)), air = Math.random() * 2 - 1; a += 2 * Math.PI * f / R; soft += (air - soft) * 0.3;
+        let y = (hit ? 0.3 : 0.5) * (Math.sin(a) + 0.5 * Math.sin(2 * a) + 0.35 * Math.sin(3 * a) + 0.18 * Math.sin(5 * a)) + soft * 0.35;
+        if (hit) { const k = (t - 0.6) % 0.046; y += Math.exp(-k / 0.011) * (1.5 * soft + 0.5 * Math.sin(2 * Math.PI * 760 * k) + 0.25 * Math.sin(2 * Math.PI * 1730 * k)); }
+        low += (y - low) * 0.42; d[i] = low * Math.min(1, t / 0.03) * Math.min(1, (1.05 - t) / 0.09);
+      }
+    }
+    const o = c.createBufferSource(), g = c.createGain(); o.buffer = this.wrenchTune; o.playbackRate.value = rate; g.gain.value = 0.13; o.connect(g).connect(this.out); o.start();
+  },
   drop() { this.tone('sine', 260, 720, 0, 0.13, 0.22); },          // fill: a drop of paint
   click() { this.tone('sine', 1100, 520, 0, 0.06, 0.2); },         // any button
   snap() {   // a puzzle piece in place: a wooden knock and two bright notes
