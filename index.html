@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>Color and puzzle</title>
-  <meta name="claude:search" content="A coloring game for young children, made for iPad and Apple Pencil. The child picks one of 70 pictures (vehicles, animals, people, fruits and vegetables, plants, buildings, landscapes) and colors it with a marker or pencil, freely, inside the lines, or by tapping to fill. Undo can be held to play the drawing backwards. A hint button faintly shows suggested colors. Bright blue screen with a white sheet of paper. The same pictures are also jigsaw puzzles of 12 or 48 pieces, optionally turned. A third game is in 3D: the child puts a car together part by part (engine, hood, seats, doors, wheels), paints it and drives it. In another game the child traces the letters of short words; a voice names every letter and says the word, and its picture appears. In a sticker game the child matches numbers from 1 to about 30: numbered stickers go to their places on a photo.">
+  <meta name="claude:search" content="A coloring game for young children, made for iPad and Apple Pencil. The child picks one of 70 pictures (vehicles, animals, people, fruits and vegetables, plants, buildings, landscapes) and colors it with a marker or pencil, freely, inside the lines, or by tapping to fill. Undo can be held to play the drawing backwards. A hint button faintly shows suggested colors. Bright blue screen with a white sheet of paper. The same pictures are also jigsaw puzzles of 12 or 48 pieces, optionally turned. A third game is in 3D: the child puts a car together part by part (engine, hood, seats, doors, wheels), paints it and drives it. In another game the child traces the letters of short words; a voice names every letter and says the word, and its picture appears. In a color by number game pictures made of 3D cubes are colored by matching numbers. In a sticker game the child matches numbers from 1 to about 30: numbered stickers go to their places on a photo.">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#38a3e8">
@@ -13,7 +13,7 @@
   <script>
     /* publish.sh puts the version here and into version.txt. sw.js keeps the whole game on the device: it opens without internet.
        A newer version is loaded in the background and begins only in the menus, never during a game. */
-    const VERSION = 'cb0206c', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
+    const VERSION = '818178e', worker = VERSION === 'dev' ? null : navigator.serviceWorker, inMenu = () => /^#?$|^#(coloring|puzzle|build)$/.test(location.hash);
     let kept = null, fresh = false;
     function showKept() { document.documentElement.classList.toggle('kept', !!kept?.active); }
     async function update() {
@@ -47,7 +47,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="app.css?v=cb0206c">
+  <link rel="stylesheet" href="app.css?v=818178e">
 </head>
 <body>
   <main id="menu"></main>
@@ -260,6 +260,18 @@
     <aside id="stray"></aside>
     <div id="slayer"></div>
   </main>
+  <main id="numbers" hidden>
+    <header>
+      <a class="btn" id="nback" href="#numbers" aria-label="Back to the pictures"></a>
+      <h1 id="nname"></h1>
+      <button class="btn again" id="nagain" aria-label="Start over: all colors off"></button>
+      <button class="btn word help" id="nhelp" aria-label="Help: colors one place"></button>
+      <button class="btn vol" aria-label="Sound. Tap to turn it off or on, hold and slide to change it"></button>
+    </header>
+    <div id="ndesk"><canvas id="ncanvas"></canvas><div id="nwait" hidden>Loading…</div></div>
+    <aside id="nbar"></aside>
+    <div id="nlayer"></div>
+  </main>
   <dialog id="clevels">
     <h2>How will you build?</h2>
     <div id="clevellist"></div>
@@ -299,37 +311,39 @@
   </dialog>
   <div id="confetti" aria-hidden="true"></div>
 
-  <script src="pictures.js?v=cb0206c"></script>
-  <script src="art-vehicles.js?v=cb0206c"></script>
-  <script src="art-animals.js?v=cb0206c"></script>
-  <script src="art-people.js?v=cb0206c"></script>
-  <script src="art-food.js?v=cb0206c"></script>
-  <script src="art-plants.js?v=cb0206c"></script>
-  <script src="art-buildings.js?v=cb0206c"></script>
-  <script src="art-places.js?v=cb0206c"></script>
-  <script src="sound.js?v=cb0206c"></script>
-  <script src="paint.js?v=cb0206c"></script>
-  <script src="puzzle.js?v=cb0206c"></script>
-  <script src="car.js?v=cb0206c"></script>
-  <script src="truck.js?v=cb0206c"></script>
-  <script src="bus.js?v=cb0206c"></script>
-  <script src="plane.js?v=cb0206c"></script>
-  <script src="house.js?v=cb0206c"></script>
-  <script src="apartment.js?v=cb0206c"></script>
-  <script src="steam.js?v=cb0206c"></script>
-  <script src="train.js?v=cb0206c"></script>
-  <script src="freight.js?v=cb0206c"></script>
-  <script src="yard.js?v=cb0206c"></script>
-  <script src="city.js?v=cb0206c"></script>
-  <script src="factory-cars.js?v=cb0206c"></script>
-  <script src="factory.js?v=cb0206c"></script>
-  <script src="build.js?v=cb0206c"></script>
-  <script src="drive.js?v=cb0206c"></script>
-  <script src="words.js?v=cb0206c"></script>
-  <script src="words-more.js?v=cb0206c"></script>
-  <script src="write.js?v=cb0206c"></script>
-  <script src="photos.js?v=cb0206c"></script>
-  <script src="stickers.js?v=cb0206c"></script>
-  <script src="app.js?v=cb0206c"></script>
+  <script src="pictures.js?v=818178e"></script>
+  <script src="art-vehicles.js?v=818178e"></script>
+  <script src="art-animals.js?v=818178e"></script>
+  <script src="art-people.js?v=818178e"></script>
+  <script src="art-food.js?v=818178e"></script>
+  <script src="art-plants.js?v=818178e"></script>
+  <script src="art-buildings.js?v=818178e"></script>
+  <script src="art-places.js?v=818178e"></script>
+  <script src="sound.js?v=818178e"></script>
+  <script src="paint.js?v=818178e"></script>
+  <script src="puzzle.js?v=818178e"></script>
+  <script src="car.js?v=818178e"></script>
+  <script src="truck.js?v=818178e"></script>
+  <script src="bus.js?v=818178e"></script>
+  <script src="plane.js?v=818178e"></script>
+  <script src="house.js?v=818178e"></script>
+  <script src="apartment.js?v=818178e"></script>
+  <script src="steam.js?v=818178e"></script>
+  <script src="train.js?v=818178e"></script>
+  <script src="freight.js?v=818178e"></script>
+  <script src="yard.js?v=818178e"></script>
+  <script src="city.js?v=818178e"></script>
+  <script src="factory-cars.js?v=818178e"></script>
+  <script src="factory.js?v=818178e"></script>
+  <script src="build.js?v=818178e"></script>
+  <script src="drive.js?v=818178e"></script>
+  <script src="words.js?v=818178e"></script>
+  <script src="words-more.js?v=818178e"></script>
+  <script src="write.js?v=818178e"></script>
+  <script src="photos.js?v=818178e"></script>
+  <script src="stickers.js?v=818178e"></script>
+  <script src="numbers-art.js?v=818178e"></script>
+  <script src="numbers.js?v=818178e"></script>
+  <script src="app.js?v=818178e"></script>
 </body>
 </html>

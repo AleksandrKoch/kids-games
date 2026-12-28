@@ -155,6 +155,8 @@ addEventListener('click', e => {
 /* ---------- menus ---------- */
 
 const homeArt = {
+  numbers: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round"><g transform="rotate(-5 110 100)"><path d="M22 34L8 48v120l14-14zM22 154L8 168h160l14-14zM182 154l-14 14" fill="#1b7a34"/><g font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="29" text-anchor="middle"><g><path d="M22 34h40v40h-40z" fill="#f0332b"/><path d="M62 34h40v40h-40z" fill="#25252c"/><path d="M102 34h40v40h-40z" fill="#f0332b"/><path d="M142 34h40v40h-40z" fill="#fff"/><path d="M22 74h40v40h-40z" fill="#f0332b"/><path d="M62 74h40v40h-40z" fill="#f0332b"/><path d="M102 74h40v40h-40z" fill="#fff"/><path d="M142 74h40v40h-40z" fill="#fff"/><path d="M22 114h40v40h-40z" fill="#25a244"/><path d="M62 114h40v40h-40z" fill="#25a244"/><path d="M102 114h40v40h-40z" fill="#fff"/><path d="M142 114h40v40h-40z" fill="#fff"/></g><g fill="#22223b" stroke="none"><text x="162" y="64">1</text><text x="122" y="104">1</text><text x="162" y="104">2</text><text x="122" y="144">3</text><text x="162" y="144">3</text></g></g></g>
+    <circle cx="246" cy="42" r="25" fill="#f0332b"/><circle cx="246" cy="164" r="22" fill="#25a244"/><circle cx="240" cy="104" r="34" fill="#ffd11c"/></g><g font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="29" text-anchor="middle"><text x="246" y="52" fill="#fff">1</text><text x="240" y="119" font-size="44" fill="#22223b">2</text><text x="246" y="174" fill="#fff">3</text></g></svg>`,
   stickers: `<svg viewBox="0 0 300 200" aria-hidden="true"><g stroke="#22223b" stroke-width="5" stroke-linejoin="round"><path d="M20 96L68 20l60 24-14 62z" fill="#ff9f43"/><path d="M128 44l44 40-22 60-36-38z" fill="#fff"/><path d="M20 96l94 10-34 72z" fill="#fff"/><path d="M114 106l36 38-20 40-50-6z" fill="#ff9f43"/></g>
     <g font-family="Fredoka, Arial, sans-serif" font-weight="700" font-size="34" fill="#22223b" text-anchor="middle"><text x="142" y="104">7</text><text x="72" y="134">3</text><text x="238" y="186">7</text></g>
     <g transform="translate(74 6) rotate(9 238 90)"><path d="M128 44l44 40-22 60-36-38z" fill="#fff" stroke="#22223b" stroke-width="17" stroke-linejoin="round"/><path d="M128 44l44 40-22 60-36-38z" fill="#4fc3f7" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></g></svg>`,
@@ -204,7 +206,8 @@ function showHome() {
     <a class="tile" href="#factory">${homeArt.factory}Factory</a>
     <a class="tile" href="#drive">${homeArt.drive}Drive</a>
     <a class="tile" href="#write">${homeArt.write}Write</a>
-    <a class="tile" href="#stickers">${homeArt.stickers}Stickers</a></div>
+    <a class="tile" href="#stickers">${homeArt.stickers}Stickers</a>
+    <a class="tile" href="#numbers">${homeArt.numbers}Color by number</a></div>
     <div class="kept-mark"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="4" width="30" height="40" rx="6"/><path d="M16 24l6 6 11-12"/></svg>Works without internet</div></div>`;
 }
 
@@ -858,6 +861,36 @@ async function openStickers(photo) {
 $('sback').innerHTML = ICON.back; $('shelp').innerHTML = ICON.help; $('shelp').onclick = () => sticking.help();
 onAgain('sagain', () => { sticking.start(); sticking.save(); }, () => !sticking.over);
 
+/* ---------- color by number ---------- */
+
+let cubes = null;   // { pic, wins }
+const numbering = new Numbers({ root: $('numbers'), desk: $('ndesk'), canvas: $('ncanvas'), bar: $('nbar'), layer: $('nlayer'), wait: $('nwait') }, {
+  say: word => say(word),
+  save: state => { Store.put({ id: 'numbers-' + cubes.pic.id, wins: cubes.wins, state }); again('nagain', state.set.length); },
+  win: image => {
+    cubes.wins++; Store.put({ id: 'numbers-' + cubes.pic.id, wins: cubes.wins, state: null });
+    party('Great job!', image, 'Play again', () => { numbering.load(null); again('nagain', false); }, 'More pictures', () => { location.hash = 'numbers'; });
+  },
+});
+async function showCubes() {
+  const saved = await Promise.all(CUBE_PICTURES.map(p => Store.get('numbers-' + p.id)));
+  if (route() !== 'numbers') return;
+  $('menu').innerHTML = top_('#', 'Color by number') + '<div class="grid">' + CUBE_PICTURES.map((p, i) =>
+    `<div class="cell"><a class="tile sheet" href="#numbers-${p.id}"><img src="${cubeThumb(p)}" alt=""><span class="name"><span>${p.name}</span>${saved[i]?.wins ? STAR : ''}</span></a></div>`).join('') + '</div>';
+}
+async function openCubes(pic) {
+  const g = cubes = { pic, wins: 0 }; again('nagain', false); $('nname').textContent = pic.name;
+  for (const w of [pic.name, ...[...pic.colors].map((_, i) => numberWord(i + 1))]) Sound.voice(voiceFile(w)).catch(() => {});
+  const rec = await Store.get('numbers-' + pic.id);
+  if (cubes !== g) return;
+  g.wins = rec?.wins || 0;
+  try { await numbering.open(pic, rec?.state); if (cubes === g) again('nagain', rec?.state?.set.length); } catch (e) {
+    console.error(e); $('nwait').hidden = false; $('nwait').textContent = `The 3D game cannot start here. ${e?.message || e}`;
+  }
+}
+$('nback').innerHTML = ICON.back; $('nhelp').innerHTML = ICON.help; $('nhelp').onclick = () => numbering.help();
+onAgain('nagain', () => numbering.restart(), () => !numbering.busy);
+
 /* ---------- router ---------- */
 
 const route = () => location.hash.slice(1);
@@ -868,7 +901,7 @@ function go() {
   const jig = /^puzzle\b/.test(route()), r = route().replace(/^puzzle-?/, '');
   const p = PICTURES.find(x => x.id === r), c = CATEGORIES.find(x => x.id === r);
   const make = /^build-(car|truck|bus|house|apartment|plane)$/.exec(r)?.[1];
-  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune|-car)?$/.test(r); $('drive').hidden = !road; $('factory').hidden = r !== 'factory'; $('write').hidden = r !== 'write'; const photo = PHOTOS.find(x => 'stickers-' + x.id === r); $('stickers').hidden = !photo; $('menu').hidden = !!photo || r === 'write' || !!p || !!make || r === 'railway' || r === 'factory' || town || road;
+  $('paint').hidden = !p || jig; $('puzzle').hidden = !p || !jig; $('build').hidden = !make; $('train').hidden = r !== 'railway'; const town = /^city(-full)?$/.test(r); $('city').hidden = !town; const road = /^drive(-tune|-car)?$/.test(r); $('drive').hidden = !road; $('factory').hidden = r !== 'factory'; $('write').hidden = r !== 'write'; const photo = PHOTOS.find(x => 'stickers-' + x.id === r), cube = CUBE_PICTURES.find(x => 'numbers-' + x.id === r); $('numbers').hidden = !cube; $('stickers').hidden = !photo; $('menu').hidden = !!photo || r === 'write' || !!p || !!make || r === 'railway' || r === 'factory' || town || road || !!cube;
   if (building && building !== make) { building = null; builder.close(); }
   if (game) { game = null; puzzle.close(); }
   if (pic && jig) { pic = null; paint.close(); }
@@ -882,7 +915,9 @@ function go() {
   if (roads && roads !== r) { roads = null; driving.close(); }
   if (words && r !== 'write') { words = false; writing.close(); Sound.hush(); }
   if (sheet && sheet.photo !== photo) { sheet = null; sticking.close(); Sound.hush(); }
+  if (cubes && cubes.pic !== cube) { cubes = null; numbering.close(); Sound.hush(); }
   if (photo) { if (!sheet) openStickers(photo); return; }
+  if (cube) { if (!cubes) openCubes(cube); return; }
   if (r === 'write') { if (!words) { words = true; writing.open(); } return; }
   if (road) { if (!roads) openDrive(r); return; }
   if (r === 'railway') { if (!trains) openTrain(); return; }
@@ -894,6 +929,7 @@ function go() {
   else if (jig || r === 'coloring') showCategories(jig);
   else if (r === 'build') showModels();
   else if (r === 'stickers') showGroups();
+  else if (r === 'numbers') showCubes();
   else if (PHOTO_GROUPS.some(g => 'stickers-' + g.id === r)) showPhotos(PHOTO_GROUPS.find(g => 'stickers-' + g.id === r));
   else showHome();
 }

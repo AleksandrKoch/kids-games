@@ -72,6 +72,7 @@ a.tile:active { transform: translateY(5px); }
 .modes .tile:nth-child(7) { background: #c3f0ea; }
 .modes .tile:nth-child(8) { background: #fff3c4; }
 .modes .tile:nth-child(9) { background: #ffd3cc; }
+.modes .tile:nth-child(10) { background: #d6f3ff; }
 .home .modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; max-width: 1040px; margin-inline: auto; }
 .home .modes .tile { width: min(192px, calc(33.3% - 14px)); }
 @media (max-width: 600px) { .home .modes .tile { width: calc(50% - 10px); } }
@@ -552,6 +553,27 @@ dialog div { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
 .peel.show { animation: speel 1s 4; } @keyframes speel { 50% { background: var(--sun); } }
 .sticker { display: block; pointer-events: none; } #slayer { position: absolute; inset: 0; z-index: 5; pointer-events: none; } #slayer .sticker { position: absolute; left: 0; top: 0; } #slayer .up { filter: drop-shadow(0 8px 7px #0d2a4680); }
 @media (max-aspect-ratio: 1/1) { #stickers { grid-template: "top" auto "desk" minmax(0, 1.45fr) "tray" minmax(0, 1fr) / minmax(0, 1fr); } }
+
+/* ---------- color by number ---------- */
+#numbers {
+  position: relative; height: 100%; display: grid; gap: 10px; touch-action: none; overflow: hidden; grid-template: "top top" auto "desk bar" minmax(0, 1fr) / minmax(0, 1fr) 150px;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+#numbers, #numbers * { touch-action: none; -webkit-user-select: none; user-select: none; }
+#numbers header { grid-area: top; display: flex; align-items: center; gap: 10px; } #numbers header > .help { visibility: visible; }
+#nname { flex: 1; font-size: 28px; color: #fff; text-shadow: 0 2px 0 var(--deep); }
+#ndesk { grid-area: desk; position: relative; border-radius: 24px; overflow: hidden; background: repeating-conic-gradient(#ffffff2b 0 15deg, #fff0 0 30deg), radial-gradient(circle, var(--in, #fff), var(--out, #9cd)); }
+#ncanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #nwait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; padding: 20px; text-align: center; }
+#nbar { grid-area: bar; container-type: size; background: #fff; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 12px; }
+#nbar button { width: min(76px, 100cqh / var(--n, 7) - 20px, 84cqw); aspect-ratio: 1; flex: none; padding: 0; border-radius: 50%; background: var(--c); color: var(--t); font-size: 34px; font-weight: 600; line-height: 1; box-shadow: inset 0 0 0 3px #22223b30, 0 4px 0 #0d2a4633; transition: scale .18s; }
+#nbar button[aria-pressed=true] { scale: 1.32; z-index: 1; box-shadow: 0 0 0 4px #fff, 0 0 0 8px #22223b; }
+#nbar .done { scale: .62; opacity: .5; box-shadow: inset 0 0 0 3px #22223b30; }
+#nbar .call { animation: ncall .5s 3; } @keyframes ncall { 50% { scale: 1.42; box-shadow: 0 0 0 5px #fff, 0 0 0 12px var(--sun), 0 0 26px 14px var(--sun); } }
+#nlayer { position: absolute; inset: 0; z-index: 5; pointer-events: none; } #nlayer i { position: absolute; left: 0; top: 0; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--t); font: 600 34px Fredoka, Arial, sans-serif; box-shadow: 0 0 0 4px #fff, 0 6px 14px 4px #0d2a4666; }
+@media (max-aspect-ratio: 1/1) {
+  #numbers { grid-template: "top" auto "desk" minmax(0, 1fr) "bar" 130px / minmax(0, 1fr); } #nbar { flex-direction: row; }
+  #nbar button { width: min(76px, 100cqw / var(--n, 7) - 20px, 84cqh); }
+}
 
 /* The whole game is on the device: it opens without internet. */
 .kept-mark { display: none; position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); align-items: center; gap: 8px; color: #fff; font-size: 15px; opacity: .9; } .kept .kept-mark { display: flex; } .kept-mark svg { width: 34px; height: 34px; }
