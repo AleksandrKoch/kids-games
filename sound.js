@@ -162,10 +162,10 @@ const Sound = {
   },
   drop() { this.tone('sine', 260, 720, 0, 0.13, 0.22); },          // fill: a drop of paint
   click() { this.tone('sine', 1100, 520, 0, 0.06, 0.2); },         // any button
-  snap() {   // a puzzle piece in place: a wooden knock and two bright notes
+  snap() {   // a part in place: a wooden knock and two bright notes
     this.tone('sine', 210, 90, 0, 0.09, 0.4);
     this.tone('triangle', 520, 520, 0.02, 0.16, 0.25); this.tone('triangle', 780, 780, 0.09, 0.22, 0.25);
-  },   // puzzle piece in place
+  },
   /* The jet engines of the airplane: only air, no tones. jet(0..1) sets how strong they are. */
   jet() {
     const c = this.ctx, src = c.createBufferSource(), f = c.createBiquadFilter(), low = c.createBiquadFilter(), g = c.createGain();
@@ -189,6 +189,16 @@ const Sound = {
     if (!this.ready() || !this.volume) return;
     const e = this.jet(), t = this.ctx.currentTime;
     e.jet(0.5); e.g.gain.setTargetAtTime(0, t + sec * 0.6, sec * 0.15); e.a.stop(t + sec * 1.6);
+  },
+  /* A puzzle piece in place (the owner's wish): a real drop falling into still water, each time a little higher or lower. drop.mp3: "Single Water Drop" by paespedro, freesound.org/s/174718, CC0, with a soft echo added. */
+  async plink() {
+    if (!this.ctx || !this.volume) return;
+    try {
+      const data = await this.voice('drop.mp3'), c = this.ctx;
+      this.plinkTune ||= await new Promise((ok, no) => c.decodeAudioData(data.slice(0), ok, no));
+      const src = c.createBufferSource(), g = c.createGain(); src.buffer = this.plinkTune; src.playbackRate.value = 0.9 + Math.random() * 0.25; g.gain.value = 0.6;
+      src.connect(g).connect(this.out); src.start();
+    } catch (e) { this.drop(); }
   },
   pick() { this.tone('sine', 420, 640, 0, 0.08, 0.14); },          // a car part in the hand
   bump() { this.tone('sine', 170, 120, 0, 0.12, 0.3); },           // it does not go on yet: soft, not a buzzer

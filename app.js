@@ -348,15 +348,15 @@ async function showPuzzles(cat) {
 
 let game = null;   // { pic, wins }
 const puzzle = new Puzzle({
-  root: $('puzzle'), board: $('board'), cuts: $('pcuts'), strip: $('pstrip'), roll: $('proll'), tray: $('ptray'), layer: $('player'), full: $('pfull'), knobs: [$('pleft'), $('pright')],
+  root: $('puzzle'), board: $('board'), cuts: $('pcuts'), strip: $('pstrip'), roll: $('proll'), tray: $('ptray'), layer: $('player'), full: $('pfull'), water: $('pwater'), knobs: [$('pleft'), $('pright')],
 }, {
   save: state => { Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state }); showLevel(); showPuzzleAgain(); },
-  win: level => {
+  won: level => {
     if (!game.wins.includes(level)) game.wins.push(level);
     Store.put({ id: 'puzzle-' + game.pic.id, wins: game.wins, state: null });
-    say('Great job!');
-    party('Great job!', paintedUrl(game.pic), 'Play again', () => { puzzle.start(level); showLevel(); }, 'More puzzles', () => { location.hash = 'puzzle-' + game.pic.cat; });
+    again('pagain', true);
   },
+  joy: () => { say('Great job!'); confetti(document.body); },      // no window here (the owner's wish): the finished picture stays, the buttons above lead on
 });
 
 async function openPuzzle(p) {
@@ -367,7 +367,7 @@ async function openPuzzle(p) {
   $('pprev').disabled = !i; $('pnext').disabled = i === all.length - 1;
   $('pprev').onclick = () => { say(all[i - 1].name); location.hash = 'puzzle-' + all[i - 1].id; };
   $('pnext').onclick = () => { say(all[i + 1].name); location.hash = 'puzzle-' + all[i + 1].id; };
-  puzzle.close(); showLevel(); again('pagain', false);
+  puzzle.close(); showLevel(); again('pagain', false); Sound.voice('drop.mp3').catch(() => {}); Sound.voice(voiceFile('Great job!')).catch(() => {});
   const rec = await Store.get('puzzle-' + p.id);
   if (game !== g) return;
   g.wins = rec?.wins || [];
@@ -378,7 +378,7 @@ async function openPuzzle(p) {
 }
 
 const showPuzzleAgain = () => again('pagain', puzzle.pieces.some(p => p.where !== 'tray'));
-onAgain('pagain', () => { puzzle.start(puzzle.level); again('pagain', false); }, () => puzzle.level != null && !puzzle.busy);
+onAgain('pagain', () => { puzzle.start(puzzle.level); again('pagain', false); }, () => puzzle.level != null && (!puzzle.busy || puzzle.busy === 'won'));
 
 function showLevel() {
   const l = LEVELS[puzzle.level];
@@ -400,7 +400,7 @@ $('levellist').onclick = e => {
   $('levels').close();
   puzzle.start(+b.dataset.level); showLevel();
 };
-const leaveLevels = () => { $('levels').close(); if (puzzle.level == null || puzzle.busy === 'won') location.hash = 'puzzle-' + game.pic.cat; };
+const leaveLevels = () => { $('levels').close(); if (puzzle.level == null) location.hash = 'puzzle-' + game.pic.cat; };
 $('levelback').onclick = leaveLevels;
 $('levels').addEventListener('cancel', e => { e.preventDefault(); leaveLevels(); });
 const PIECE = line('<path d="M4 8h5c-1.800-4 5.800-4 4 0h5v5c4-1.800 4 5.800 0 4v4H4v-4.500c4 1.500 4-5.500 0-4z"/>');

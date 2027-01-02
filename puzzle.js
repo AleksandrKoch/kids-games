@@ -21,6 +21,7 @@ const OUT = 40;           // pixels toward the board that take a piece out of th
 const WHOLE_MS = 500;     // a new game: the finished picture is shown this long,
 const CUT_MS = 1000;      // then cut into pieces but still together
 const HINT_MS = 3000;     // the hint is shown this long
+const RING_SPEED = 1000;  // sheet units a second: the ring of light from the last piece
 
 const turnDiff = a => ((a % 360) + 540) % 360 - 180;   // -180..180
 
@@ -85,11 +86,103 @@ const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.
   return () => { end = true; cancelAnimationFrame(raf); for (const l of list) for (const p of l.pieces) p.c.width = 0; };
 }
 
+/* A piece is in its place: rings run from it over the board as on water and for a moment show the finished picture (the owner's idea, the reward for a right piece).
+   The canvas lies over the placed pieces (z-index 1) and under the loose ones (3 and up); its place is in index.html itself, because with an older app.css kept by the browser it lay in the corner. It draws the same picture as they have, only bent by the waves, so what is done waves too but never vanishes. */
+const WAVE = { speed: 850, stay: 1.6, long: 363, soft: 260, most: 4 };      // sheet units a second; how long a place stays open, in seconds; from ring to ring; how softly it closes; waves at the same time
+class Ripple {
+  constructor(canvas) {
+    this.canvas = canvas; this.waves = []; canvas.hidden = true;
+    this.still = matchMedia('(prefers-reduced-motion: reduce)');
+    const gl = this.gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) return;      // the game goes on without it
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); const done = this.ring?.done; this.stop(); done?.(); });
+    canvas.addEventListener('webglcontextrestored', () => { this.setup(); if (this.cut) this.load(this.cut, this.whole); });
+    this.setup();
+  }
+  setup() {
+    const gl = this.gl;
+    const make = text => {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, `attribute vec2 p;varying vec2 at;void main(){at=vec2(p.x+1.,1.-p.y)*vec2(${SHEET_W / 2}.,${SHEET_H / 2}.);gl_Position=vec4(p,0,1);}`], [gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 at;uniform sampler2D map;' + text]]) {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(s));
+      }
+      gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+      return p;
+    };
+    this.water = make(`uniform vec3 wave[${WAVE.most}];uniform float bend;
+        void main(){vec2 off=vec2(0);float open=0.,light=0.;
+          for(int i=0;i<${WAVE.most};i++){vec3 w=wave[i];if(w.z<0.)continue;
+            vec2 v=at-w.xy;float d=length(v),behind=w.z*${WAVE.speed}.-d;vec2 dir=v/max(d,1.);
+            float a=smoothstep(0.,70.,behind)*(1.-smoothstep(0.,${WAVE.soft}.,behind-float(${WAVE.speed * WAVE.stay})));
+            float high=a*exp(-max(behind,0.)/700.)*smoothstep(0.,140.,d),s=sin(behind*${(2 * Math.PI / WAVE.long).toFixed(5)});
+            off+=dir*s*high*34.;light+=s*high*(.2-.16*dot(dir,vec2(.6,.8)))+.4*a*exp(-max(behind,0.)/70.);open=max(open,a);}
+          if(open<=0.){gl_FragColor=vec4(0);return;}
+          vec2 rim=min(at,vec2(${SHEET_W}.,${SHEET_H}.)-at);off*=smoothstep(vec2(0),vec2(150),rim);      // the outer edge stays still: bent, its dark line would smear
+          vec3 q=texture2D(map,(at+off*bend)/vec2(${SHEET_W}.,${SHEET_H}.)).rgb;gl_FragColor=vec4(clamp(q+light*bend,0.,1.)*open,open);}`);
+    // the last piece: no water, a ring of light; inside it the cuts are gone, and little stars glitter where it has just been
+    this.light = make(`uniform vec3 ring;
+        float some(vec2 c){return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);}
+        void main(){float d=length(at-ring.xy),behind=ring.z-d,inside=smoothstep(-6.,6.,behind);
+          float glow=exp(-behind*behind/(behind>0.?4200.:700.)),star=0.;
+          if(behind>0.&&behind<520.){vec2 c=floor(at/64.),o=(at-(c+.25+.5*vec2(some(c),some(c+7.)))*64.);float k=some(c+3.),on=step(.45,k)*sin(3.1416*clamp((behind-160.*k)/300.,0.,1.));
+            vec2 q=abs(o);star=on*clamp(1.6*exp(-dot(o,o)/18.)+exp(-q.x*.16-q.y*.9)+exp(-q.y*.16-q.x*.9),0.,1.);}
+          float lit=clamp(max(glow*.95,star),0.,1.);vec3 q=texture2D(map,at/vec2(${SHEET_W}.,${SHEET_H}.)).rgb;
+          vec3 gold=mix(vec3(1.,.82,.3),vec3(1.,.99,.9),max(star,glow*glow));
+          gl_FragColor=vec4(mix(q*inside,gold,lit),lit+inside*(1.-lit));}`);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.maps = [0, 1].map(() => {
+      const map = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, map);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return map;
+    });
+  }
+  /* The finished picture with its cuts and without, given when the pieces are cut, so that nothing stops when a piece goes in. */
+  load(cut, whole) {
+    const gl = this.gl; this.cut = cut; this.whole = whole;
+    if (gl) [cut, whole].forEach((image, i) => { gl.bindTexture(gl.TEXTURE_2D, this.maps[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); });
+  }
+  far(x, y) { return Math.hypot(Math.max(x, SHEET_W - x), Math.max(y, SHEET_H - y)); }
+  start(x, y) {
+    if (!this.gl || this.gl.isContextLost()) return;
+    this.waves.push({ x, y, t0: performance.now(), end: (this.far(x, y) + WAVE.soft) / WAVE.speed + WAVE.stay });
+    if (this.waves.length > WAVE.most) this.waves.shift();
+    if (this.canvas.hidden) { this.canvas.hidden = false; this.draw(); }
+  }
+  /* The last piece is in: the ring wipes the cuts away. done: when it has passed the farthest corner; the canvas stays a little longer, until the whole picture lies over it. */
+  finish(x, y, done) {
+    if (!this.gl || this.gl.isContextLost()) { done(); return; }
+    this.ring = { x, y, t0: performance.now(), far: this.far(x, y) + 520, done };
+    if (this.canvas.hidden) { this.canvas.hidden = false; this.draw(); }
+  }
+  draw() {
+    const { gl, canvas } = this, now = performance.now(), age = w => (now - w.t0) / 1000;
+    this.waves = this.waves.filter(w => age(w) < w.end);
+    const ring = this.ring, wide = ring && age(ring) * RING_SPEED;
+    if (ring?.done && wide > ring.far) { const done = ring.done; ring.done = null; done(); }
+    if (!this.waves.length && (!ring || wide > ring.far + RING_SPEED * 0.5)) { this.stop(); return; }
+    const w = Math.min(SHEET_W, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1))) || 1, h = Math.round(w * SHEET_H / SHEET_W) || 1;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const pass = (p, map, set) => { gl.useProgram(p); gl.bindTexture(gl.TEXTURE_2D, map); set(n => gl.getUniformLocation(p, n)); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    if (this.waves.length) pass(this.water, this.maps[0], at => {
+      gl.uniform3fv(at('wave[0]'), Array.from({ length: WAVE.most }, (_, i) => { const v = this.waves[i]; return v ? [v.x, v.y, age(v)] : [0, 0, -1]; }).flat());
+      gl.uniform1f(at('bend'), this.still.matches ? 0 : 1);
+    });
+    if (ring) pass(this.light, this.maps[1], at => gl.uniform3f(at('ring'), ring.x, ring.y, wide));
+    this.raf = requestAnimationFrame(() => this.draw());
+  }
+  stop() { cancelAnimationFrame(this.raf); this.waves = []; this.ring = null; this.canvas.hidden = true; }
+}
+
 class Puzzle {
-  /* parts: root, board, cuts (canvas), strip, roll (its scroll bar), tray, layer, full (img), knobs (left, right); hooks: save, win */
+  /* parts: root, board, cuts (canvas), strip, roll (its scroll bar), tray, layer, full (img), water (canvas of the waves), knobs (left, right); hooks: save, won (the last piece is in), joy (the ring has run over the picture) */
   constructor(parts, hooks) {
     Object.assign(this, parts);
-    this.hooks = hooks;
+    this.hooks = hooks; this.ripple = new Ripple(this.water);
     this.pieces = []; this.order = []; this.free = new Map();
     this.probe = document.createElement('canvas').getContext('2d');
     const r = this.root;
@@ -133,7 +226,7 @@ class Puzzle {
   }
 
   close() {
-    this.endHelp();
+    this.endHelp(); this.ripple.stop();
     this.token = null; this.busy = false;
     clearTimeout(this.timer); clearTimeout(this.hintTimer); cancelAnimationFrame(this.raf);
     this.drag = this.rolling = this.turning = this.quarter = this.sel = null; this.free.clear();
@@ -158,6 +251,10 @@ class Puzzle {
     g.clearRect(0, 0, SHEET_W, SHEET_H);
     g.strokeStyle = '#b4cfe2'; g.lineWidth = 4;
     for (const p of this.pieces) g.stroke(p.path);
+    const all = this.mosaic = this.mosaic || document.createElement('canvas'), m = all.getContext('2d');      // what the waves show: the finished picture with all its cuts (the owner's wish)
+    all.width = SHEET_W; all.height = SHEET_H; m.lineJoin = 'round';
+    for (const p of this.pieces) this.face(m, p.path);
+    this.ripple.load(all, this.image);
   }
 
   /* A loose piece has a thick white rim and a shadow all around, so it looks laid on top;
@@ -174,6 +271,11 @@ class Puzzle {
       g.stroke(path); g.stroke(path);
       g.restore();
     }
+    this.face(g, path);
+  }
+
+  /* The picture of one piece with its edges. */
+  face(g, path) {
     g.save();
     g.clip(path);
     g.drawImage(this.image, 0, 0);
@@ -188,7 +290,7 @@ class Puzzle {
 
   start(level) {
     if (!this.image) return;
-    this.endHelp();
+    this.endHelp(); this.ripple.stop();
     const token = this.token;
     this.drag = this.rolling = this.turning = this.sel = this.quarter = null; for (const k of this.knobs) k.hidden = true; this.strip.innerHTML = '';
     clearTimeout(this.timer); clearTimeout(this.hintTimer);
@@ -278,7 +380,7 @@ class Puzzle {
     if (!b.w) return;
     this.endHelp();
     this.geo = { bx: b.x, by: b.y, s: b.w / SHEET_W };
-    Object.assign(this.full.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
+    for (const el of [this.full, this.water]) Object.assign(el.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
     for (const p of this.pieces) if (p.where !== 'tray') this.show(p);
     this.showKnobs(); this.showRoll();
   }
@@ -557,15 +659,15 @@ class Puzzle {
       p.c.classList.add('snap');
       setTimeout(() => p.c.classList.remove('snap'), 500);
       this.sel = null;
-      Sound.snap();
+      Sound.plink();
     }
     this.show(p); this.showKnobs();
     const won = this.pieces.every(x => x.where === 'set');
     if (won) {
-      const token = this.token, level = this.level;
-      this.busy = 'won';
-      setTimeout(() => { if (token === this.token) this.hooks.win(level); }, 650);
-    } else this.save();
+      const token = this.token;
+      this.busy = 'won'; this.hooks.won(this.level);      // kept at once: the child may leave during the ring
+      this.ripple.finish(p.hx, p.hy, () => { if (token === this.token && this.busy === 'won') { this.full.className = 'show'; this.hooks.joy(); } });      // from now on the whole picture without cuts
+    } else { if (fits) this.ripple.start(p.hx, p.hy); this.save(); }
   }
 
   save() {
